@@ -3,7 +3,7 @@ import { required } from "@/lib/billing/validation";
 import { billingTopupConfig, topupQuote } from "@/lib/billing/topup-config";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 import {
-  billingSaleConfig, hostedCheckoutUrl, provider, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
+  billingSaleConfig, hostedCheckoutUrl, provider, RazorpayHttpError, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
 } from "@/lib/billing/razorpay";
 import { bindSubscription, localSubscription, requestSubscriptionCancellation, reconcileSubscription } from "@/lib/billing/server";
 
@@ -50,11 +50,25 @@ export function POST(request: Request) {
       });
       if (result.error) return applicationResult(result, "billing_begin");
       const intent = required(subscriptionIntent(result.data));
-      const subscription = required(subscriptionEntity(await provider("subscriptions", {
-        plan_id: intent.plan_id, quantity: 1, total_count: intent.total_cycles,
-        customer_notify: false, expire_by: checkoutExpiresAt,
-        notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
-      })));
+      let created: unknown;
+      try {
+        created = await provider("subscriptions", {
+          plan_id: intent.plan_id, quantity: 1, total_count: intent.total_cycles,
+          customer_notify: false, expire_by: checkoutExpiresAt,
+          notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
+        });
+      } catch (failure) {
+        // Only a structured validation rejection from the create endpoint is definitive.
+        if (!(failure instanceof RazorpayHttpError) || ![400, 422].includes(failure.status)
+          || failure.code !== "BAD_REQUEST_ERROR") throw failure;
+        const rejected = await db.rpc("reject_fundme_subscription_checkout", {
+          p_owner: owner, p_intent: intent.id, p_http_status: failure.status,
+        });
+        if (rejected.error) return applicationResult(rejected, "billing_checkout_rejection");
+        if (!rejected.data) throw new Error("Could not record provider checkout rejection");
+        return applicationJson({ error: "Razorpay declined to create checkout. Reload settings before trying again." }, 503);
+      }
+      const subscription = required(subscriptionEntity(created));
       await bindSubscription(db, intent, subscription);
       const url = hostedCheckoutUrl(subscription.short_url);
       if (!url) return applicationJson({ error: "Checkout was created without a usable payment link. Contact FundMe support." }, 503);
@@ -63,7 +77,7 @@ export function POST(request: Request) {
 
     if (action !== "reconcile" && action !== "cancel") return applicationJson({ error: "Invalid billing action." }, 400);
     const intent = await localSubscription(db, owner);
-    if (!intent) return applicationJson({ error: "No subscription was found." }, 404);
+    if (!intent || intent.status === "checkout_rejected") return applicationJson({ error: "No subscription was found." }, 404);
     if (action === "reconcile") {
       await reconcileSubscription(db, intent);
     } else {

@@ -20,11 +20,15 @@ type Review = {
   destination_url: string | null;
 };
 
-async function queue() {
-  const response = await fetch(endpoint);
+type ReceiptCursor = { afterAt: string; afterId: string };
+type ReceiptPage = { rows: Review[]; next: ReceiptCursor | null };
+
+async function queue(cursor: ReceiptCursor | null = null) {
+  const url = cursor ? `${endpoint}?${new URLSearchParams(cursor)}` : endpoint;
+  const response = await fetch(url);
   const data = await response.json();
-  if (!response.ok || !Array.isArray(data)) throw new Error(data.error ?? "Could not load the receipt queue.");
-  return data as Review[];
+  if (!response.ok || !Array.isArray(data.rows)) throw new Error(data.error ?? "Could not load the receipt queue.");
+  return data as ReceiptPage;
 }
 
 type CancellationException = {
@@ -42,7 +46,9 @@ async function cancellationQueue() {
 }
 
 export function ApplicationOperatorConsole() {
-  const [rows, setRows] = useState<Review[] | null>(null);
+  const [page, setPage] = useState<ReceiptPage | null>(null);
+  const [cursors, setCursors] = useState<(ReceiptCursor | null)[]>([null]);
+  const rows = page?.rows;
   const [cancellations, setCancellations] = useState<CancellationException[] | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -51,7 +57,7 @@ export function ApplicationOperatorConsole() {
 
   useEffect(() => {
     let active = true;
-    queue().then((items) => { if (active) setRows(items); })
+    queue().then((items) => { if (active) setPage(items); })
       .catch((failure: Error) => { if (active) setError(failure.message); });
     cancellationQueue().then((items) => { if (active) setCancellations(items); })
       .catch((failure: Error) => { if (active) setError(failure.message); });
@@ -73,9 +79,22 @@ export function ApplicationOperatorConsole() {
       setNotice(operation === "adjust" ? `Adjustment recorded. Credit grant for an addition is ${request.requestId}.` : "Action recorded.");
       setRetry(null);
       if (operation === "retry_cancellation") setCancellations(await cancellationQueue());
-      else setRows(await queue());
+      else setPage(await queue(cursors.at(-1)));
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not complete the operator action.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadPage(history: (ReceiptCursor | null)[]) {
+    setBusy(true);
+    setError("");
+    try {
+      setPage(await queue(history.at(-1)));
+      setCursors(history);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not load the receipt queue.");
     } finally {
       setBusy(false);
     }
@@ -97,11 +116,17 @@ export function ApplicationOperatorConsole() {
         <PanelHeader><PanelTitle>Founder-reported receipts</PanelTitle></PanelHeader>
         <PanelBody className="grid gap-4">
           <p>Review independent delivery evidence before verifying a receipt.</p>
-          <Button disabled={busy} variant="secondary" onClick={() => {
-            queue().then(setRows).catch((failure: Error) => setError(failure.message));
-          }}>Refresh queue</Button>
-          {rows === null && !error && <p role="status">Loading receipts…</p>}
-          {rows?.length === 0 && <p>No receipts need review.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || (!page && !error)} variant="secondary" onClick={() => void loadPage([null])}>Refresh queue</Button>
+            {cursors.length > 1 && (
+              <Button disabled={busy} variant="secondary" onClick={() => void loadPage(cursors.slice(0, -1))}>Previous page</Button>
+            )}
+            {page?.next && (
+              <Button disabled={busy} variant="secondary" onClick={() => void loadPage([...cursors, page.next])}>Next page</Button>
+            )}
+          </div>
+          {!page && !error && <p role="status">Loading receipts…</p>}
+          {rows?.length === 0 && <p>{cursors.length === 1 ? "No receipts need review." : "No receipts on this page."}</p>}
           {rows?.map((row) => (
             <article className="grid gap-2 rounded-lg border border-[var(--border)] p-4" key={row.id}>
               <h2 className="font-semibold">{row.opportunity_name}</h2>

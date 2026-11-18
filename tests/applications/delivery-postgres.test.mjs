@@ -457,8 +457,21 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   const signingKey = "synthetic_webhook_signature_test_secret";
   const env = {
     FUNDME_RAZORPAY_WEBHOOK_SECRET: signingKey,
-    FUNDME_RAZORPAY_KEY_ID: "synthetic",
-    FUNDME_RAZORPAY_KEY_SECRET: "synthetic",
+    FUNDME_RAZORPAY_KEY_ID: "rzp_test_synthetic",
+    FUNDME_RAZORPAY_KEY_SECRET: "synthetic_test_key_secret",
+    FUNDME_RAZORPAY_ACCOUNT_ID: "acc_handler",
+    FUNDME_RAZORPAY_PLAN_ID: "plan_handler",
+    FUNDME_RAZORPAY_AMOUNT: "12300",
+    FUNDME_RAZORPAY_CURRENCY: "INR",
+    FUNDME_RAZORPAY_PLAN_PERIOD: "monthly",
+    FUNDME_RAZORPAY_PLAN_INTERVAL: "2",
+    FUNDME_SUBSCRIPTION_ALLOWANCE: "2",
+    FUNDME_SUBSCRIPTION_CYCLES: "6",
+    FUNDME_SUBSCRIPTION_TERMS: "Synthetic subscription terms",
+    FUNDME_SUBSCRIPTION_EXPIRY: "cycle_end",
+    FUNDME_SUBSCRIPTION_ROLLOVER: "none",
+    FUNDME_SUBSCRIPTION_GRACE_DAYS: "0",
+    FUNDME_OPERATOR_USER_IDS: "fixture_operator",
     FUNDME_BILLING_ENABLED: "false",
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "synthetic",
     CLERK_SECRET_KEY: "synthetic",
@@ -485,8 +498,14 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
           ? value : quote(value === null || typeof value === "string" ? value : JSON.stringify(value))}`;
       }).join(", ");
       assert.match(name, /^[a-z_]+$/);
-      const output = await call(`to_jsonb(public.${name}(${paramsSql}))`);
-      return { data: output ? JSON.parse(output) : null, error: null };
+      try {
+        const output = await call(`to_jsonb(public.${name}(${paramsSql}))`);
+        return { data: output ? JSON.parse(output) : null, error: null };
+      } catch (failure) {
+        const expected = /ERROR:\s+(PT(?:404|409)): ([^\n]+)/.exec(failure.stderr ?? "");
+        if (!expected) throw failure;
+        return { data: null, error: { code: expected[1], message: expected[2] } };
+      }
     },
   };
   context.after(() => {
@@ -513,9 +532,31 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   const recoveries = new Map();
   let cancellationPosts = 0;
   let cancellationMarker = false;
+  let checkoutResult = "reject";
+  let checkoutPosts = 0;
+  const createdSubscriptions = [];
   context.mock.method(globalThis, "fetch", async (input, request) => {
     const url = new URL(input);
     assert.equal(url.hostname, "api.razorpay.com", "Reject unexpected network calls");
+    if (url.pathname === "/v1/plans/plan_handler") {
+      return Response.json({ id: "plan_handler", item: { amount: 12300, currency: "INR" }, period: "monthly", interval: 2 });
+    }
+    if (url.pathname === "/v1/subscriptions") {
+      if (request.method === "GET") return Response.json({ items: createdSubscriptions });
+      assert.equal(request.method, "POST");
+      checkoutPosts += 1;
+      const body = JSON.parse(request.body);
+      if (checkoutResult === "reject") {
+        assert.equal(body.total_count, 6);
+        return Response.json({ error: { code: "BAD_REQUEST_ERROR" } }, { status: 400 });
+      }
+      assert.equal(body.total_count, 5);
+      const created = { id: `sub_creation${checkoutPosts}${suffix}`, plan_id: body.plan_id, quantity: body.quantity,
+        status: "created", short_url: "https://rzp.io/i/new", notes: body.notes };
+      createdSubscriptions.push(created);
+      if (checkoutResult === "lost") throw new Error("Synthetic provider connection loss after create");
+      return Response.json(created);
+    }
     if (url.pathname === "/v1/invoices") return Response.json({ items: url.searchParams.get("subscription_id") === subscriptionId ? invoices : [] });
     const [, , , requestedSubscription, operation] = url.pathname.split("/");
     const recovery = recoveries.get(requestedSubscription);
@@ -547,8 +588,8 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   });
   const webhook = await import("../../app/api/billing/razorpay/webhook/route.ts");
   const billing = await import("../../app/api/billing/route.ts");
-  const postBilling = (action) => billing.POST(new Request("https://fundme.test/api/billing", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }),
+  const postBilling = (action, quoteId) => billing.POST(new Request("https://fundme.test/api/billing", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, quoteId }),
   }));
   const send = (event, tag, extra = {}) => {
     const body = JSON.stringify({ account_id: "acc_handler", event, created_at: now + (event === "subscription.charged" ? 1 : 0),
@@ -669,5 +710,98 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   assert.equal(resolved.status, 200);
   assert.equal((await resolved.json()).balance.subscription.cancelScheduled, true);
   assert.equal(ambiguous.posts, 2);
+
+  await context.test("Definitive checkout rejection frees the slot while a lost response stays recoverable", async () => {
+    const fetchSubscription = async () => (await (await billing.GET()).json()).balance.subscription;
+    const quoteId = async () => (await (await billing.GET()).json()).offer.quoteId;
+    const checkout = async () => postBilling("checkout", await quoteId());
+    process.env.FUNDME_BILLING_ENABLED = "true";
+    const checkoutOwner = `checkout_${suffix}`;
+    globalThis.fundmeTestOwner = checkoutOwner;
+    const buyer = await sql(`INSERT INTO public.startup_profiles(clerk_user_id, startup_name)
+      VALUES ('${checkoutOwner}', 'Checkout retry proof') RETURNING id;`);
+
+    assert.equal((await checkout()).status, 503);
+    assert.equal((await fetchSubscription()).status, "checkout_rejected");
+    assert.equal(await sql(`SELECT count(*) FROM public.fundme_subscription_intents
+      WHERE startup_id = '${buyer}' AND status = 'checkout_rejected' AND provider_id IS NULL
+      AND checkout_rejection_status = 400 AND checkout_rejected_at IS NOT NULL;`), "1");
+    const rejectedId = await sql(`SELECT id FROM public.fundme_subscription_intents WHERE startup_id = '${buyer}';`);
+    await assert.rejects(call(`public.bind_fundme_subscription('${rejectedId}', 'sub_rejected', NULL)`), /PT409/);
+    assert.equal((await postBilling("reconcile")).status, 404);
+    assert.equal(createdSubscriptions.length, 0);
+
+    process.env.FUNDME_SUBSCRIPTION_CYCLES = "5";
+    checkoutResult = "create";
+    const fresh = await checkout();
+    assert.equal(fresh.status, 200);
+    assert.equal((await fresh.json()).checkoutUrl, "https://rzp.io/i/new");
+    assert.equal((await fetchSubscription()).status, "created");
+    assert.equal(await call(`public.reject_fundme_subscription_checkout('${checkoutOwner}',
+      '${createdSubscriptions[0].notes.fundme_intent}', 400)`), "f", "A bound checkout cannot be closed");
+    assert.equal(createdSubscriptions.length, 1);
+    assert.equal(checkoutPosts, 2);
+
+    const lostOwner = `checkout_lost_${suffix}`;
+    globalThis.fundmeTestOwner = lostOwner;
+    await sql(`INSERT INTO public.startup_profiles(clerk_user_id, startup_name) VALUES ('${lostOwner}', 'Lost response proof');`);
+    checkoutResult = "lost";
+    assert.equal((await checkout()).status, 503);
+    assert.equal((await fetchSubscription()).status, "checkout_pending");
+    assert.equal(await call(`public.reject_fundme_subscription_checkout('${checkoutOwner}',
+      '${createdSubscriptions[1].notes.fundme_intent}', 400)`), "f", "A different founder cannot close the intent");
+    assert.equal((await checkout()).status, 409);
+    assert.equal(checkoutPosts, 3, "The second attempt did not send a create request");
+    assert.equal((await postBilling("reconcile")).status, 200);
+    assert.equal((await fetchSubscription()).status, "created");
+    assert.equal(checkoutPosts, 3);
+  });
+
+  await context.test("Operator API reaches the 101st receipt through 100 older needs-action rows", async (fixture) => {
+    const operator = await import("../../app/api/operator/applications/route.ts");
+    const applications = Array.from({ length: 101 }, () => randomUUID()).sort();
+    const updatedAt = "2001-01-01T00:00:00.123456+00:00";
+    const applicationIds = `ANY(ARRAY[${applications.map(quote).join(",")}]::uuid[])`;
+    fixture.after(() => sql(`
+      DELETE FROM public.application_operator_queue WHERE application_id = ${applicationIds};
+      DELETE FROM public.application_delivery_receipts WHERE application_id = ${applicationIds};
+      DELETE FROM public.application_packets WHERE application_id = ${applicationIds};
+      DELETE FROM public.funding_applications WHERE id = ${applicationIds};
+    `));
+    await sql(`
+      INSERT INTO public.funding_applications
+        (id, startup_id, opportunity_slug, opportunity_name, workflow_slug, destination_url, status, packet_version, updated_at)
+      SELECT id, '${startup}', 'proof-' || id, 'Receipt pagination proof', 'proof', '${destination}', 'founder_reported', 1, '${updatedAt}'
+        FROM unnest(ARRAY[${applications.map(quote).join(",")}]::uuid[]) AS id;
+      INSERT INTO public.application_packets(application_id, version, request_id, body, destination_url)
+        SELECT id, 1, gen_random_uuid(), 'Receipt pagination proof', '${destination}'
+        FROM public.funding_applications WHERE startup_id = '${startup}';
+      INSERT INTO public.application_delivery_receipts(application_id, packet_version, kind, reference)
+        SELECT id, 1, 'founder_reported', 'Receipt pagination proof'
+        FROM public.funding_applications WHERE startup_id = '${startup}';
+      INSERT INTO public.application_operator_queue(application_id, state)
+        SELECT id, 'needs_action' FROM public.funding_applications WHERE startup_id = '${startup}' AND id <> '${applications[100]}';
+    `);
+    const receipts = (cursor) => operator.GET(new Request(`https://fundme.test/api/operator/applications${cursor
+      ? `?${new URLSearchParams(cursor)}` : ""}`));
+    assert.equal((await receipts()).status, 403);
+    globalThis.fundmeTestOwner = "fixture_operator";
+    assert.equal((await receipts({ afterAt: updatedAt })).status, 400);
+    assert.equal((await receipts({ afterAt: "2001-02-30T00:00:00Z", afterId: applications[0] })).status, 400);
+    const first = await receipts();
+    assert.equal(first.status, 200);
+    const page = await first.json();
+    assert.deepEqual(page.rows.map((row) => row.id), applications.slice(0, 100));
+    assert.ok(page.rows.every((row) => row.review_state === "needs_action" && row.reported_reference === null));
+    assert.match(page.rows[99].updated_at, /\.123456(?:Z|[+-]\d{2}:\d{2})$/);
+    assert.deepEqual(page.next, { afterAt: page.rows[99].updated_at, afterId: applications[99] });
+    const second = await receipts(page.next);
+    assert.equal(second.status, 200);
+    const next = await second.json();
+    assert.equal(next.rows[0].id, applications[100]);
+    assert.equal(next.rows[0].review_state, "review");
+    assert.ok(next.rows.every((row) => !applications.slice(0, 100).includes(row.id)));
+    await assert.rejects(sql("SET ROLE authenticated; SELECT public.list_application_operator_queue('fixture_operator', NULL, NULL);"), /42501/);
+  });
 
 });

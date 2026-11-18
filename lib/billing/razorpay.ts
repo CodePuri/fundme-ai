@@ -118,10 +118,12 @@ export class RazorpayConfigurationError extends Error {}
 
 export class RazorpayHttpError extends Error {
   readonly status: number;
+  readonly code: string | undefined;
 
-  constructor(status: number) {
+  constructor(status: number, code: string | undefined) {
     super(`Razorpay request failed (${status})`);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -137,7 +139,10 @@ export async function provider(path: string, body?: object): Promise<unknown> {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new RazorpayHttpError(response.status);
+  if (!response.ok) {
+    const error = object(object(await response.json().catch(() => null))?.error);
+    throw new RazorpayHttpError(response.status, typeof error?.code === "string" ? error.code : undefined);
+  }
   return response.json();
 }
 

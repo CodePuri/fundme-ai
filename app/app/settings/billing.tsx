@@ -171,7 +171,7 @@ export function BillingSettings() {
 
   const balance = billing?.balance;
   const subscription = balance?.subscription;
-  const terminal = subscription && ["cancelled", "completed", "expired"].includes(subscription.status);
+  const terminal = subscription && ["checkout_rejected", "cancelled", "completed", "expired"].includes(subscription.status);
   return (
     <Panel>
       <PanelHeader><PanelTitle>Filing credits and subscription</PanelTitle></PanelHeader>
@@ -186,7 +186,9 @@ export function BillingSettings() {
             <p>{balance.credits} additional credits available · {balance.reserved} reserved · {balance.used} used</p>
             {subscription && (
               <>
-                <p>Subscription {subscriptionStatuses[subscription.status] ?? subscription.status}. {subscription.allowance} credits per paid cycle.</p>
+                {subscription.status === "checkout_rejected"
+                  ? <p>Razorpay declined the previous checkout.</p>
+                  : <p>Subscription {subscriptionStatuses[subscription.status] ?? subscription.status}. {subscription.allowance} credits per paid cycle.</p>}
                 {subscription.paidThrough && <p>Paid coverage through {new Date(subscription.paidThrough).toLocaleDateString()}.</p>}
                 {subscription.cancelScheduled && <p>Cancellation scheduled for the end of the billing cycle.</p>}
                 {subscription.cancelPending && subscription.cancelDispatch === "unknown" && (
@@ -207,9 +209,11 @@ export function BillingSettings() {
                   </>
                 )}
                 {subscription.reconciliationPending && <p>Recent reconciliation was partial. Continue to check remaining payments and refunds.</p>}
-                <Button variant="secondary" disabled={busy} onClick={() => void run("reconcile")}>
-                  {subscription.reconciliationPending ? "Continue payment reconciliation" : "Check payment and subscription status"}
-                </Button>
+                {subscription.status !== "checkout_rejected" && (
+                  <Button variant="secondary" disabled={busy} onClick={() => void run("reconcile")}>
+                    {subscription.reconciliationPending ? "Continue payment reconciliation" : "Check payment and subscription status"}
+                  </Button>
+                )}
                 {subscription.canManage && !terminal && !subscription.cancelScheduled && !subscription.cancelPending && (
                   confirmCancel
                     ? <div className="flex flex-wrap gap-2">
