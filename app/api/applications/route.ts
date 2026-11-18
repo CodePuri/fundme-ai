@@ -20,7 +20,7 @@ export function GET(request: Request) {
 
     if (profile.error) return applicationResult(profile, "startup");
     if (application.error) return applicationResult(application, "detail");
-    return applicationJson({ hasStartup: Boolean(profile.data), application: application.data });
+    return applicationJson({ hasStartup: Boolean(profile.data), application: application.data, destination });
   });
 }
 

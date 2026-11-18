@@ -21,6 +21,7 @@ export type ApplicationSummary = {
 
 export type Application = ApplicationSummary & {
   packet_body: string | null;
+  packet_destination_url: string | null;
   reported_reference: string | null;
   verified_reference: string | null;
 };
@@ -41,11 +42,20 @@ export function isWorkflowSlug(value: unknown): value is string {
 export function parseApplicationChange(value: unknown) {
   if (!value || typeof value !== "object") return null;
 
-  const { workflowSlug, version, action, requestId, content } = value as Record<string, unknown>;
-  if (!isWorkflowSlug(workflowSlug) || typeof version !== "number" || !Number.isInteger(version)
+  const { version, action, requestId, content, destinationUrl } = value as Record<string, unknown>;
+  if (typeof version !== "number" || !Number.isInteger(version)
     || version < 0 || version >= 2_147_483_647) return null;
 
-  if (action === "release") return { workflowSlug, version, action, requestId: null, content: null };
+  if (action === "release") return { version, action, requestId: null, content: null, destinationUrl: null };
+
+  let reviewedDestination: string | null = null;
+  if (action === "approve" || action === "rebind") {
+    if (typeof destinationUrl !== "string" || destinationUrl.length > 2048) return null;
+    const url = URL.parse(destinationUrl);
+    if (!url || url.protocol !== "https:" || url.username || url.password) return null;
+    reviewedDestination = url.href;
+  }
+  if (action === "rebind") return { version, action, requestId: null, content: null, destinationUrl: reviewedDestination };
   if (action !== "approve" && action !== "report") return null;
   if (typeof content !== "string" || content.includes("\0")) return null;
 
@@ -56,10 +66,10 @@ export function parseApplicationChange(value: unknown) {
   if (action === "report" && version === 0) return null;
 
   return {
-    workflowSlug,
     version,
     action,
     requestId: typeof requestId === "string" && action === "approve" ? requestId : null,
     content: canonicalContent,
+    destinationUrl: reviewedDestination,
   };
 }

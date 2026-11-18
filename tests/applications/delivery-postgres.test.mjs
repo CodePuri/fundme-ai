@@ -27,10 +27,11 @@ const owner = `test_delivery_owner_${randomUUID()}`;
 const otherOwner = `test_delivery_other_${randomUUID()}`;
 const destination = "https://example.test/apply";
 const create = (owner, program) => `public.create_funding_application('${owner}', '${program}', '${program}', '${program}', '${destination}')`;
+const quote = (value) => value === null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
 const requestKey = (index) => `'00000000-0000-4000-8000-00000000000${index}'`;
 
 function change({ application, program, action, version, index = 1, content = "packet", actor = owner, target = destination }) {
-  return `public.change_funding_application('${actor}', '${application}', '${program}', '${target}', ${version}, '${action}', ${requestKey(index)}, '${content}')`;
+  return `public.change_funding_application('${actor}', '${application}', ${quote(program)}, ${quote(target)}, ${version}, '${action}', ${requestKey(index)}, '${content}')`;
 }
 
 test("PostgreSQL isolates tenants and settles one reservation only on verified delivery", { skip: !socketDirectory }, async () => {
@@ -71,11 +72,11 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   assert.equal(await sql(`SELECT body FROM public.application_packets WHERE application_id = '${winner.application}' AND version = 1;`), "packet");
   await assert.rejects(call(change({ ...winner, action: "report", version: 1 })), /PT409/);
 
-  const release = { ...winner, action: "release", version: 2 };
+  const release = { ...winner, program: null, target: null, action: "release", version: 2 };
   assert.equal(await call(`${change(release)}->>'status'`), "draft");
   assert.equal(await call(`${change(release)}->>'status'`), "draft");
   assert.equal(await call(`${change(loser)}->>'status'`), "founder_action_required");
-  const report = { ...loser, action: "report", version: 1, content: "confirmation" };
+  const report = { ...loser, program: null, target: null, action: "report", version: 1, content: "confirmation" };
   assert.equal(await call(`${change(report)}->>'status'`), "founder_reported");
   assert.equal(await call(`${change(report)}->>'reported_reference'`), "confirmation");
   assert.equal(await sql(`SELECT count(*) ${credits} AND consumed_at IS NOT NULL;`), "0");
@@ -92,4 +93,60 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   assert.equal(await sql(`SELECT count(*) ${credits} AND consumed_at IS NOT NULL;`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${loser.application}' AND event = 'founder_reported';`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${loser.application}' AND event = 'credit_consumed';`), "1");
+});
+
+test("removed destinations leave saved packets readable and reportable, while a replacement requires new approval", { skip: !socketDirectory }, async () => {
+  assert.equal(await sql("SELECT current_database() || ':' || COALESCE(inet_server_addr()::text, 'local');"), `${database}:local`);
+  const archiveOwner = `delivery_archive_${randomUUID()}`;
+  const unrelatedOwner = `delivery_unrelated_${randomUUID()}`;
+  const rebindOwner = `delivery_rebind_${randomUUID()}`;
+  const draftOwner = `delivery_draft_${randomUUID()}`;
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
+    VALUES ('${archiveOwner}', 'Archive'), ('${unrelatedOwner}', 'Other'), ('${rebindOwner}', 'Rebind'), ('${draftOwner}', 'Draft');`);
+  const call = (expression) => sql(`SET ROLE service_role; SELECT ${expression};`);
+  const removed = "removed-program";
+  const archivedApp = await call(`${create(archiveOwner, removed)}->>'id'`);
+  const detail = (owner) => `public.get_funding_application_by_id('${owner}', '${archivedApp}')`;
+  const approved = { application: archivedApp, actor: archiveOwner, program: removed, action: "approve", version: 0 };
+  await call(change(approved));
+  await assert.rejects(sql(`SET ROLE anon; SELECT ${detail(archiveOwner)};`), /42501/);
+  assert.equal(await call(`${detail(unrelatedOwner)} IS NULL`), "t");
+  assert.equal(await call(`${detail(archiveOwner)}->>'packet_destination_url'`), destination);
+  const historical = { ...approved, program: null, target: null, action: "report", version: 1, content: "old confirmation" };
+  await assert.rejects(call(change({ ...historical, actor: unrelatedOwner })), /PT404/);
+  await assert.rejects(call(change({ ...historical, version: 2 })), /PT409/);
+  assert.equal(await call(`${change(historical)}->>'status'`), "founder_reported");
+  assert.equal(await call(`${detail(archiveOwner)}->>'reported_reference'`), "old confirmation");
+
+  const replacement = "https://replacement.test/new-apply";
+  await assert.rejects(call(change({
+    ...approved, target: replacement, action: "rebind", version: 1,
+  })), /PT409/);
+  const program = "changed-program";
+  const application = await call(`${create(rebindOwner, program)}->>'id'`);
+  const approve = { application, actor: rebindOwner, program, action: "approve", version: 0 };
+  await call(change(approve));
+  const rebind = { ...approve, target: replacement, action: "rebind", version: 1 };
+  await assert.rejects(call(change({ ...rebind, actor: unrelatedOwner })), /PT404/);
+  await assert.rejects(call(change({ ...rebind, program: "wrong-program" })), /PT409/);
+  await assert.rejects(call(change({ ...rebind, action: "approve", index: 2 })), /PT409/);
+  const changed = JSON.parse(await call(change(rebind)));
+  assert.equal(changed.status, "draft");
+  assert.equal(changed.destination_url, replacement);
+  assert.equal(changed.packet_destination_url, destination);
+  assert.equal(await call(`${change(rebind)}->>'status'`), "draft");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_credit_entitlements WHERE application_id = '${application}';`), "0");
+  await assert.rejects(call(change({ ...historical, actor: rebindOwner, application })), /PT409/);
+  const newApproval = { ...rebind, action: "approve", index: 2 };
+  const newSnapshot = JSON.parse(await call(change(newApproval)));
+  assert.equal(newSnapshot.packet_version, 2);
+  assert.equal(newSnapshot.packet_destination_url, replacement);
+  assert.equal(await sql(`SELECT destination_url FROM public.application_packets WHERE application_id = '${application}' AND version = 1;`), destination);
+  assert.equal(await call(`${change({ ...historical, actor: rebindOwner, application, version: 2 })}->>'status'`), "founder_reported");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${application}' AND event = 'destination_rebound';`), "1");
+
+  const draft = await call(`${create(draftOwner, program)}->>'id'`);
+  const adoptForDraft = { ...rebind, application: draft, actor: draftOwner, version: 0 };
+  assert.equal(await call(`${change(adoptForDraft)}->>'destination_url'`), replacement);
+  assert.equal(await call(`${change({ ...adoptForDraft, action: "approve" })}->>'packet_version'`), "1");
 });

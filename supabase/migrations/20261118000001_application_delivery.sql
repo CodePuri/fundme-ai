@@ -48,7 +48,7 @@ CREATE TABLE public.application_delivery_receipts (
 CREATE TABLE public.application_audit_events (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   application_id uuid NOT NULL REFERENCES public.funding_applications(id),
-  event text NOT NULL CHECK (event IN ('created', 'packet_approved', 'credit_reserved', 'credit_released', 'founder_reported', 'delivery_verified', 'credit_consumed')),
+  event text NOT NULL CHECK (event IN ('created', 'packet_approved', 'destination_rebound', 'credit_reserved', 'credit_released', 'founder_reported', 'delivery_verified', 'credit_consumed')),
   actor_id text NOT NULL,
   packet_version integer,
   recorded_at timestamptz NOT NULL DEFAULT now()
@@ -71,6 +71,7 @@ SET search_path = ''
 AS $$
   SELECT to_jsonb(a) - 'startup_id' || jsonb_build_object(
     'packet_body', p.body,
+    'packet_destination_url', p.destination_url,
     'reported_reference', f.reference,
     'verified_reference', v.reference
   )
@@ -88,7 +89,7 @@ SET search_path = ''
 AS $$
   SELECT jsonb_build_object(
     'hasStartup', EXISTS (SELECT 1 FROM public.startup_profiles WHERE clerk_user_id = p_owner),
-    'applications', COALESCE(jsonb_agg(public.application_snapshot(a.id) - 'packet_body' - 'reported_reference' - 'verified_reference'
+    'applications', COALESCE(jsonb_agg(public.application_snapshot(a.id) - 'packet_body' - 'packet_destination_url' - 'reported_reference' - 'verified_reference'
       ORDER BY a.updated_at DESC), '[]'::jsonb)
   )
   FROM public.funding_applications a
@@ -105,6 +106,17 @@ AS $$
   FROM public.funding_applications a
   JOIN public.startup_profiles s ON s.id = a.startup_id
   WHERE s.clerk_user_id = p_owner AND a.opportunity_slug = p_opportunity;
+$$;
+
+CREATE FUNCTION public.get_funding_application_by_id(p_owner text, p_application_id uuid)
+RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = ''
+AS $$
+  SELECT public.application_snapshot(a.id)
+  FROM public.funding_applications a
+  JOIN public.startup_profiles s ON s.id = a.startup_id
+  WHERE s.clerk_user_id = p_owner AND a.id = p_application_id;
 $$;
 
 CREATE FUNCTION public.create_funding_application(
@@ -160,8 +172,13 @@ BEGIN
   IF NOT FOUND THEN
     RAISE SQLSTATE 'PT404' USING MESSAGE = 'Application not found.';
   END IF;
-  IF a.opportunity_slug IS DISTINCT FROM p_opportunity OR (p_action <> 'release' AND a.destination_url IS DISTINCT FROM p_destination) THEN
-    RAISE SQLSTATE 'PT409' USING MESSAGE = 'The application destination has changed. This packet cannot be used.';
+  -- Only approval and rebinding require a currently configured destination.
+  -- Reports use the frozen destination on the approved packet below.
+  IF p_action IN ('approve', 'rebind') AND a.opportunity_slug IS DISTINCT FROM p_opportunity THEN
+    RAISE SQLSTATE 'PT409' USING MESSAGE = 'The configured route is for a different opportunity.';
+  END IF;
+  IF p_action = 'approve' AND a.destination_url IS DISTINCT FROM p_destination THEN
+    RAISE SQLSTATE 'PT409' USING MESSAGE = 'Update the filing destination before approving this packet.';
   END IF;
 
   IF p_action = 'approve' THEN
@@ -211,7 +228,7 @@ BEGIN
   ELSIF p_action = 'report' AND a.status = 'founder_action_required' THEN
     IF NOT EXISTS (
       SELECT 1 FROM public.application_packets
-      WHERE application_id = a.id AND version = p_version AND destination_url = p_destination
+      WHERE application_id = a.id AND version = p_version AND destination_url = a.destination_url
     ) OR NOT EXISTS (
       SELECT 1 FROM public.application_credit_entitlements
       WHERE startup_id = a.startup_id AND application_id = a.id AND consumed_at IS NULL
@@ -222,6 +239,19 @@ BEGIN
     VALUES (a.id, p_version, 'founder_reported', p_content);
     UPDATE public.funding_applications SET status = 'founder_reported', updated_at = now() WHERE id = a.id;
     v_event := 'founder_reported';
+  ELSIF p_action = 'rebind' AND a.status IN ('draft', 'founder_action_required') THEN
+    IF a.destination_url = p_destination THEN
+      RETURN public.application_snapshot(a.id);
+    END IF;
+    DELETE FROM public.application_credit_entitlements
+    WHERE startup_id = a.startup_id AND application_id = a.id AND consumed_at IS NULL;
+    IF FOUND THEN
+      INSERT INTO public.application_audit_events(application_id, event, actor_id, packet_version)
+      VALUES (a.id, 'credit_released', p_owner, p_version);
+    END IF;
+    UPDATE public.funding_applications SET destination_url = p_destination, status = 'draft', updated_at = now()
+    WHERE id = a.id;
+    v_event := 'destination_rebound';
   ELSIF p_action = 'release' AND a.status = 'founder_action_required' THEN
     DELETE FROM public.application_credit_entitlements WHERE startup_id = a.startup_id AND application_id = a.id AND consumed_at IS NULL;
     UPDATE public.funding_applications SET status = 'draft', updated_at = now() WHERE id = a.id;
@@ -285,12 +315,14 @@ $$;
 REVOKE ALL ON FUNCTION public.application_snapshot(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_funding_applications(text),
   public.get_funding_application(text, text),
+  public.get_funding_application_by_id(text, uuid),
   public.create_funding_application(text, text, text, text, text),
   public.change_funding_application(text, uuid, text, text, integer, text, uuid, text),
   public.verify_funding_application_receipt(text, uuid, integer, text)
 FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_funding_applications(text),
   public.get_funding_application(text, text),
+  public.get_funding_application_by_id(text, uuid),
   public.create_funding_application(text, text, text, text, text),
   public.change_funding_application(text, uuid, text, text, integer, text, uuid, text),
   public.verify_funding_application_receipt(text, uuid, integer, text)

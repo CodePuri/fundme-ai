@@ -9,7 +9,6 @@ import { useDemo } from "@/components/app/demo-provider";
 import { StartupProgramLogo } from "@/components/startup-programs/startup-program-logo";
 import { Badge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
-import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { ProgramLogo } from "@/components/ui/program-logo";
 import { StatusBadge, fitTone, statusTone } from "@/components/ui/status-badge";
@@ -166,26 +165,17 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ slug: 
                 rel="noreferrer"
                 target="_blank"
               >
-                Apply
+                Open program site
               </a>
             ) : null}
 
-            <Link href={`/app/workspace/${program.slug}`}>
-              <Button className="w-full" size="lg">
-                Draft Application
-              </Button>
+            <Link
+              className="inline-flex h-11 w-full items-center justify-center rounded-full border border-[var(--border)] px-5 text-sm font-medium text-[var(--text-primary)] hover:border-[var(--border-strong)]"
+              href={`/app/workspace/${program.slug}`}
+            >
+              Prepare application packet
             </Link>
-            
-            {program.slug === "yc-w26" && (
-              <Link href={`/app/workspace/${program.slug}`}>
-                <Button className="w-full text-[var(--accent-amber)] hover:text-amber-500" variant="secondary" size="lg">
-                   <div className="flex items-center justify-center gap-2">
-                     <svg className="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-                     Watch AI fill this for you
-                   </div>
-                </Button>
-              </Link>
-            )}
+            <p className="text-sm text-[var(--text-muted)]">Prepare your answers in FundMe, then submit them on the program’s site.</p>
           </div>
 
           <Panel>

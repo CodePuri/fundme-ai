@@ -20,7 +20,10 @@ import {
 import type { ApplicationDestination } from "@/lib/applications/destinations";
 
 type LoadState<T> = { data: T; error?: never } | { data?: never; error: string } | null;
-type WorkspaceData = { hasStartup: boolean; application: Application | null };
+type WorkspaceData = { hasStartup: boolean; application: Application | null; destination?: ApplicationDestination | null };
+type WorkspaceProps = { destination: ApplicationDestination; applicationId?: never }
+  | { destination?: never; applicationId: string };
+type ApplicationAction = "approve" | "report" | "release" | "rebind";
 
 async function applicationFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch(`/api/applications${path}`, {
@@ -97,7 +100,7 @@ export function ApplicationListView({ tracker = false }: { tracker?: boolean }) 
       </div>
       {!state ? <p role="status">Loading applications…</p> : null}
       {state?.error ? <LoadingError message={state.error} onRetry={retry} /> : null}
-      {state?.data && !state.data.hasStartup ? <StartupRequired /> : null}
+      {state?.data?.hasStartup === false ? <StartupRequired /> : null}
       {state?.data?.hasStartup && state.data.applications.length === 0 ? (
         <Panel>
           <PanelTitle>No applications yet</PanelTitle>
@@ -120,7 +123,7 @@ export function ApplicationListView({ tracker = false }: { tracker?: boolean }) 
               </div>
               <div className="flex flex-wrap items-center gap-4">
                 <Badge>{applicationStatusLabels[application.status]}</Badge>
-                <Link className="text-sm font-medium underline" href={`/app/workspace/${application.workflow_slug}`}>
+                <Link className="text-sm font-medium underline" href={`/app/applications/${application.id}`}>
                   Open application<span className="sr-only"> for {application.opportunity_name}</span>
                 </Link>
               </div>
@@ -132,17 +135,23 @@ export function ApplicationListView({ tracker = false }: { tracker?: boolean }) 
   );
 }
 
-export function PersistedApplication({ destination }: { destination: ApplicationDestination }) {
-  const { state, setState, retry } = useApplicationLoad<WorkspaceData>(`?workflow=${encodeURIComponent(destination.workflowSlug)}`);
+export function PersistedApplication({ destination, applicationId }: WorkspaceProps) {
+  const requestPath = destination ? `?workflow=${encodeURIComponent(destination.workflowSlug)}` : `/${applicationId}`;
+  const { state, setState, retry } = useApplicationLoad<WorkspaceData>(requestPath);
+  const application = state?.data?.application;
+  const programName = application?.opportunity_name ?? destination?.name ?? "Application";
+  const programSlug = application?.opportunity_slug ?? destination?.slug;
+  const currentDestination = state?.data?.destination ?? destination ?? null;
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
 
   async function start() {
+    if (!destination) return;
     setStarting(true);
     setError("");
     try {
       const application = await postApplication<Application>("", { workflowSlug: destination.workflowSlug });
-      setState({ data: { hasStartup: true, application } });
+      setState({ data: { hasStartup: true, application, destination: currentDestination } });
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -155,8 +164,8 @@ export function PersistedApplication({ destination }: { destination: Application
       <div>
         <Link className="text-sm font-medium underline" href="/app/tracker">← Application tracker</Link>
         <div className="mt-4 flex items-center gap-3">
-          <StartupProgramLogo name={destination.name} size={44} slug={destination.slug} />
-          <h1 className="text-[38px] font-semibold leading-none tracking-[-0.04em]">{destination.name}</h1>
+          {programSlug ? <StartupProgramLogo name={programName} size={44} slug={programSlug} /> : null}
+          <h1 className="text-[38px] font-semibold leading-none tracking-[-0.04em]">{programName}</h1>
         </div>
         <p className="mt-4 text-sm text-[var(--text-muted)]">
           You prepare the packet in FundMe and submit it to the program yourself.
@@ -164,8 +173,8 @@ export function PersistedApplication({ destination }: { destination: Application
       </div>
       {!state ? <p role="status">Loading application…</p> : null}
       {state?.error ? <LoadingError message={state.error} onRetry={retry} /> : null}
-      {state?.data && !state.data.hasStartup ? <StartupRequired /> : null}
-      {state?.data?.hasStartup && !state.data.application ? (
+      {state?.data?.hasStartup === false ? <StartupRequired /> : null}
+      {destination && state?.data?.hasStartup && !application ? (
         <Panel>
           <PanelTitle>Start an application</PanelTitle>
           <PanelDescription>{destination.warning}</PanelDescription>
@@ -173,12 +182,12 @@ export function PersistedApplication({ destination }: { destination: Application
           <Button className="mt-4" disabled={starting} onClick={start}>{starting ? "Starting…" : "Start application"}</Button>
         </Panel>
       ) : null}
-      {state?.data?.application ? (
+      {application ? (
         <ApplicationEditor
-          application={state.data.application}
-          destination={destination}
-          key={`${state.data.application.id}:${state.data.application.packet_version}:${state.data.application.status}`}
-          onUpdate={(application) => setState({ data: { hasStartup: true, application } })}
+          application={application}
+          destination={currentDestination}
+          key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}`}
+          onUpdate={(application) => setState({ data: { hasStartup: true, application, destination: currentDestination } })}
         />
       ) : null}
     </PageShell>
@@ -191,19 +200,20 @@ function ApplicationEditor({
   onUpdate,
 }: {
   application: Application;
-  destination: ApplicationDestination;
+  destination: ApplicationDestination | null;
   onUpdate: (application: Application) => void;
 }) {
   const [packet, setPacket] = useState(application.packet_body ?? "");
   const [reference, setReference] = useState("");
   const [approvalRequest, setApprovalRequest] = useState<{ id: string; content: string } | null>(null);
-  const [pending, setPending] = useState<"approve" | "report" | "release" | null>(null);
+  const [pending, setPending] = useState<ApplicationAction | null>(null);
   const [error, setError] = useState("");
   const needsAction = application.status === "founder_action_required";
   const canApprove = application.status === "draft" || needsAction;
-  const destinationChanged = application.destination_url !== destination.url;
+  const filingDestination = destination?.url === application.destination_url ? destination : null;
+  const replacementDestination = destination && destination.url !== application.destination_url ? destination : null;
 
-  async function change(action: "approve" | "report" | "release") {
+  async function change(action: ApplicationAction) {
     const content = action === "approve" ? packet.trim() : reference.trim();
     let requestId: string | undefined;
     if (action === "approve") {
@@ -219,7 +229,7 @@ function ApplicationEditor({
         content,
         requestId,
         version: application.packet_version,
-        workflowSlug: destination.workflowSlug,
+        destinationUrl: (action === "approve" || action === "rebind") ? destination?.url : undefined,
       }));
     } catch (error) {
       setError((error as Error).message);
@@ -238,14 +248,27 @@ function ApplicationEditor({
       <Panel>
         <PanelTitle>Application packet</PanelTitle>
         <div className="mt-3"><Badge>{applicationStatusLabels[application.status]}</Badge></div>
-        {destinationChanged ? (
-          <p className="mt-4 text-sm" role="alert">The application destination has changed. This packet cannot be filed through FundMe.</p>
+        {canApprove && !filingDestination ? (
+          <PanelDescription>
+            {replacementDestination ? "The program has a new filing destination." : "FundMe has no current filing destination for this program."}
+          </PanelDescription>
+        ) : null}
+        {canApprove && replacementDestination ? (
+          <div className="mt-4">
+            <p className="break-all text-sm">{replacementDestination.url}</p>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">
+              {needsAction ? "Updating releases this reservation. Approve a new packet before filing at the new destination." : "Update the destination before approving a packet."}
+            </p>
+            <Button className="mt-3" disabled={pending !== null} onClick={() => void change("rebind")} variant="secondary">
+              {pending === "rebind" ? "Updating…" : "Use new filing destination"}
+            </Button>
+          </div>
         ) : null}
         {error ? <p className="mt-4 text-sm" role="alert">{error}</p> : null}
-        {application.packet_body && !canApprove ? (
+        {application.packet_body && (!canApprove || !filingDestination) ? (
           <p className="mt-4 whitespace-pre-wrap break-words text-sm">{application.packet_body}</p>
         ) : null}
-        {canApprove && !destinationChanged ? (
+        {canApprove && filingDestination ? (
           <form className="mt-4 grid gap-4" onSubmit={(event) => submit(event, "approve")}>
             <PanelDescription>
               Paste the application answers you intend to submit. Approval saves a private, numbered version and reserves your startup’s free tracked filing.
@@ -259,26 +282,32 @@ function ApplicationEditor({
             </Button>
           </form>
         ) : null}
-        {application.packet_version > 0 ? <p className="mt-4 text-sm text-[var(--text-muted)]">Latest approved version {application.packet_version}</p> : null}
+        {application.packet_destination_url ? (
+          <p className="mt-4 break-words text-sm text-[var(--text-muted)]">
+            Last approved packet version {application.packet_version} for {application.packet_destination_url}
+          </p>
+        ) : null}
       </Panel>
 
       {needsAction ? (
         <Panel>
-          <PanelTitle>File with the program</PanelTitle>
-          {!destinationChanged ? (
+          <PanelTitle>{filingDestination ? "File with the program" : "Report or release this filing"}</PanelTitle>
+          {filingDestination ? (
             <>
-              <PanelDescription>{destination.warning} Use the approved answers and complete the submission on the program’s site.</PanelDescription>
-              <a className="mt-4 inline-block text-sm font-medium underline" href={destination.url} rel="noreferrer" target="_blank">Open program site (new tab)</a>
-              <form className="mt-5 grid gap-3" onSubmit={(event) => submit(event, "report")}>
-                <label className="text-sm font-medium" htmlFor="receipt-reference">Submission confirmation reference</label>
-                <Input id="receipt-reference" maxLength={RECEIPT_MAX_LENGTH} onChange={(event) => setReference(event.target.value)} required value={reference} />
-                <p className="text-sm text-[var(--text-muted)]">Enter the confirmation ID or a short reference after you submit. Your filing stays reserved while delivery is unverified.</p>
-                <Button className="w-fit" disabled={pending !== null || !reference.trim() || packet.trim() !== application.packet_body} type="submit">
-                  {pending === "report" ? "Recording…" : "Record founder-reported receipt"}
-                </Button>
-              </form>
+              <PanelDescription>{filingDestination.warning} Use the approved answers and complete the submission on the program’s site.</PanelDescription>
+              <a className="mt-4 inline-block text-sm font-medium underline" href={filingDestination.url} rel="noreferrer" target="_blank">Open program site (new tab)</a>
             </>
-          ) : null}
+          ) : (
+            <PanelDescription>If you already submitted this approved packet to its original destination, you can still record that receipt.</PanelDescription>
+          )}
+          <form className="mt-5 grid gap-3" onSubmit={(event) => submit(event, "report")}>
+            <label className="text-sm font-medium" htmlFor="receipt-reference">Submission confirmation reference</label>
+            <Input id="receipt-reference" maxLength={RECEIPT_MAX_LENGTH} onChange={(event) => setReference(event.target.value)} required value={reference} />
+            <p className="text-sm text-[var(--text-muted)]">Enter the confirmation ID or a short reference after you submit. Your filing stays reserved while delivery is unverified.</p>
+            <Button className="w-fit" disabled={pending !== null || !reference.trim() || packet.trim() !== application.packet_body} type="submit">
+              {pending === "report" ? "Recording…" : "Record founder-reported receipt"}
+            </Button>
+          </form>
           <Button className="mt-4" disabled={pending !== null} onClick={() => void change("release")} variant="secondary">
             {pending === "release" ? "Releasing…" : "Release reserved filing"}
           </Button>

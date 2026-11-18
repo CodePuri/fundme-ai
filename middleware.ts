@@ -12,7 +12,7 @@ const hasClerkKeys = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
 );
 
-const isApplicationPage = createRouteMatcher(["/app/applications", "/app/tracker", "/app/workspace/(.*)"]);
+const isApplicationPage = createRouteMatcher(["/app/applications", "/app/applications/(.*)", "/app/tracker", "/app/workspace/(.*)"]);
 
 const clerkRoutes = hasClerkKeys
   ? clerkMiddleware(async (auth, req) => {
