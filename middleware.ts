@@ -12,6 +12,8 @@ const hasClerkKeys = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
 );
 
+const isApplicationPage = createRouteMatcher(["/app/applications", "/app/tracker", "/app/workspace/(.*)"]);
+
 const clerkRoutes = hasClerkKeys
   ? clerkMiddleware(async (auth, req) => {
       if (!isPublicRoute(req)) {
@@ -25,6 +27,11 @@ export default async function middleware(request: NextRequest, event: NextFetchE
   if (hasClerkKeys && clerkRoutes) {
     const clerkRes = await clerkRoutes(request, event);
     response = clerkRes || NextResponse.next();
+  } else if (isApplicationPage(request)) {
+    response = new NextResponse("Application tracking is temporarily unavailable.", {
+      status: 503,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   } else if (isClerkIndependentPublicPath(request.nextUrl.pathname) || isPublicRoute(request)) {
     response = NextResponse.next();
   } else {

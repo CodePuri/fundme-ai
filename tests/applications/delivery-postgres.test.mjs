@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { statSync } from "node:fs";
+import { resolve } from "node:path";
+import { promisify } from "node:util";
+import test from "node:test";
+
+const execFileAsync = promisify(execFile);
+const socketDirectory = process.env.FUNDME_APPLICATION_TEST_SOCKET;
+const port = process.env.FUNDME_APPLICATION_TEST_PORT;
+const database = "fundme_application_test";
+
+async function sql(statement) {
+  assert.ok(socketDirectory, "Use a dedicated local PostgreSQL Unix socket.");
+  assert.match(port ?? "", /^[0-9]{4,5}$/);
+  const socketPath = resolve(socketDirectory, `.s.PGSQL.${port}`);
+  assert.ok(statSync(socketPath).isSocket());
+  const { stdout } = await execFileAsync("psql", [
+    "-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
+    "-h", socketDirectory, "-p", port, "-d", database, "-c", statement,
+  ]);
+  return stdout.trim();
+}
+
+const owner = `test_delivery_owner_${randomUUID()}`;
+const otherOwner = `test_delivery_other_${randomUUID()}`;
+const destination = "https://example.test/apply";
+const create = (owner, program) => `public.create_funding_application('${owner}', '${program}', '${program}', '${program}', '${destination}')`;
+const requestKey = (index) => `'00000000-0000-4000-8000-00000000000${index}'`;
+
+function change({ application, program, action, version, index = 1, content = "packet", actor = owner, target = destination }) {
+  return `public.change_funding_application('${actor}', '${application}', '${program}', '${target}', ${version}, '${action}', ${requestKey(index)}, '${content}')`;
+}
+
+test("PostgreSQL isolates tenants and settles one reservation only on verified delivery", { skip: !socketDirectory }, async () => {
+  assert.equal(await sql("SELECT current_database() || ':' || COALESCE(inet_server_addr()::text, 'local');"), `${database}:local`);
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${owner}', 'Owner'), ('${otherOwner}', 'Other');`);
+
+  const call = (expression) => sql(`SET ROLE service_role; SELECT ${expression};`);
+  const first = await call(`${create(owner, "first-program")}->>'id'`);
+  const second = await call(`${create(owner, "second-program")}->>'id'`);
+  assert.equal(await call(`${create(owner, "first-program")}->>'id'`), first);
+  assert.equal(await call(`jsonb_array_length(public.list_funding_applications('${owner}')->'applications')`), "2");
+  assert.equal(await call(`jsonb_array_length(public.list_funding_applications('${otherOwner}')->'applications')`), "0");
+  assert.equal(await call(`public.get_funding_application('${otherOwner}', 'first-program') IS NULL`), "t");
+  await assert.rejects(sql(`SET ROLE authenticated; SELECT public.list_funding_applications('${owner}');`), /42501/);
+  await assert.rejects(sql("SET ROLE anon; SELECT * FROM public.funding_applications;"), /42501/);
+  await assert.rejects(sql("SET ROLE service_role; SELECT * FROM public.application_packets;"), /42501/);
+  await assert.rejects(call(create("missing-profile", "first-program")), /PT409/);
+
+  const approve = { application: first, program: "first-program", action: "approve", version: 0 };
+  await assert.rejects(call(change({ ...approve, actor: otherOwner })), /PT404/);
+  await assert.rejects(call(change({ ...approve, program: "different-program" })), /PT409/);
+  await assert.rejects(call(change({ ...approve, target: "https://wrong.test/apply" })), /PT409/);
+
+  const otherApproval = { ...approve, application: second, program: "second-program" };
+  const contenders = await Promise.allSettled([call(change(approve)), call(change(otherApproval))]);
+  assert.equal(contenders.filter(({ status }) => status === "fulfilled").length, 1);
+  const failed = contenders.find(({ status }) => status === "rejected");
+  assert.match(failed.reason.message, /PT409/);
+  const winner = contenders[0].status === "fulfilled" ? approve : otherApproval;
+  const loser = winner === approve ? otherApproval : approve;
+  const credits = `FROM public.application_credit_entitlements WHERE application_id IN ('${first}', '${second}')`;
+  assert.equal(await sql(`SELECT count(*) ${credits};`), "1");
+  assert.equal(await call(`${change(winner)}->>'packet_version'`), "1");
+  await assert.rejects(call(change({ ...winner, content: "altered" })), /PT409/);
+
+  const revised = { ...winner, version: 1, index: 2, content: "revised packet" };
+  assert.equal(await call(`${change(revised)}->>'packet_version'`), "2");
+  assert.equal(await sql(`SELECT body FROM public.application_packets WHERE application_id = '${winner.application}' AND version = 1;`), "packet");
+  await assert.rejects(call(change({ ...winner, action: "report", version: 1 })), /PT409/);
+
+  const release = { ...winner, action: "release", version: 2 };
+  assert.equal(await call(`${change(release)}->>'status'`), "draft");
+  assert.equal(await call(`${change(release)}->>'status'`), "draft");
+  assert.equal(await call(`${change(loser)}->>'status'`), "founder_action_required");
+  const report = { ...loser, action: "report", version: 1, content: "confirmation" };
+  assert.equal(await call(`${change(report)}->>'status'`), "founder_reported");
+  assert.equal(await call(`${change(report)}->>'reported_reference'`), "confirmation");
+  assert.equal(await sql(`SELECT count(*) ${credits} AND consumed_at IS NOT NULL;`), "0");
+  await assert.rejects(call(change({ ...report, content: "other reference" })), /PT409/);
+  await assert.rejects(call(change({ ...report, action: "release" })), /PT409/);
+  assert.equal(await call(`(public.list_funding_applications('${owner}')->'applications'->0) ? 'packet_body'`), "f");
+
+  const verify = `public.verify_funding_application_receipt('operator', '${loser.application}', 1, 'independent-evidence')`;
+  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${verify};`), /42501/);
+  await assert.rejects(call(`public.verify_funding_application_receipt('operator', '${loser.application}', 2, 'invalid-version')`), /PT409/);
+  assert.equal(await call(`${verify}->>'status'`), "delivery_verified");
+  assert.equal(await call(`${verify}->>'status'`), "delivery_verified");
+  await assert.rejects(call(change({ ...winner, version: 2, index: 3 })), /PT409/);
+  assert.equal(await sql(`SELECT count(*) ${credits} AND consumed_at IS NOT NULL;`), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${loser.application}' AND event = 'founder_reported';`), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${loser.application}' AND event = 'credit_consumed';`), "1");
+});
