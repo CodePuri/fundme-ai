@@ -498,6 +498,7 @@
         "url": "https://hackathons.startuptn.in/",
         "status": "open",
         "window": "Official call invites applications through December 20, 2026.",
+        "deadlineDate": "2026-12-20",
         "recheckBy": "2026-12-20T00:00:00+05:30"
       },
       "delivery": {
@@ -639,6 +640,7 @@
         "url": "https://apply.joinef.com/",
         "status": "open",
         "window": "December 4, 2026 is the second selection-round application deadline. Starts February 2027; other rounds and tracks have separate dates.",
+        "deadlineDate": "2026-12-04",
         "recheckBy": "2026-12-04T00:00:00+05:30"
       },
       "delivery": {

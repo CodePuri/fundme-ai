@@ -1,12 +1,12 @@
-import { sendAssessmentSavedEmail } from "@/lib/email/resend";
+import { sendAssessmentSavedEmail } from "@/lib/email/brevo";
+import { recipientHash } from "@/lib/email/security";
 import { recordReferralSignup } from "@/lib/analytics/referrals";
 import { logAnalyticsEvent } from "@/lib/analytics/events";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import {
   claimAssessmentForUser,
-  getFirstSaveEmailDeliveryStatus,
-  recordFirstSaveEmailDelivery,
+  getSupabaseAdmin,
   saveAssessmentToDatabase,
 } from "@/lib/assessment/database";
 import type { GrillSession } from "@/lib/assessment/types";
@@ -24,7 +24,12 @@ async function sendFirstSaveEmail(params: {
   if (!params.userEmail) return;
 
   try {
-    if (await getFirstSaveEmailDeliveryStatus(params)) return;
+    const db = getSupabaseAdmin();
+    const claim = await db.rpc("begin_fundme_assessment_email", {
+      p_id: params.assessmentId, p_owner: params.clerkUserId, p_email_hash: recipientHash(params.userEmail),
+    });
+    if (claim.error) throw new Error("Assessment email dispatch could not be claimed.");
+    if (!claim.data) return;
 
     const emailResult = await sendAssessmentSavedEmail(params.userEmail, {
       founderName: params.founderName,
@@ -32,20 +37,21 @@ async function sendFirstSaveEmail(params: {
       readinessScore: params.readinessScore,
       verdict: params.verdict,
       workspaceUrl: params.workspaceUrl,
-    }, { assessmentId: params.assessmentId });
+    }, {
+      assessmentId: params.assessmentId,
+      correlation: `fundme-assessment:${params.assessmentId}:${claim.data}`,
+    });
 
-    if (!emailResult.ok) {
-      console.warn("Assessment saved email was not accepted by the provider.");
+    if (!emailResult.ok && emailResult.ambiguous) {
+      console.warn("Assessment saved email awaits provider reconciliation.");
       return;
     }
-
-    if (!await recordFirstSaveEmailDelivery({
-      assessmentId: params.assessmentId,
-      clerkUserId: params.clerkUserId,
-      providerMessageId: emailResult.messageId,
-    })) {
-      console.warn("Assessment saved email delivery was already recorded.");
-    }
+    const result = await db.rpc("finish_fundme_assessment_email", {
+      p_id: params.assessmentId, p_dispatch: claim.data, p_outcome: emailResult.ok ? "sent" : "refused",
+      p_provider: emailResult.ok ? emailResult.messageId ?? null : null,
+    });
+    if (result.error) throw new Error("Assessment email outcome could not be recorded.");
+    if (!emailResult.ok) console.warn("Assessment saved email was not accepted by the provider.");
   } catch {
     console.warn("Assessment saved email delivery could not be recorded.");
   }

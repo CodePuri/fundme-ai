@@ -4,5 +4,11 @@
     "deploymentEnabled": {
       "cx/fundme-concierge-launch": false
     }
-  }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/email",
+      "schedule": "0 4 * * *"
+    }
+  ]
 }

@@ -5,6 +5,7 @@ import { PageShell } from "@/components/app/page-shell";
 import { isFundmeOperator } from "@/lib/applications/operator";
 
 import { ApplicationOperatorConsole } from "./queue";
+import { EmailOperatorConsole } from "./email";
 
 export default async function OperatorPage() {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || !process.env.CLERK_SECRET_KEY) notFound();
@@ -14,6 +15,7 @@ export default async function OperatorPage() {
     <PageShell>
       <h1 className="text-3xl font-semibold">Application operations</h1>
       <ApplicationOperatorConsole />
+      <EmailOperatorConsole />
     </PageShell>
   );
 }

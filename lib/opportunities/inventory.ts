@@ -2,7 +2,7 @@ import audit from "./official-inventory.json" with { type: "json" };
 
 export type Availability = "open" | "closed" | "unknown";
 export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
-  intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability };
+  intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability; deadlineDate?: string };
 };
 
 export const officialOpportunities = audit.records as OfficialOpportunity[];

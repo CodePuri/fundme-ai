@@ -15,6 +15,7 @@ import { gmailEmails } from "@/lib/demo-data";
 import { formatTimestamp } from "@/lib/utils";
 
 import { BillingSettings } from "./billing";
+import { EmailPreferencesSettings } from "./email-preferences";
 
 function SocialCard({
   title,
@@ -85,6 +86,7 @@ export default function SettingsPage() {
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <div className="flex flex-col gap-6">
           <BillingSettings />
+          <EmailPreferencesSettings />
           <Panel>
             <PanelHeader className="block">
               <PanelTitle>Profile Settings</PanelTitle>
