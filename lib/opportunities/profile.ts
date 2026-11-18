@@ -54,3 +54,8 @@ export function readConfirmedStartup(value: unknown): ConfirmedStartup | null {
   const { confirmedAt } = value as { confirmedAt?: unknown };
   return typeof confirmedAt === "string" && Number.isFinite(Date.parse(confirmedAt)) ? { ...input, confirmedAt } : null;
 }
+
+export type ConfirmedStartupRevision = ConfirmedStartup & {
+  revision: string;
+  assessmentId: string | null;
+};

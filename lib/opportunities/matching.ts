@@ -25,9 +25,10 @@ export function assessOpportunity(opportunity: OfficialOpportunity, profile: Con
         ? { status: "review_required", explanation: "Surge describes an early-stage focus. Check whether your current scaling stage fits its thesis." }
         : { status: "potential_fit", explanation: `${stages[profile.stage]} aligns with Surge’s early-stage focus. Check the thesis for your market and prepare a deck or demo.` };
     case "entrepreneur-first-bangalore":
-      return inIndia
-        ? { status: "potential_fit", explanation: "EF directs India-based founders to Bangalore. Confirm your ability to participate in person and full-time." }
-        : { status: "mismatch", explanation: "EF directs India-based founders to Bangalore. Look for EF’s intake for your location." };
+      return {
+        status: "review_required",
+        explanation: "EF Bangalore assesses individual founders. Check your own location and ability to participate in person and full-time.",
+      };
     case "sosv-hax":
     case "sosv-indiebio": {
       const desiredSector = opportunity.slug === "sosv-hax" ? "hard_tech" : "life_sciences";

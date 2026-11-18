@@ -3206,7 +3206,7 @@ function scoreProgram(program: StartupProgram, query: string) {
   return score;
 }
 
-export function filterStartupPrograms(filters: StartupProgramFilters) {
+export function filterStartupPrograms(filters: StartupProgramFilters, now = Date.now()) {
   const query = normalize(filters.q);
   const queryTokens = getExpandedQueryTokens(filters.q);
 
@@ -3275,7 +3275,7 @@ export function filterStartupPrograms(filters: StartupProgramFilters) {
 
       if (filters.applicationsOpen === "true") {
         const opportunity = findOfficialOpportunity(program.slug);
-        if (!opportunity || getOpportunityAvailability(opportunity) !== "open") return false;
+        if (!opportunity || getOpportunityAvailability(opportunity, now) !== "open") return false;
       }
 
       if (filters.format && normalizeFilterValue(program.program_format) !== normalizeFilterValue(filters.format)) {
@@ -3285,6 +3285,38 @@ export function filterStartupPrograms(filters: StartupProgramFilters) {
       return true;
     })
     .sort((left, right) => scoreProgram(right, filters.q) - scoreProgram(left, filters.q));
+}
+
+export function filterOpportunityDirectory(filters: StartupProgramFilters, now = Date.now()) {
+  const editorialResults = filterStartupPrograms(filters, now);
+  const eligibleByCatalogFilters = new Set(filterStartupPrograms({ ...filters, q: "" }, now).map((item) => item.slug));
+  const matchingCatalogQueries = new Set(editorialResults.map((item) => item.slug));
+  const auditedSlugs = new Set(officialOpportunities.map((item) => opportunityIdentity(item).slug));
+  const query = filters.q.toLowerCase().trim();
+  const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
+  const sectorTerm = filters.sector === "Deeptech" ? "deep tech" : filters.sector.toLowerCase();
+
+  const auditedResults = officialOpportunities.filter((opportunity) => {
+    if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity, now) !== "open") return false;
+
+    const { slug } = opportunityIdentity(opportunity);
+    const document = [opportunity.name, opportunity.kind, opportunity.location, opportunity.stage, opportunity.eligibility].join(" ").toLowerCase();
+    if (query && !matchingCatalogQueries.has(slug) && !query.split(/\s+/).every((part) => document.includes(part))) return false;
+
+    // Existing records retain their structured stage, geography, size, and equity filters.
+    if (getStartupProgramBySlug(slug)) return eligibleByCatalogFilters.has(slug);
+
+    const location = opportunity.location.toLowerCase();
+    const worldwide = /\b(global|worldwide) applicants\b/.test(location) || location.includes("worldwide");
+    if (filters.geography && !(location.includes(filters.geography.toLowerCase()) || (worldwide && filters.geography !== "Remote"))) return false;
+    if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
+    if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
+    if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;
+    if (sectorTerm && !document.includes(sectorTerm)) return false;
+    return !filters.checkSize && filters.equityFree !== "true";
+  });
+
+  return { auditedResults, results: editorialResults.filter((program) => !auditedSlugs.has(program.slug)) };
 }
 
 export function getStartupProgramSuggestions(query: string) {

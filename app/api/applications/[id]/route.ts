@@ -4,7 +4,7 @@ import { applicationJson, applicationRequest, applicationResult, isApplicationJs
 
 import { findOfficialOpportunity } from "@/lib/opportunities/inventory";
 import { assessOpportunity, canPrepareOpportunity, preparePacket } from "@/lib/opportunities/matching";
-import { readFounderAssessmentEvidence, readStartupProfile } from "@/lib/opportunities/server";
+import { readStartupProfile } from "@/lib/opportunities/server";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -23,15 +23,16 @@ export function GET(_request: Request, context: Context) {
       return applicationJson({ hasStartup: true, application, destination: null });
     }
 
-    const { profile } = await readStartupProfile(db, owner);
+    const { profile, evidence } = await readStartupProfile(db, owner);
     const canPrepare = canPrepareOpportunity(opportunity, profile);
     return applicationJson({
       hasStartup: true,
       application,
       destination: canPrepare ? destination : null,
       fit: assessOpportunity(opportunity, profile),
+      profileRevision: profile?.revision ?? null,
       preparation: canPrepare && profile && !application.packet_body
-        ? preparePacket(opportunity, profile, await readFounderAssessmentEvidence(db, owner, profile.name))
+        ? preparePacket(opportunity, profile, evidence)
         : null,
     });
   });
@@ -73,12 +74,32 @@ export function POST(request: Request, context: Context) {
         if (change.action === "approve" && body.eligibilityReviewed !== true) {
           return applicationJson({ error: "Confirm you reviewed the official requirements and the exact packet." }, 400);
         }
+        if (change.action === "approve" && body.profileRevision !== profile?.revision) {
+          return applicationJson({ error: "Your startup profile changed. Reload the application and review the packet again." }, 409);
+        }
         if (destination.url !== change.destinationUrl) {
           return applicationJson({ error: "The filing destination changed. Reload the application and review the current route." }, 409);
         }
         opportunity = destination.slug;
         url = destination.url;
       }
+    }
+
+    if (change.action === "approve") {
+      if (body.profileRevision != null && !isApplicationUuid(body.profileRevision)) {
+        return applicationJson({ error: "Reload the application for the current startup profile." }, 400);
+      }
+
+      return applicationResult(await db.rpc("approve_funding_application", {
+        p_owner: owner,
+        p_application_id: id,
+        p_opportunity: opportunity,
+        p_destination: url,
+        p_version: change.version,
+        p_request_id: change.requestId,
+        p_content: change.content,
+        p_profile_revision: body.profileRevision ?? null,
+      }), "approve");
     }
 
     return applicationResult(await db.rpc("change_funding_application", {

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { getOpportunityAvailability, officialOpportunities, opportunityIdentity } from "@/lib/opportunities/inventory";
+import { opportunityIdentity } from "@/lib/opportunities/inventory";
 import {
   buildStartupProgramFiltersFromParams,
   buildStartupProgramSearchHref,
   defaultStartupProgramFilters,
-  filterStartupPrograms,
+  filterOpportunityDirectory,
   type StartupProgramFilters,
 } from "@/lib/startup-programs";
 import { cn } from "@/lib/utils";
@@ -54,27 +54,7 @@ export function StartupProgramsPage({
     [searchParams],
   );
   const basePath = mode === "public" ? "/search" : "/explore";
-  const editorialResults = useMemo(() => filterStartupPrograms(filters), [filters]);
-  const query = filters.q.toLowerCase().trim();
-  const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
-  const sectorTerm = filters.sector === "Deeptech" ? "deep tech" : filters.sector.toLowerCase();
-  const auditedResults = officialOpportunities.filter((opportunity) => {
-    if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity) !== "open") return false;
-
-    const document = [opportunity.name, opportunity.kind, opportunity.location, opportunity.stage, opportunity.eligibility].join(" ").toLowerCase();
-    if (query && !query.split(/\s+/).every((part) => document.includes(part))
-      && !editorialResults.some((program) => program.slug === opportunityIdentity(opportunity).slug)) return false;
-
-    const location = opportunity.location.toLowerCase();
-    const worldwide = /\b(global|worldwide) applicants\b/.test(location) || location.includes("worldwide");
-    if (filters.geography && !(location.includes(filters.geography.toLowerCase()) || (worldwide && filters.geography !== "Remote"))) return false;
-    if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
-    if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
-    if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;
-    if (sectorTerm && !document.includes(sectorTerm)) return false;
-    return !filters.checkSize && filters.equityFree !== "true";
-  });
-  const results = editorialResults.filter((program) => !officialOpportunities.some((opportunity) => opportunityIdentity(opportunity).slug === program.slug));
+  const { auditedResults, results } = useMemo(() => filterOpportunityDirectory(filters), [filters]);
   const activeFiltersCount = useMemo(
     () =>
       Object.entries(filters).reduce((count, [key, value]) => {

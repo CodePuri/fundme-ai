@@ -3,7 +3,7 @@ import { getApplicationDestination } from "@/lib/applications/destinations";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 import { findOfficialOpportunity, opportunityIdentity } from "@/lib/opportunities/inventory";
 import { assessOpportunity, canPrepareOpportunity, preparePacket } from "@/lib/opportunities/matching";
-import { readFounderAssessmentEvidence, readStartupProfile } from "@/lib/opportunities/server";
+import { readStartupProfile } from "@/lib/opportunities/server";
 
 export function GET(request: Request) {
   return applicationRequest(async (owner, db) => {
@@ -25,7 +25,7 @@ export function GET(request: Request) {
     const destination = getApplicationDestination(workflowSlug);
     const canPrepare = destination && canPrepareOpportunity(opportunity, startup.profile);
     const preparation = canPrepare && startup.profile && !application.data?.packet_body
-      ? preparePacket(opportunity, startup.profile, await readFounderAssessmentEvidence(db, owner, startup.profile.name))
+      ? preparePacket(opportunity, startup.profile, startup.evidence)
       : null;
 
     return applicationJson({
@@ -34,6 +34,7 @@ export function GET(request: Request) {
       destination: canPrepare ? destination : null,
       fit: assessOpportunity(opportunity, startup.profile),
       preparation,
+      profileRevision: startup.profile?.revision ?? null,
     });
   });
 }

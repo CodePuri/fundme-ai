@@ -6,6 +6,8 @@ import { findOfficialOpportunity, getOpportunityAvailability, inventoryDate, off
 import { assessOpportunity, canPrepareOpportunity, preparePacket } from "../../lib/opportunities/matching.ts";
 import { parseConfirmedStartup, readConfirmedStartup } from "../../lib/opportunities/profile.ts";
 
+import { defaultStartupProgramFilters, filterOpportunityDirectory } from "../../lib/startup-programs.ts";
+
 const checkedAt = Date.parse("2026-11-18T18:34:32Z");
 const confirmedAt = "2026-11-18T19:00:00Z";
 const profile = { name: "Actual Company", description: "We develop industrial monitoring tools.", country: "India", stage: "prototype", sector: "hard_tech", confirmedAt };
@@ -59,14 +61,18 @@ test("track aliases deduplicate on the canonical opportunity, with separate reco
   assert.equal(getApplicationDestination("sosv", checkedAt), null);
 });
 
-test("confirmed founder facts affect fit without conflating review-required and ineligible", () => {
+test("EF asks about the individual applicant and allows review regardless of startup location", () => {
   const ef = findOfficialOpportunity("entrepreneur-first-bangalore");
   const hax = findOfficialOpportunity("sosv-hax");
   assert.equal(assessOpportunity(ef, null).status, "confirm_profile");
-  assert.equal(assessOpportunity(ef, profile).status, "potential_fit");
-  const outsideIndia = { ...profile, country: "Canada" };
-  assert.equal(assessOpportunity(ef, outsideIndia).status, "mismatch");
-  assert.equal(canPrepareOpportunity(ef, outsideIndia, checkedAt), false);
+  assert.equal(assessOpportunity(ef, profile).status, "review_required");
+  // An applicant based in India can have a team in Canada. Neither startup country proves the applicant's location.
+  const teamBasedOutsideIndia = { ...profile, country: "Canada" };
+  for (const startup of [teamBasedOutsideIndia, profile]) {
+    assert.match(assessOpportunity(ef, startup).explanation, /individual founders.*your own location/);
+    assert.equal(assessOpportunity(ef, startup).status, "review_required");
+    assert.equal(canPrepareOpportunity(ef, startup, checkedAt), true);
+  }
   assert.equal(assessOpportunity(hax, profile).status, "potential_fit");
   assert.equal(assessOpportunity(hax, { ...profile, sector: "other" }).status, "review_required");
   assert.equal(canPrepareOpportunity(hax, null, checkedAt), false);
@@ -95,4 +101,24 @@ test("profile confirmation validates bounded facts and requires a server-stamped
     assert.equal(parseConfirmedStartup({ ...profile, ...invalid }), null);
   }
   assert.equal(readConfirmedStartup({ ...fields, confirmedAt: "invalid" }), null);
+});
+
+
+test("directory keeps structured catalog check size, equity and stages for audited programs", () => {
+  const search = (filters, now = checkedAt) => filterOpportunityDirectory({ ...defaultStartupProgramFilters, ...filters }, now);
+  const slugs = (filters, now) => search(filters, now).auditedResults.map((item) => item.slug);
+
+  const baseline = slugs({ checkSize: "$100k to $500k" });
+  for (const slug of ["y-combinator", "techstars", "sosv-hax", "entrepreneur-first-bangalore"]) {
+    assert.ok(baseline.includes(slug), slug);
+  }
+  assert.ok(slugs({ equityFree: "true" }).includes("google-for-startups-india"));
+  assert.ok(slugs({ stage: "Early Revenue" }).includes("y-combinator"));
+  assert.deepEqual(slugs({ q: "SOSV HAX", checkSize: "$100k to $500k" }), ["sosv-hax"]);
+  assert.ok(slugs({ applicationsOpen: "true", checkSize: "$100k to $500k" }).includes("y-combinator"));
+  assert.ok(!slugs({ applicationsOpen: "true", checkSize: "$100k to $500k" }).includes("techstars"));
+  assert.ok(!slugs({ applicationsOpen: "true", equityFree: "true" }).includes("google-for-startups-india"));
+
+  const expired = search({ applicationsOpen: "true", checkSize: "$100k to $500k" }, checkedAt + 30 * 86_400_000);
+  assert.deepEqual(expired, { auditedResults: [], results: [] });
 });

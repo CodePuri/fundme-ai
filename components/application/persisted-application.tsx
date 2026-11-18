@@ -29,6 +29,7 @@ type WorkspaceData = {
   destination?: ApplicationDestination | null;
   fit?: OpportunityFit;
   preparation?: PacketPreparation | null;
+  profileRevision?: string | null;
 };
 type WorkspaceProps = { opportunity: OfficialOpportunity; applicationId?: never }
   | { opportunity?: never; applicationId: string };
@@ -173,6 +174,7 @@ export function PersistedApplication({ opportunity: requested, applicationId }: 
           application={application}
           destination={currentDestination}
           preparation={state.data.preparation ?? null}
+          profileRevision={state.data.profileRevision ?? null}
           key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}`}
           onUpdate={(application) => setState({ data: { ...state.data, application } })}
         />
@@ -185,11 +187,13 @@ function ApplicationEditor({
   application,
   destination,
   preparation,
+  profileRevision,
   onUpdate,
 }: {
   application: Application;
   destination: ApplicationDestination | null;
   preparation: PacketPreparation | null;
+  profileRevision: string | null;
   onUpdate: (application: Application) => void;
 }) {
   const [packet, setPacket] = useState(application.packet_body ?? preparation?.body ?? "");
@@ -219,6 +223,7 @@ function ApplicationEditor({
         content,
         requestId,
         eligibilityReviewed: action === "approve" ? eligibilityReviewed : undefined,
+        profileRevision: action === "approve" ? profileRevision : undefined,
         version: application.packet_version,
         destinationUrl: (action === "approve" || action === "rebind") ? destination?.url : undefined,
       }));
@@ -285,6 +290,13 @@ function ApplicationEditor({
               {pending === "approve" ? "Approving…" : needsAction ? "Approve revised packet" : "Approve packet and reserve filing"}
             </Button>
           </form>
+        ) : null}
+        {application.packet_version > 0 ? (
+          <p className="mt-4 text-sm text-[var(--text-muted)]">
+            {application.packet_profile_confirmed_at
+              ? `Approved using the startup profile confirmed on ${application.packet_profile_confirmed_at.slice(0, 10)} UTC${application.packet_has_assessment ? " and its linked assessment" : ""}.`
+              : "Startup profile and assessment attribution are unavailable for this older packet."}
+          </p>
         ) : null}
         {application.packet_destination_url ? (
           <p className="mt-4 break-words text-sm text-[var(--text-muted)]">

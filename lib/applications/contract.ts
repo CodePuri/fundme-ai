@@ -22,6 +22,8 @@ export type ApplicationSummary = {
 export type Application = ApplicationSummary & {
   packet_body: string | null;
   packet_destination_url: string | null;
+  packet_profile_confirmed_at: string | null;
+  packet_has_assessment: boolean | null;
   reported_reference: string | null;
   verified_reference: string | null;
 };

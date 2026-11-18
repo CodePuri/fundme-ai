@@ -11,9 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Panel } from "@/components/ui/panel";
 import { Textarea } from "@/components/ui/textarea";
-import { fieldLimits, sectors, stages, type ConfirmedStartup } from "@/lib/opportunities/profile";
+import { fieldLimits, sectors, stages, type ConfirmedStartupRevision } from "@/lib/opportunities/profile";
 
-export type ProfileData = { hasStartup: boolean; profile: ConfirmedStartup | null; defaults: { name: string; description: string } };
+export type ProfileData = {
+  hasStartup: boolean;
+  profile: ConfirmedStartupRevision | null;
+  defaults: { name: string; description: string };
+  assessments?: { id: string; startup_name: string | null; created_at: string }[];
+};
 
 export function StartupProfileContent({ returnTo }: { returnTo: string }) {
   const { state, retry } = useApplicationLoad<ProfileData>("/profile?defaults=true");
@@ -42,7 +47,14 @@ function ProfileForm({ data, returnTo }: { data: ProfileData; returnTo: string }
     setSaving(true);
     setError("");
     try {
-      await postApplication("/profile", Object.fromEntries(new FormData(event.currentTarget)));
+      const fields = new FormData(event.currentTarget);
+      const assessment = fields.get("assessmentId");
+      await postApplication("/profile", {
+        ...Object.fromEntries(fields),
+        assessmentId: assessment === "profile-only" ? null : assessment,
+        revision: data.profile?.revision ?? null,
+        sameVenture: fields.get("sameVenture") === "on",
+      });
       router.push(returnTo);
     } catch (err) {
       setError((err as Error).message);
@@ -61,7 +73,7 @@ function ProfileForm({ data, returnTo }: { data: ProfileData; returnTo: string }
           Last confirmed <time dateTime={data.profile.confirmedAt}>{data.profile.confirmedAt.slice(0, 10)} UTC</time>
         </p>
       ) : (
-        <p className="mb-4 text-sm text-[var(--text-muted)]">Review any details filled in from your assessment and change anything that is out of date.</p>
+        <p className="mb-4 text-sm text-[var(--text-muted)]">Review your startup details and choose whether your saved assessment should supply evidence.</p>
       )}
       <form className="grid gap-4" onSubmit={save}>
         <label className="grid gap-2 text-sm font-medium">
@@ -89,6 +101,24 @@ function ProfileForm({ data, returnTo }: { data: ProfileData; returnTo: string }
             <option value="">Select your sector</option>
             {Object.entries(sectors).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+        </label>
+        <label className="text-sm font-medium">
+          Assessment evidence for this venture
+          <select className={selectClass} defaultValue={data.profile ? data.profile.assessmentId ?? "profile-only" : ""} name="assessmentId" required>
+            <option value="">Choose an evidence source</option>
+            <option value="profile-only">Profile only</option>
+            {data.assessments?.map((assessment) => (
+              <option key={assessment.id} value={assessment.id}>
+                {assessment.startup_name || "Saved assessment"} · {new Date(assessment.created_at).toISOString().slice(0, 16).replace("T", " ")} UTC
+                {assessment.id === data.profile?.assessmentId ? " · currently linked" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-sm text-[var(--text-muted)]">This account tracks one venture. Use this form to update that venture’s details and keep its applications and filing credit. Leave assessments for other ventures unlinked.</p>
+        <label className="flex items-start gap-2 text-sm">
+          <input className="mt-1" name="sameVenture" required type="checkbox" />
+          These details and any selected assessment describe the venture I track in this account.
         </label>
         {error ? <p className="text-sm" role="alert">{error}</p> : null}
         <div className="flex flex-wrap items-center gap-4">
