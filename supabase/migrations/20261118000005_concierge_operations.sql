@@ -14,6 +14,9 @@ CREATE TABLE public.fundme_subscription_intents (
   status_at bigint NOT NULL DEFAULT 0,
   cancel_scheduled boolean NOT NULL DEFAULT false,
   cancel_requested_at timestamptz,
+  cancel_dispatch_state text CHECK (cancel_dispatch_state IN ('ready', 'leased', 'unknown', 'rejected')),
+  cancel_dispatch_id uuid,
+  cancel_dispatch_until timestamptz,
   cadence_period text NOT NULL CHECK (cadence_period IN ('daily', 'weekly', 'monthly', 'yearly')),
   cadence_interval integer NOT NULL CHECK (cadence_interval > 0),
   terms text NOT NULL CHECK (char_length(btrim(terms)) BETWEEN 1 AND 2000),
@@ -364,6 +367,15 @@ BEGIN
     INSERT INTO public.application_destination_pauses(slug, paused)
     VALUES (v_slug, (p_details->>'paused')::boolean)
     ON CONFLICT (slug) DO UPDATE SET paused = excluded.paused;
+  ELSIF p_operation = 'retry_cancellation' THEN
+    UPDATE public.fundme_subscription_intents SET cancel_dispatch_state = 'ready', cancel_dispatch_id = NULL, cancel_dispatch_until = NULL
+    WHERE p_details->'confirmedNotAccepted' = 'true'::jsonb
+      AND id = (p_details->>'intentId')::uuid AND cancel_dispatch_state = 'unknown'
+      AND cancel_dispatch_id = (p_details->>'attemptId')::uuid AND cancel_dispatch_until <= clock_timestamp()
+      AND NOT cancel_scheduled AND status NOT IN ('cancelled', 'completed', 'expired');
+    IF NOT FOUND THEN
+      RAISE SQLSTATE 'PT409' USING MESSAGE = 'This cancellation attempt is no longer eligible for operator retry.';
+    END IF;
   ELSIF p_operation = 'adjust' THEN
     v_startup := (p_details->>'startupId')::uuid;
     v_delta := (p_details->>'delta')::integer;
@@ -439,6 +451,9 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
     'subscription', (SELECT jsonb_build_object('status', i.status, 'allowance', i.allowance,
       'cancelScheduled', i.cancel_scheduled,
       'cancelPending', i.cancel_requested_at IS NOT NULL AND NOT i.cancel_scheduled AND i.status NOT IN ('cancelled', 'completed', 'expired'),
+      'cancelDispatch', CASE WHEN NOT i.cancel_scheduled AND i.status NOT IN ('cancelled', 'completed', 'expired') THEN
+        CASE WHEN i.cancel_dispatch_state = 'leased' AND i.cancel_dispatch_until <= now() THEN 'ready' ELSE i.cancel_dispatch_state END END,
+      'cancelReference', CASE WHEN i.cancel_dispatch_state = 'unknown' AND NOT i.cancel_scheduled AND i.status NOT IN ('cancelled', 'completed', 'expired') THEN i.id END,
       'reconciliationPending', i.reconcile_after IS NOT NULL,
       'offer', jsonb_build_object('amount', i.amount, 'currency', i.currency, 'allowance', i.allowance,
         'period', i.cadence_period, 'interval', i.cadence_interval, 'cycles', i.total_cycles, 'terms', i.terms,
@@ -497,13 +512,56 @@ $$;
 CREATE FUNCTION public.request_fundme_cancellation(p_owner text, p_intent uuid)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
-  UPDATE public.fundme_subscription_intents i SET cancel_requested_at = clock_timestamp()
+  UPDATE public.fundme_subscription_intents i SET cancel_requested_at = clock_timestamp(), cancel_dispatch_state = 'ready'
   FROM public.startup_profiles s WHERE i.id = p_intent AND s.id = i.startup_id AND s.clerk_user_id = p_owner
     AND i.provider_id IS NOT NULL AND i.cancel_requested_at IS NULL AND NOT i.cancel_scheduled
     AND i.status NOT IN ('cancelled', 'completed', 'expired');
   RETURN FOUND;
 END;
 $$;
+
+CREATE FUNCTION public.lease_fundme_cancellation(p_intent uuid, p_attempt uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.fundme_subscription_intents
+    SET cancel_dispatch_state = 'leased', cancel_dispatch_id = p_attempt, cancel_dispatch_until = clock_timestamp() + interval '30 seconds'
+  WHERE id = p_intent AND cancel_requested_at IS NOT NULL AND NOT cancel_scheduled
+    AND status NOT IN ('cancelled', 'completed', 'expired')
+    AND (cancel_dispatch_state IN ('ready', 'rejected')
+      OR (cancel_dispatch_state = 'leased' AND cancel_dispatch_until <= clock_timestamp()));
+  RETURN FOUND;
+END;
+$$;
+
+CREATE FUNCTION public.transition_fundme_cancellation_attempt(p_intent uuid, p_attempt uuid, p_next text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.fundme_subscription_intents
+    SET cancel_dispatch_state = p_next,
+      cancel_dispatch_until = CASE WHEN p_next = 'unknown' THEN clock_timestamp() + interval '1 minute' END
+  WHERE id = p_intent AND cancel_dispatch_id = p_attempt AND NOT cancel_scheduled
+    AND status NOT IN ('cancelled', 'completed', 'expired')
+    AND ((p_next = 'unknown' AND cancel_dispatch_state = 'leased' AND cancel_dispatch_until > clock_timestamp())
+      OR (p_next = 'rejected' AND cancel_dispatch_state = 'unknown'));
+  RETURN FOUND;
+END;
+$$;
+
+CREATE FUNCTION public.list_fundme_cancellation_exceptions()
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT COALESCE(jsonb_agg(to_jsonb(work) ORDER BY work.requested_at), '[]'::jsonb) FROM (
+    SELECT id AS intent_id, provider_id, cancel_requested_at AS requested_at, cancel_dispatch_id AS attempt_id,
+      cancel_dispatch_until AS review_after
+    FROM public.fundme_subscription_intents
+    WHERE cancel_dispatch_state = 'unknown' AND NOT cancel_scheduled AND status NOT IN ('cancelled', 'completed', 'expired')
+    ORDER BY cancel_requested_at LIMIT 100
+  ) work;
+$$;
+
+REVOKE ALL ON FUNCTION public.lease_fundme_cancellation(uuid, uuid),
+  public.transition_fundme_cancellation_attempt(uuid, uuid, text), public.list_fundme_cancellation_exceptions() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.lease_fundme_cancellation(uuid, uuid),
+  public.transition_fundme_cancellation_attempt(uuid, uuid, text), public.list_fundme_cancellation_exceptions() TO service_role;
 
 CREATE FUNCTION public.advance_fundme_reconciliation(p_intent uuid, p_previous text, p_next text)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$

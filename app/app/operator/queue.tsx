@@ -27,8 +27,23 @@ async function queue() {
   return data as Review[];
 }
 
+type CancellationException = {
+  intent_id: string;
+  provider_id: string;
+  attempt_id: string;
+  review_after: string;
+};
+
+async function cancellationQueue() {
+  const response = await fetch(`${endpoint}?queue=cancellations`);
+  const data = await response.json();
+  if (!response.ok || !Array.isArray(data)) throw new Error(data.error ?? "Could not load cancellation exceptions.");
+  return data as CancellationException[];
+}
+
 export function ApplicationOperatorConsole() {
   const [rows, setRows] = useState<Review[] | null>(null);
+  const [cancellations, setCancellations] = useState<CancellationException[] | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -37,6 +52,8 @@ export function ApplicationOperatorConsole() {
   useEffect(() => {
     let active = true;
     queue().then((items) => { if (active) setRows(items); })
+      .catch((failure: Error) => { if (active) setError(failure.message); });
+    cancellationQueue().then((items) => { if (active) setCancellations(items); })
       .catch((failure: Error) => { if (active) setError(failure.message); });
     return () => { active = false; };
   }, []);
@@ -55,7 +72,8 @@ export function ApplicationOperatorConsole() {
       if (!result.ok) throw new Error((await result.json()).error ?? "Could not complete the operator action.");
       setNotice(operation === "adjust" ? `Adjustment recorded. Credit grant for an addition is ${request.requestId}.` : "Action recorded.");
       setRetry(null);
-      setRows(await queue());
+      if (operation === "retry_cancellation") setCancellations(await cancellationQueue());
+      else setRows(await queue());
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Could not complete the operator action.");
     } finally {
@@ -116,6 +134,34 @@ export function ApplicationOperatorConsole() {
                 </Button>
               )}
             </article>
+          ))}
+        </PanelBody>
+      </Panel>
+      <Panel>
+        <PanelHeader><PanelTitle>Unconfirmed cancellations</PanelTitle></PanelHeader>
+        <PanelBody className="grid gap-4">
+          <Button variant="secondary" disabled={busy} onClick={() => {
+            cancellationQueue().then(setCancellations).catch((failure: Error) => setError(failure.message));
+          }}>Refresh cancellations</Button>
+          {cancellations === null && !error && <p role="status">Loading cancellations…</p>}
+          {cancellations?.length === 0 && <p>No cancellations need review.</p>}
+          {cancellations?.map((item) => (
+            <form className="grid gap-3 rounded-lg border border-[var(--border)] p-4" key={item.intent_id} onSubmit={(event) => {
+              event.preventDefault();
+              const fields = new FormData(event.currentTarget);
+              void run("retry_cancellation", { intentId: item.intent_id, attemptId: item.attempt_id, reason: fields.get("reason"), confirmedNotAccepted: fields.get("confirmed") === "on" });
+            }}>
+              <p className="break-all">FundMe reference {item.intent_id} · Razorpay subscription {item.provider_id}</p>
+              <label className="grid gap-1">Provider evidence and reason
+                <textarea className="rounded border bg-[var(--surface)] p-2" name="reason" maxLength={500} required />
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" name="confirmed" required />
+                I confirmed in Razorpay that this request was never accepted and no cancellation is scheduled.
+              </label>
+              <Button type="submit" disabled={busy || Date.parse(item.review_after) > Date.now()}>Allow cancellation retry</Button>
+              <p className="text-sm">Once cleared, the founder can retry or check payment and subscription status to send the request.</p>
+            </form>
           ))}
         </PanelBody>
       </Panel>

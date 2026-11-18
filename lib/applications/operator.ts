@@ -12,6 +12,10 @@ export function parseOperatorAction(value: unknown) {
   const item = details as Record<string, unknown>;
   const reason = text(item.reason);
   if (!reason) return null;
+  if (operation === "retry_cancellation" && item.confirmedNotAccepted === true
+    && isApplicationUuid(item.intentId) && isApplicationUuid(item.attemptId)) {
+    return { requestId, operation, details: { reason, intentId: item.intentId, attemptId: item.attemptId, confirmedNotAccepted: true } };
+  }
   if (operation === "pause" && isWorkflowSlug(item.slug) && typeof item.paused === "boolean") {
     return { requestId, operation, details: { reason, slug: item.slug, paused: item.paused } };
   }

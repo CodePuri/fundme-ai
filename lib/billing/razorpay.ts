@@ -114,10 +114,21 @@ export function hostedCheckoutUrl(raw: unknown) {
   return url.href;
 }
 
+export class RazorpayConfigurationError extends Error {}
+
+export class RazorpayHttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`Razorpay request failed (${status})`);
+    this.status = status;
+  }
+}
+
 export async function provider(path: string, body?: object): Promise<unknown> {
   const key = process.env.FUNDME_RAZORPAY_KEY_ID;
   const secret = process.env.FUNDME_RAZORPAY_KEY_SECRET;
-  if (!key || !secret) throw new Error("Razorpay credentials unavailable");
+  if (!key || !secret) throw new RazorpayConfigurationError("Razorpay credentials unavailable");
   const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
     method: body ? "POST" : "GET",
     headers: { Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}`, "Content-Type": "application/json" },
@@ -126,7 +137,7 @@ export async function provider(path: string, body?: object): Promise<unknown> {
     redirect: "error",
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok) throw new Error(`Razorpay request failed (${response.status})`);
+  if (!response.ok) throw new RazorpayHttpError(response.status);
   return response.json();
 }
 

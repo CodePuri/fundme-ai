@@ -26,6 +26,8 @@ type Billing = {
       paidThrough: string | null;
       cancelScheduled: boolean;
       cancelPending: boolean;
+      cancelDispatch: "ready" | "leased" | "unknown" | "rejected" | null;
+      cancelReference: string | null;
       reconciliationPending: boolean;
       offer: SubscriptionOffer;
       checkoutExpiresAt: string;
@@ -187,7 +189,16 @@ export function BillingSettings() {
                 <p>Subscription {subscriptionStatuses[subscription.status] ?? subscription.status}. {subscription.allowance} credits per paid cycle.</p>
                 {subscription.paidThrough && <p>Paid coverage through {new Date(subscription.paidThrough).toLocaleDateString()}.</p>}
                 {subscription.cancelScheduled && <p>Cancellation scheduled for the end of the billing cycle.</p>}
-                {subscription.cancelPending && <p>Cancellation requested. Waiting for Razorpay confirmation.</p>}
+                {subscription.cancelPending && subscription.cancelDispatch === "unknown" && (
+                  <p>Razorpay has yet to confirm cancellation. Check status or contact FundMe support with reference {subscription.cancelReference}.</p>
+                )}
+                {subscription.cancelPending && subscription.cancelDispatch === "leased" && <p>Submitting your cancellation request.</p>}
+                {subscription.cancelPending && (subscription.cancelDispatch === "ready" || subscription.cancelDispatch === "rejected") && (
+                  <>
+                    <p>{subscription.cancelDispatch === "ready" ? "Your cancellation is waiting to be sent." : "Razorpay declined the cancellation request."}</p>
+                    <Button variant="secondary" disabled={busy} onClick={() => void run("cancel")}>Retry cancellation</Button>
+                  </>
+                )}
                 {subscription.checkoutUrl && billing.checkoutEnabled && (
                   <>
                     <SubscriptionTerms offer={subscription.offer} />

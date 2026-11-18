@@ -2,9 +2,12 @@ import { getApplicationDestination } from "@/lib/applications/destinations";
 import { isFundmeOperator, parseOperatorAction } from "@/lib/applications/operator";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 
-export function GET() {
+export function GET(request: Request) {
   return applicationRequest(async (actor, db) => {
     if (!isFundmeOperator(actor)) return applicationJson({ error: "Operator access is required." }, 403);
+    if (new URL(request.url).searchParams.get("queue") === "cancellations") {
+      return applicationResult(await db.rpc("list_fundme_cancellation_exceptions"), "operator_cancellation_queue");
+    }
     return applicationResult(await db.rpc("list_application_operator_queue", { p_actor: actor }), "operator_queue");
   });
 }

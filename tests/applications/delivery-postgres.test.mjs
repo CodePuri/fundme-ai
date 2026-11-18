@@ -469,9 +469,13 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     context.after(() => previous === undefined ? delete process.env[key] : process.env[key] = previous);
   }
   let simulateAcknowledgementFailure = false;
+  let failBeforeDispatch = false;
   globalThis.fundmeTestOwner = owner;
   globalThis.fundmeTestDb = {
     async rpc(name, params) {
+      if (name === "transition_fundme_cancellation_attempt" && params.p_next === "unknown" && failBeforeDispatch) {
+        return { data: null, error: { code: "synthetic-before-dispatch" } };
+      }
       if (name === "process_fundme_subscription_event" && params.p_event === "customer_cancel" && simulateAcknowledgementFailure) {
         return { data: null, error: { code: "synthetic-write-failure" } };
       }
@@ -506,12 +510,23 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     id: invoice.payment_id, invoice_id: invoice.id, status: "captured", currency: "INR", amount: 12300,
   });
   const lateRefund = { id: `rfnd_${suffix}`, payment_id: invoices[5].payment_id, status: "processed", amount: 12300 };
+  const recoveries = new Map();
   let cancellationPosts = 0;
   let cancellationMarker = false;
   context.mock.method(globalThis, "fetch", async (input, request) => {
     const url = new URL(input);
     assert.equal(url.hostname, "api.razorpay.com", "Reject unexpected network calls");
-    if (url.pathname === "/v1/invoices") return Response.json({ items: invoices });
+    if (url.pathname === "/v1/invoices") return Response.json({ items: url.searchParams.get("subscription_id") === subscriptionId ? invoices : [] });
+    const [, , , requestedSubscription, operation] = url.pathname.split("/");
+    const recovery = recoveries.get(requestedSubscription);
+    if (recovery) {
+      if (operation === "cancel") {
+        recovery.posts += 1;
+        if (recovery.reject) return Response.json({ error: { code: "BAD_REQUEST_ERROR" } }, { status: 401 });
+        if (recovery.ambiguous) throw new Error("Synthetic provider connection loss");
+      } else assert.equal(operation, undefined);
+      return Response.json(recovery.subscription);
+    }
     if (url.pathname === `/v1/subscriptions/${subscriptionId}/cancel`) {
       assert.deepEqual(JSON.parse(request.body), { cancel_at_cycle_end: true });
       cancellationPosts += 1;
@@ -588,4 +603,71 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_refunds WHERE refund_id = '${lateRefund.id}';`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.application_credit_grants WHERE subscription_id = '${intent}'
     AND payment_id = '${lateRefund.payment_id}' AND revoked_at IS NOT NULL;`), "1");
+
+  async function newRecovery(label) {
+    const recoveryOwner = `cancel_${label}_${suffix}`;
+    globalThis.fundmeTestOwner = recoveryOwner;
+    const buyer = await sql(`INSERT INTO public.startup_profiles(clerk_user_id, startup_name)
+      VALUES ('${recoveryOwner}', 'Cancellation proof') RETURNING id;`);
+    const recoveryId = await call(`public.begin_fundme_subscription('${recoveryOwner}', 'acc_handler', 'plan_handler', 12300, 'INR', 2, 6,
+      'monthly', 2, 'Frozen original terms', 'cycle_end', 'none', 0, ${now + 86400})->>'id'`);
+    const providerId = `sub_${label}${suffix}`;
+    await call(`public.bind_fundme_subscription('${recoveryId}', '${providerId}', NULL)`);
+    const recovery = { id: recoveryId, posts: 0, reject: false, ambiguous: false, subscription: {
+      ...subscription, id: providerId, notes: { app: "fundme", fundme_intent: recoveryId, fundme_buyer: buyer },
+    } };
+    recoveries.set(providerId, recovery);
+    return recovery;
+  }
+
+  const interrupted = await newRecovery("interrupted");
+  failBeforeDispatch = true;
+  assert.equal((await postBilling("cancel")).status, 503);
+  assert.equal(interrupted.posts, 0);
+  const interruptedBalance = async () => (await (await billing.GET()).json()).balance.subscription;
+  assert.equal((await interruptedBalance()).cancelDispatch, "leased");
+  failBeforeDispatch = false;
+  assert.equal((await postBilling("reconcile")).status, 200);
+  assert.equal(interrupted.posts, 0, "A second worker cannot dispatch an active lease");
+  await sql(`UPDATE public.fundme_subscription_intents
+    SET cancel_dispatch_until = now() - interval '1 second' WHERE id = '${interrupted.id}';`);
+  assert.equal((await interruptedBalance()).cancelDispatch, "ready");
+  assert.equal((await postBilling("reconcile")).status, 200);
+  assert.equal(interrupted.posts, 1);
+  assert.equal((await interruptedBalance()).cancelScheduled, true);
+
+  const rejected = await newRecovery("rejected");
+  rejected.reject = true;
+  const declined = await postBilling("cancel");
+  assert.equal(declined.status, 200);
+  assert.equal((await declined.json()).balance.subscription.cancelDispatch, "rejected");
+  assert.equal(rejected.posts, 1);
+  rejected.reject = false;
+  const retried = await postBilling("cancel");
+  assert.equal(retried.status, 200);
+  assert.equal((await retried.json()).balance.subscription.cancelScheduled, true);
+  assert.equal(rejected.posts, 2);
+
+  const ambiguous = await newRecovery("ambiguous");
+  ambiguous.ambiguous = true;
+  assert.equal((await postBilling("cancel")).status, 200);
+  assert.equal((await postBilling("reconcile")).status, 200);
+  assert.equal((await postBilling("cancel")).status, 200);
+  assert.equal(ambiguous.posts, 1, "Unknown acknowledgement is never automatically resent");
+  const [exception] = JSON.parse(await call("public.list_fundme_cancellation_exceptions()"));
+  assert.equal(exception.intent_id, ambiguous.id);
+  const resolution = (confirmedNotAccepted) => `public.run_application_operator_action('operator', '${randomUUID()}', 'retry_cancellation', ${quote(JSON.stringify({
+    intentId: ambiguous.id, attemptId: exception.attempt_id, confirmedNotAccepted, reason: "Checked the provider audit log",
+  }))})`;
+  await assert.rejects(call(resolution(true)), /PT409/, "The in-flight review window must elapse");
+  await sql(`UPDATE public.fundme_subscription_intents
+    SET cancel_dispatch_until = now() - interval '1 second' WHERE id = '${ambiguous.id}';`);
+  await assert.rejects(call(resolution(false)), /PT409/);
+  await call(resolution(true));
+  ambiguous.ambiguous = false;
+  const resolved = await postBilling("reconcile");
+  assert.equal(resolved.status, 200);
+  assert.equal((await resolved.json()).balance.subscription.cancelScheduled, true);
+  assert.equal(ambiguous.posts, 2);
+
 });

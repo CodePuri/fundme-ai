@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { required } from "./validation";
 import { type getSupabaseAdmin } from "@/lib/assessment/database";
 
 import {
-  type Subscription, type SubscriptionIntent, hostedCheckoutUrl, matchesSubscription, provider, providerItems, processedRefunds,
+  RazorpayConfigurationError, RazorpayHttpError, type Subscription, type SubscriptionIntent, hostedCheckoutUrl, matchesSubscription, provider, providerItems, processedRefunds,
   reconciledCharge, subscriptionEntity, subscriptionIntent, subscriptionInvoices,
 } from "./razorpay";
 
@@ -49,22 +50,44 @@ export async function processBillingEvent(db: BillingDatabase, intent: Subscript
 
 const terminalStatuses: ReadonlySet<string> = new Set(["cancelled", "completed", "expired"]);
 
-export async function requestSubscriptionCancellation(db: BillingDatabase, owner: string, intent: SubscriptionIntent) {
-  if (!intent.provider_id || terminalStatuses.has(intent.status) || intent.cancel_scheduled || intent.cancelRequested) return;
-  const { data, error } = await db.rpc("request_fundme_cancellation", { p_owner: owner, p_intent: intent.id });
-  if (error) throw new Error("Could not persist cancellation request");
-  if (!data) return;
+async function dispatchCancellation(db: BillingDatabase, intent: SubscriptionIntent) {
+  if (!intent.provider_id) return;
+  const attempt = randomUUID();
+  const lease = await db.rpc("lease_fundme_cancellation", { p_intent: intent.id, p_attempt: attempt });
+  if (lease.error) throw new Error("Could not lease cancellation dispatch");
+  if (!lease.data) return;
+  const transition = (next: "unknown" | "rejected") => db.rpc("transition_fundme_cancellation_attempt", {
+    p_intent: intent.id, p_attempt: attempt, p_next: next,
+  });
+  // A crash before this write leaves an expiring lease. Once it commits,
+  // delivery is ambiguous until the provider responds or an operator checks.
+  const started = await transition("unknown");
+  if (started.error) throw new Error("Could not start cancellation dispatch");
+  if (!started.data) return;
   try {
     const outgoing = required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}/cancel`, { cancel_at_cycle_end: true })));
     if (!matchesSubscription(outgoing, intent)) throw new Error("Razorpay cancellation did not match its intent");
     await processBillingEvent(db, intent, {
       type: "customer_cancel", at: Math.floor(Date.now() / 1000), status: outgoing.status, cancel: !terminalStatuses.has(outgoing.status),
     });
-  } catch {
-    // A provider or database timeout is ambiguous. Keep the durable request for
-    // authoritative reconciliation. Replaying the POST could affect another cycle.
+  } catch (failure) {
+    if (failure instanceof RazorpayConfigurationError
+      || (failure instanceof RazorpayHttpError && [400, 401, 403, 404, 422].includes(failure.status))) {
+      const rejected = await transition("rejected");
+      if (rejected.error) throw new Error("Could not record provider cancellation rejection");
+      return;
+    }
     console.error("FundMe subscription cancellation awaits provider confirmation");
   }
+}
+
+export async function requestSubscriptionCancellation(db: BillingDatabase, owner: string, intent: SubscriptionIntent) {
+  if (!intent.provider_id || terminalStatuses.has(intent.status) || intent.cancel_scheduled) return;
+  if (!intent.cancelRequested) {
+    const request = await db.rpc("request_fundme_cancellation", { p_owner: owner, p_intent: intent.id });
+    if (request.error) throw new Error("Could not persist cancellation request");
+  }
+  await dispatchCancellation(db, intent);
 }
 
 export async function reconcileSubscription(db: BillingDatabase, intent: SubscriptionIntent) {
@@ -105,6 +128,10 @@ export async function reconcileSubscription(db: BillingDatabase, intent: Subscri
     }
   }
   await processBillingEvent(db, intent, { type: "reconcile_status", at: observedAt, status: subscription.status, cancel });
+  if (intent.cancelRequested && !cancel && !terminalStatuses.has(subscription.status) && !subscription.hasScheduledChanges) {
+    await dispatchCancellation(db, intent);
+  }
+
 
   const invoices = (await subscriptionInvoices(subscription.id)).sort((first, second) => first.id.localeCompare(second.id));
   const remaining = invoices.filter((invoice) => !intent.reconcileAfter || invoice.id.localeCompare(intent.reconcileAfter) > 0);
