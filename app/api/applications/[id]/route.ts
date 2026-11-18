@@ -2,6 +2,10 @@ import { isApplicationUuid, parseApplicationChange, type Application } from "@/l
 import { getApplicationDestinationForOpportunity } from "@/lib/applications/destinations";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 
+import { findOfficialOpportunity } from "@/lib/opportunities/inventory";
+import { assessOpportunity, canPrepareOpportunity, preparePacket } from "@/lib/opportunities/matching";
+import { readFounderAssessmentEvidence, readStartupProfile } from "@/lib/opportunities/server";
+
 type Context = { params: Promise<{ id: string }> };
 
 export function GET(_request: Request, context: Context) {
@@ -13,7 +17,23 @@ export function GET(_request: Request, context: Context) {
 
     const application: Application | null = record.data;
     if (!application) return applicationJson({ error: "Application not found." }, 404);
-    return applicationJson({ hasStartup: true, application, destination: getApplicationDestinationForOpportunity(application.opportunity_slug) });
+    const opportunity = findOfficialOpportunity(application.opportunity_slug);
+    const destination = getApplicationDestinationForOpportunity(application.opportunity_slug);
+    if (!opportunity || !destination || application.status === "founder_reported" || application.status === "delivery_verified") {
+      return applicationJson({ hasStartup: true, application, destination: null });
+    }
+
+    const { profile } = await readStartupProfile(db, owner);
+    const canPrepare = canPrepareOpportunity(opportunity, profile);
+    return applicationJson({
+      hasStartup: true,
+      application,
+      destination: canPrepare ? destination : null,
+      fit: assessOpportunity(opportunity, profile),
+      preparation: canPrepare && profile && !application.packet_body
+        ? preparePacket(opportunity, profile, await readFounderAssessmentEvidence(db, owner, profile.name))
+        : null,
+    });
   });
 }
 
@@ -24,7 +44,8 @@ export function POST(request: Request, context: Context) {
     const { id } = await context.params;
     if (!isApplicationUuid(id)) return applicationJson({ error: "Invalid application ID." }, 400);
 
-    const change = parseApplicationChange(await request.json().catch(() => null));
+    const body = await request.json().catch(() => null);
+    const change = parseApplicationChange(body);
     if (!change) return applicationJson({ error: "Check the application, packet version and entered text." }, 400);
 
     let opportunity: string | null = null;
@@ -35,13 +56,29 @@ export function POST(request: Request, context: Context) {
 
       const application: Application | null = record.data;
       if (!application) return applicationJson({ error: "Application not found." }, 404);
-      const destination = getApplicationDestinationForOpportunity(application.opportunity_slug);
-      if (!destination) return applicationJson({ error: "A current application destination is unavailable." }, 409);
-      if (destination.url !== change.destinationUrl) {
-        return applicationJson({ error: "The filing destination changed. Reload the application and review the current route." }, 409);
+      // Older approval versions can only replay through the RPC's exact request-ID check.
+      const replay = change.action === "approve" && application.packet_version > change.version
+        && application.destination_url === change.destinationUrl;
+      if (replay) {
+        opportunity = application.opportunity_slug;
+        url = change.destinationUrl;
+      } else {
+        const destination = getApplicationDestinationForOpportunity(application.opportunity_slug);
+        const opportunityRecord = findOfficialOpportunity(application.opportunity_slug);
+        if (!destination || !opportunityRecord) return applicationJson({ error: "A current application destination is unavailable." }, 409);
+        const { profile } = await readStartupProfile(db, owner);
+        if (!canPrepareOpportunity(opportunityRecord, profile)) {
+          return applicationJson({ error: "Review your confirmed startup profile and this program’s eligibility." }, 409);
+        }
+        if (change.action === "approve" && body.eligibilityReviewed !== true) {
+          return applicationJson({ error: "Confirm you reviewed the official requirements and the exact packet." }, 400);
+        }
+        if (destination.url !== change.destinationUrl) {
+          return applicationJson({ error: "The filing destination changed. Reload the application and review the current route." }, 409);
+        }
+        opportunity = destination.slug;
+        url = destination.url;
       }
-      opportunity = destination.slug;
-      url = destination.url;
     }
 
     return applicationResult(await db.rpc("change_funding_application", {

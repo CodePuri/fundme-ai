@@ -6,6 +6,8 @@ import { resolve } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 
+import { getApplicationDestination } from "../../lib/applications/destinations.ts";
+
 const execFileAsync = promisify(execFile);
 const socketDirectory = process.env.FUNDME_APPLICATION_TEST_SOCKET;
 const port = process.env.FUNDME_APPLICATION_TEST_PORT;
@@ -149,4 +151,46 @@ test("removed destinations leave saved packets readable and reportable, while a 
   const adoptForDraft = { ...rebind, application: draft, actor: draftOwner, version: 0 };
   assert.equal(await call(`${change(adoptForDraft)}->>'destination_url'`), replacement);
   assert.equal(await call(`${change({ ...adoptForDraft, action: "approve" })}->>'packet_version'`), "1");
+});
+
+test("confirmed startup facts are private and survive assessment-driven profile refreshes", { skip: !socketDirectory }, async () => {
+  const profileOwner = `confirmed_profile_${randomUUID()}`;
+  const someoneElse = `profile_isolation_${randomUUID()}`;
+  const confirmed = JSON.stringify({ name: "Confirmed Company", country: "India", stage: "prototype" });
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
+    VALUES ('${profileOwner}', 'Initial Name'), ('${someoneElse}', 'Other');`);
+  const originalId = await sql(`SELECT id FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`);
+  await sql(`SET ROLE service_role; UPDATE public.startup_profiles SET confirmed_application_profile = ${quote(confirmed)}::jsonb
+    WHERE clerk_user_id = '${profileOwner}';`);
+  await sql(`SET ROLE service_role; INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
+    VALUES ('${profileOwner}', 'Refreshed Name')
+    ON CONFLICT (clerk_user_id) DO UPDATE SET startup_name = EXCLUDED.startup_name;`);
+  assert.equal(await sql(`SELECT id FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`), originalId);
+  assert.equal(await sql(`SELECT confirmed_application_profile->>'name' FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`), "Confirmed Company");
+  assert.equal(await sql(`SELECT confirmed_application_profile IS NULL FROM public.startup_profiles WHERE clerk_user_id = '${someoneElse}';`), "t");
+  await assert.rejects(sql(`SET ROLE authenticated; SELECT confirmed_application_profile FROM public.startup_profiles;`), /42501/);
+  await assert.rejects(sql(`SET ROLE anon; UPDATE public.startup_profiles SET confirmed_application_profile = '{}'::jsonb;`), /42501/);
+  await assert.rejects(sql(`SET ROLE service_role; UPDATE public.startup_profiles SET confirmed_application_profile = 'false'::jsonb
+    WHERE clerk_user_id = '${profileOwner}';`), /23514/);
+});
+
+
+test("the same program alias creates one record while SOSV tracks sharing a portal remain distinct", { skip: !socketDirectory }, async () => {
+  const owner = `shared_portal_${randomUUID()}`;
+  const checkedAt = Date.parse("2026-11-18T18:34:32Z");
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${owner}', 'Shared portal founder');`);
+
+  async function createFromWorkflow(workflow) {
+    const route = getApplicationDestination(workflow, checkedAt);
+    assert.ok(route);
+    return sql(`SET ROLE service_role; SELECT public.create_funding_application(
+      '${owner}', ${quote(route.slug)}, ${quote(route.name)}, ${quote(route.workflowSlug)}, ${quote(route.url)}
+    )->>'id';`);
+  }
+
+  const haxId = await createFromWorkflow("hax");
+  assert.equal(await createFromWorkflow("sosv-hax"), haxId);
+  const indieBioId = await createFromWorkflow("indiebio");
+  assert.equal(await createFromWorkflow("sosv-indiebio"), indieBioId);
+  assert.notEqual(haxId, indieBioId);
 });

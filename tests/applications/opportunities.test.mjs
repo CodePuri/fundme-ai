@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { getApplicationDestination, getApplicationDestinationForOpportunity } from "../../lib/applications/destinations.ts";
+import { findOfficialOpportunity, getOpportunityAvailability, inventoryDate, officialOpportunities } from "../../lib/opportunities/inventory.ts";
+import { assessOpportunity, canPrepareOpportunity, preparePacket } from "../../lib/opportunities/matching.ts";
+import { parseConfirmedStartup, readConfirmedStartup } from "../../lib/opportunities/profile.ts";
+
+const checkedAt = Date.parse("2026-11-18T18:34:32Z");
+const confirmedAt = "2026-11-18T19:00:00Z";
+const profile = { name: "Actual Company", description: "We develop industrial monitoring tools.", country: "India", stage: "prototype", sector: "hard_tech", confirmedAt };
+
+test("the checked inventory has 30 dated official routes and no inferred delegation permission", () => {
+  assert.equal(inventoryDate, "2026-11-19");
+  assert.equal(officialOpportunities.length, 30);
+  assert.equal(new Set(officialOpportunities.map((item) => item.slug)).size, 30);
+  const statuses = officialOpportunities.reduce((counts, item) => {
+    const status = getOpportunityAvailability(item, checkedAt);
+    counts[status] = (counts[status] ?? 0) + 1;
+    assert.equal(Date.parse(item.checkedAt), checkedAt);
+    assert.ok(item.eligibility && item.intake.window && item.delivery.evidence);
+    assert.equal(item.delivery.delegatedAutomation, "unknown");
+    for (const url of [item.sourceUrl, ...item.additionalSourceUrls, item.intake.url].filter(Boolean)) {
+      assert.equal(new URL(url).protocol, "https:");
+    }
+    return counts;
+  }, {});
+  assert.deepEqual(statuses, { open: 8, unknown: 19, closed: 3 });
+});
+
+test("closed, unknown, and expired intake evidence never yields a new live route", () => {
+  const closed = findOfficialOpportunity("startup-india-seed-fund");
+  const unknown = findOfficialOpportunity("techstars-mumbai");
+  for (const [opportunity, status] of [[closed, "closed"], [unknown, "unknown"]]) {
+    assert.equal(getOpportunityAvailability(opportunity, checkedAt), status);
+    assert.equal(canPrepareOpportunity(opportunity, profile, checkedAt), false);
+    assert.equal(getApplicationDestinationForOpportunity(opportunity.slug, checkedAt), null);
+  }
+  assert.equal(getApplicationDestination("india-accelerator", checkedAt), null);
+
+  const ef = findOfficialOpportunity("entrepreneur-first-india");
+  const lastKnownDay = Date.parse("2026-12-03T18:29:59Z");
+  const cutoffDayInIndia = Date.parse("2026-12-03T18:30:00Z");
+  assert.equal(getOpportunityAvailability(ef, lastKnownDay), "open");
+  assert.equal(getOpportunityAvailability(ef, cutoffDayInIndia), "unknown");
+  assert.equal(getApplicationDestination("entrepreneur-first-india", cutoffDayInIndia), null);
+  assert.equal(getApplicationDestination("yc-w26", checkedAt + 30 * 86_400_000), null);
+});
+
+test("track aliases deduplicate on the canonical opportunity, with separate records for distinct SOSV tracks", () => {
+  const hax = getApplicationDestination("sosv-hax", checkedAt);
+  const indiebio = getApplicationDestination("sosv-indiebio", checkedAt);
+  assert.deepEqual(hax, getApplicationDestination("hax", checkedAt));
+  assert.deepEqual(hax, getApplicationDestinationForOpportunity(hax.slug, checkedAt));
+  assert.deepEqual(indiebio, getApplicationDestination("indiebio", checkedAt));
+  assert.deepEqual(indiebio, getApplicationDestinationForOpportunity(indiebio.slug, checkedAt));
+  assert.notEqual(hax.slug, indiebio.slug);
+  assert.equal(hax.url, indiebio.url);
+  assert.equal(getApplicationDestination("sosv", checkedAt), null);
+});
+
+test("confirmed founder facts affect fit without conflating review-required and ineligible", () => {
+  const ef = findOfficialOpportunity("entrepreneur-first-bangalore");
+  const hax = findOfficialOpportunity("sosv-hax");
+  assert.equal(assessOpportunity(ef, null).status, "confirm_profile");
+  assert.equal(assessOpportunity(ef, profile).status, "potential_fit");
+  const outsideIndia = { ...profile, country: "Canada" };
+  assert.equal(assessOpportunity(ef, outsideIndia).status, "mismatch");
+  assert.equal(canPrepareOpportunity(ef, outsideIndia, checkedAt), false);
+  assert.equal(assessOpportunity(hax, profile).status, "potential_fit");
+  assert.equal(assessOpportunity(hax, { ...profile, sector: "other" }).status, "review_required");
+  assert.equal(canPrepareOpportunity(hax, null, checkedAt), false);
+});
+
+test("private packet preparation uses only the confirmed profile and founder-authored answers", () => {
+  const surge = findOfficialOpportunity("surge");
+  const prepared = preparePacket(surge, profile, { traction: "Two prototypes deployed", founderFit: "I maintain both prototypes." });
+  assert.match(prepared.body, /Actual Company/);
+  assert.match(prepared.body, /Two prototypes deployed/);
+  assert.ok(prepared.review.includes("Pitch deck or demo link"));
+  assert.ok(prepared.review.includes("Funding goals and use of funds"));
+  assert.ok(!prepared.review.includes("Traction"));
+  assert.doesNotMatch(prepared.body, /Funding goals and use of funds|Flowstate AI/);
+  assert.ok(preparePacket(findOfficialOpportunity("yc-w26"), profile, {}).review.includes("Traction"));
+});
+
+test("profile confirmation validates bounded facts and requires a server-stamped time", () => {
+  const fields = parseConfirmedStartup({ ...profile, name: " Actual Company " });
+  assert.equal(fields.name, profile.name);
+  assert.equal(fields.confirmedAt, undefined);
+  assert.equal(readConfirmedStartup({ ...fields, confirmedAt }).name, profile.name);
+  for (const invalid of [
+    { country: "" }, { name: "a".repeat(161) }, { description: "invalid\0text" }, { stage: "toString" }, { sector: "fake" },
+  ]) {
+    assert.equal(parseConfirmedStartup({ ...profile, ...invalid }), null);
+  }
+  assert.equal(readConfirmedStartup({ ...fields, confirmedAt: "invalid" }), null);
+});

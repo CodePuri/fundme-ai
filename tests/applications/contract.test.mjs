@@ -4,6 +4,7 @@ import test from "node:test";
 import { isApplicationUuid, parseApplicationChange, PACKET_MAX_LENGTH, RECEIPT_MAX_LENGTH } from "../../lib/applications/contract.ts";
 import { getApplicationDestination, getApplicationDestinationForOpportunity } from "../../lib/applications/destinations.ts";
 
+const checkedAt = Date.parse("2026-11-18T18:34:32Z");
 const requestId = "f2c52a64-42a9-40eb-929e-731151e62758";
 const approveUrl = "https://example.test/apply";
 const approval = { action: "approve", destinationUrl: approveUrl, version: 0, requestId, content: "  Packet text  " };
@@ -39,10 +40,10 @@ test("founder reports require a valid approved version and a bounded reference",
 });
 
 test("workflow aliases resolve to a stable opportunity and a configured HTTPS destination", () => {
-  const destination = getApplicationDestination("yc-w26");
+  const destination = getApplicationDestination("yc-w26", checkedAt);
   assert.equal(destination.slug, "y-combinator");
   assert.equal(destination.workflowSlug, "yc-w26");
-  assert.deepEqual(getApplicationDestinationForOpportunity("y-combinator"), destination);
+  assert.deepEqual(getApplicationDestinationForOpportunity("y-combinator", checkedAt), destination);
   assert.equal(getApplicationDestinationForOpportunity("removed-program"), null);
   assert.equal(new URL(destination.url).protocol, "https:");
   assert.equal(getApplicationDestination("https://external.test/portfolio"), null);

@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { type StartupProgram } from "@/lib/startup-programs";
 import { cn } from "@/lib/utils";
 
@@ -41,17 +39,10 @@ function renderChipOverflow(items: string[], maxVisible: number, mode: "public" 
 export function StartupProgramRow({
   program,
   mode,
-  onApply,
-  onDraft,
 }: {
   program: StartupProgram;
   mode: "public" | "app";
-  onApply?: (program: StartupProgram) => void;
-  onDraft?: (program: StartupProgram) => void;
 }) {
-  const primaryHref = program.apply_url || program.website_url;
-  const draftHref = `/app/workspace/${program.workflow_slug}`;
-
   return (
     <div
       className={cn(
@@ -135,41 +126,10 @@ export function StartupProgramRow({
       </div>
 
       <div className="flex flex-col items-start gap-2 xl:items-end">
-        {mode === "app" ? (
-          <>
-            <a
-              className="inline-flex min-h-8 min-w-[156px] items-center justify-center rounded-[4px] border border-[var(--button-primary-border)] bg-[var(--button-primary-bg)] px-3 text-[12px] font-medium text-[var(--button-primary-text)] transition-colors hover:border-[var(--button-primary-border-hover)] hover:bg-[var(--button-primary-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--focus-ring-offset)]"
-              href={primaryHref}
-              rel="noreferrer"
-              target="_blank"
-            >
-              {program.display_primary_cta}
-            </a>
-            <Link
-              className="inline-flex min-h-8 min-w-[156px] items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-elevated)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--focus-ring-offset)]"
-              href={draftHref}
-            >
-              {program.display_secondary_cta}
-            </Link>
-          </>
-        ) : (
-          <>
-            <button
-              className="inline-flex min-h-8 min-w-[156px] items-center justify-center rounded-[4px] border border-[#ff6b3d] bg-[#ff6b3d] px-3 text-[12px] font-medium text-white transition-colors hover:border-[#f45d2e] hover:bg-[#f45d2e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b3d]/28 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-              onClick={() => onApply?.(program)}
-              type="button"
-            >
-              {program.display_primary_cta}
-            </button>
-            <button
-              className="inline-flex min-h-8 min-w-[156px] items-center justify-center rounded-[4px] border border-black/8 bg-white px-3 text-[12px] font-medium text-[#2f2a24] transition-colors hover:bg-[#faf6f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b3d]/18 focus-visible:ring-offset-2 focus-visible:ring-offset-white"
-              onClick={() => onDraft?.(program)}
-              type="button"
-            >
-              {program.display_secondary_cta}
-            </button>
-          </>
-        )}
+        <span className="text-xs">Current window unverified</span>
+        <a className="inline-flex min-h-9 items-center text-sm font-medium underline" href={program.source_url} rel="noreferrer" target="_blank">
+          Official program site
+        </a>
       </div>
     </div>
   );

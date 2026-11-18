@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { getStartupProgramBySlug } from "@/lib/startup-programs";
+import { findOfficialOpportunity, opportunityIdentity } from "@/lib/opportunities/inventory";
 
 export default async function SearchDraftCompatibilityRoute({
   params,
@@ -8,12 +8,8 @@ export default async function SearchDraftCompatibilityRoute({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const program = getStartupProgramBySlug(slug);
+  const opportunity = findOfficialOpportunity(slug);
+  if (!opportunity) notFound();
 
-  if (!program) {
-    notFound();
-  }
-
-  redirect(`/app/workspace/${program.workflow_slug}`);
+  redirect(`/app/workspace/${opportunityIdentity(opportunity).workflowSlug}`);
 }
-

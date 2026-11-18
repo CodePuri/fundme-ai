@@ -1,0 +1,50 @@
+import audit from "./official-inventory.json" with { type: "json" };
+
+export type Availability = "open" | "closed" | "unknown";
+export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
+  intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability };
+};
+
+export const officialOpportunities = audit.records as OfficialOpportunity[];
+export const inventoryDate = audit.calendarDate;
+
+const identifiers: Record<string, { slug: string; workflowSlug: string }> = {
+  techstars: { slug: "techstars", workflowSlug: "techstars-mumbai" },
+  "y-combinator": { slug: "y-combinator", workflowSlug: "yc-w26" },
+  "google-for-startups-india": { slug: "google-for-startups-accelerator", workflowSlug: "google-for-startups" },
+  "peak-xv-surge": { slug: "surge", workflowSlug: "surge" },
+  "entrepreneur-first-bangalore": { slug: "entrepreneurs-first", workflowSlug: "entrepreneur-first-india" },
+  "sosv-hax": { slug: "hax", workflowSlug: "hax" },
+  "sosv-indiebio": { slug: "indiebio", workflowSlug: "indiebio" },
+};
+
+export function opportunityIdentity(opportunity: OfficialOpportunity) {
+  return identifiers[opportunity.slug] ?? { slug: opportunity.slug, workflowSlug: opportunity.slug };
+}
+
+export function findOfficialOpportunity(slug: string) {
+  return officialOpportunities.find((opportunity) => {
+    const identity = opportunityIdentity(opportunity);
+    return [opportunity.slug, identity.slug, identity.workflowSlug].includes(slug);
+  }) ?? null;
+}
+
+export function getOpportunityAvailability(opportunity: OfficialOpportunity, now = Date.now()): Availability {
+  const checkedAt = Date.parse(opportunity.checkedAt);
+  if (!Number.isFinite(checkedAt) || now < checkedAt) return "unknown";
+  if (opportunity.intake.status !== "open") return opportunity.intake.status;
+
+  // Expire even rolling windows after 30 days. A recorded recheck date can shorten that period.
+  const freshnessLimit = checkedAt + 30 * 24 * 60 * 60 * 1000;
+  const recheckBy = opportunity.intake.recheckBy;
+  const cutoff = recheckBy ? Math.min(freshnessLimit, Date.parse(recheckBy)) : freshnessLimit;
+  return now < cutoff ? "open" : "unknown";
+}
+
+export function availabilityLabel(status: Availability) {
+  return {
+    open: "Accepting applications at last check",
+    closed: "Recorded window closed",
+    unknown: "Current window unverified",
+  }[status];
+}

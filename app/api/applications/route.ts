@@ -1,6 +1,9 @@
 import { isWorkflowSlug } from "@/lib/applications/contract";
 import { getApplicationDestination } from "@/lib/applications/destinations";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
+import { findOfficialOpportunity, opportunityIdentity } from "@/lib/opportunities/inventory";
+import { assessOpportunity, canPrepareOpportunity, preparePacket } from "@/lib/opportunities/matching";
+import { readFounderAssessmentEvidence, readStartupProfile } from "@/lib/opportunities/server";
 
 export function GET(request: Request) {
   return applicationRequest(async (owner, db) => {
@@ -10,17 +13,28 @@ export function GET(request: Request) {
     }
 
     if (!isWorkflowSlug(workflowSlug)) return applicationJson({ error: "Invalid opportunity." }, 400);
-    const destination = getApplicationDestination(workflowSlug);
-    if (!destination) return applicationJson({ error: "Application tracking is unavailable for this program." }, 404);
+    const opportunity = findOfficialOpportunity(workflowSlug);
+    if (!opportunity) return applicationJson({ error: "This opportunity has no audited route." }, 404);
 
-    const [profile, application] = await Promise.all([
-      db.from("startup_profiles").select("id").eq("clerk_user_id", owner).maybeSingle(),
-      db.rpc("get_funding_application", { p_owner: owner, p_opportunity: destination.slug }),
+    const [startup, application] = await Promise.all([
+      readStartupProfile(db, owner),
+      db.rpc("get_funding_application", { p_owner: owner, p_opportunity: opportunityIdentity(opportunity).slug }),
     ]);
 
-    if (profile.error) return applicationResult(profile, "startup");
     if (application.error) return applicationResult(application, "detail");
-    return applicationJson({ hasStartup: Boolean(profile.data), application: application.data, destination });
+    const destination = getApplicationDestination(workflowSlug);
+    const canPrepare = destination && canPrepareOpportunity(opportunity, startup.profile);
+    const preparation = canPrepare && startup.profile && !application.data?.packet_body
+      ? preparePacket(opportunity, startup.profile, await readFounderAssessmentEvidence(db, owner, startup.profile.name))
+      : null;
+
+    return applicationJson({
+      hasStartup: startup.hasStartup,
+      application: application.data,
+      destination: canPrepare ? destination : null,
+      fit: assessOpportunity(opportunity, startup.profile),
+      preparation,
+    });
   });
 }
 
@@ -31,8 +45,13 @@ export function POST(request: Request) {
     const body = await request.json().catch(() => null);
     if (!isWorkflowSlug(body?.workflowSlug)) return applicationJson({ error: "Invalid opportunity." }, 400);
 
+    const opportunity = findOfficialOpportunity(body.workflowSlug);
     const destination = getApplicationDestination(body.workflowSlug);
-    if (!destination) return applicationJson({ error: "Application tracking is unavailable for this program." }, 404);
+    if (!opportunity || !destination) return applicationJson({ error: "A current application route is unavailable." }, 409);
+    const { profile } = await readStartupProfile(db, owner);
+    if (!canPrepareOpportunity(opportunity, profile)) {
+      return applicationJson({ error: "Review your confirmed startup profile and this program’s eligibility." }, 409);
+    }
 
     return applicationResult(await db.rpc("create_funding_application", {
       p_owner: owner,

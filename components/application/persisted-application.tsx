@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { PageShell } from "@/components/app/page-shell";
 import { StartupProgramLogo } from "@/components/startup-programs/startup-program-logo";
@@ -17,58 +17,24 @@ import {
   type Application,
   type ApplicationList,
 } from "@/lib/applications/contract";
+import { OpportunityEvidence } from "@/components/startup-programs/opportunity-evidence";
+import { findOfficialOpportunity, opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
+import { fitLabels, type OpportunityFit, type PacketPreparation } from "@/lib/opportunities/matching";
+import { postApplication, useApplicationLoad } from "./use-application-api";
 import type { ApplicationDestination } from "@/lib/applications/destinations";
 
-type LoadState<T> = { data: T; error?: never } | { data?: never; error: string } | null;
-type WorkspaceData = { hasStartup: boolean; application: Application | null; destination?: ApplicationDestination | null };
-type WorkspaceProps = { destination: ApplicationDestination; applicationId?: never }
-  | { destination?: never; applicationId: string };
+type WorkspaceData = {
+  hasStartup: boolean;
+  application: Application | null;
+  destination?: ApplicationDestination | null;
+  fit?: OpportunityFit;
+  preparation?: PacketPreparation | null;
+};
+type WorkspaceProps = { opportunity: OfficialOpportunity; applicationId?: never }
+  | { opportunity?: never; applicationId: string };
 type ApplicationAction = "approve" | "report" | "release" | "rebind";
 
-async function applicationFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/applications${path}`, {
-    ...options,
-    cache: "no-store",
-  });
-  const data = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(data?.error || "Could not access applications. Try again.");
-  return data as T;
-}
-
-function postApplication<T>(path: string, body: object) {
-  return applicationFetch<T>(path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-function useApplicationLoad<T>(path: string) {
-  const [state, setState] = useState<LoadState<T>>(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void applicationFetch<T>(path, { signal: controller.signal }).then(
-      (data) => setState({ data }),
-      (error: Error) => {
-        if (!controller.signal.aborted) setState({ error: error.message });
-      },
-    );
-    return () => controller.abort();
-  }, [path, attempt]);
-
-  return {
-    state,
-    setState,
-    retry: () => {
-      setState(null);
-      setAttempt((previous) => previous + 1);
-    },
-  };
-}
-
-function LoadingError({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function LoadingError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <Panel>
       <p className="text-sm text-[var(--text-muted)]" role="alert">{message}</p>
@@ -77,7 +43,7 @@ function LoadingError({ message, onRetry }: { message: string; onRetry: () => vo
   );
 }
 
-function StartupRequired() {
+export function StartupRequired() {
   return (
     <Panel>
       <PanelTitle>Save your startup to get started</PanelTitle>
@@ -105,7 +71,7 @@ export function ApplicationListView({ tracker = false }: { tracker?: boolean }) 
         <Panel>
           <PanelTitle>No applications yet</PanelTitle>
           <PanelDescription>Choose a program and start an application to track it here.</PanelDescription>
-          <Link className="mt-4 inline-block text-sm font-medium underline" href="/search">Explore programs</Link>
+          <Link className="mt-4 inline-block text-sm font-medium underline" href="/app/matches">Find opportunities</Link>
         </Panel>
       ) : null}
       <ul className="grid gap-3">
@@ -135,23 +101,26 @@ export function ApplicationListView({ tracker = false }: { tracker?: boolean }) 
   );
 }
 
-export function PersistedApplication({ destination, applicationId }: WorkspaceProps) {
-  const requestPath = destination ? `?workflow=${encodeURIComponent(destination.workflowSlug)}` : `/${applicationId}`;
+export function PersistedApplication({ opportunity: requested, applicationId }: WorkspaceProps) {
+  const workflowSlug = requested ? opportunityIdentity(requested).workflowSlug : null;
+  const requestPath = workflowSlug ? `?workflow=${workflowSlug}` : `/${applicationId}`;
   const { state, setState, retry } = useApplicationLoad<WorkspaceData>(requestPath);
   const application = state?.data?.application;
-  const programName = application?.opportunity_name ?? destination?.name ?? "Application";
-  const programSlug = application?.opportunity_slug ?? destination?.slug;
-  const currentDestination = state?.data?.destination ?? destination ?? null;
+  const opportunity = requested ?? (application ? findOfficialOpportunity(application.opportunity_slug) : null);
+  const programName = opportunity?.name ?? application?.opportunity_name ?? "Application";
+  const programSlug = application?.opportunity_slug ?? (opportunity ? opportunityIdentity(opportunity).slug : null);
+  const currentDestination = state?.data?.destination ?? null;
+  const fit = state?.data?.fit;
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
 
   async function start() {
-    if (!destination) return;
+    if (!workflowSlug || !state?.data) return;
     setStarting(true);
     setError("");
     try {
-      const application = await postApplication<Application>("", { workflowSlug: destination.workflowSlug });
-      setState({ data: { hasStartup: true, application, destination: currentDestination } });
+      const application = await postApplication<Application>("", { workflowSlug });
+      setState({ data: { ...state.data, application } });
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -174,20 +143,38 @@ export function PersistedApplication({ destination, applicationId }: WorkspacePr
       {!state ? <p role="status">Loading application…</p> : null}
       {state?.error ? <LoadingError message={state.error} onRetry={retry} /> : null}
       {state?.data?.hasStartup === false ? <StartupRequired /> : null}
-      {destination && state?.data?.hasStartup && !application ? (
+      {opportunity ? (
         <Panel>
-          <PanelTitle>Start an application</PanelTitle>
-          <PanelDescription>{destination.warning}</PanelDescription>
-          {error ? <p className="mt-3 text-sm" role="alert">{error}</p> : null}
-          <Button className="mt-4" disabled={starting} onClick={start}>{starting ? "Starting…" : "Start application"}</Button>
+          <OpportunityEvidence opportunity={opportunity} />
+          {fit ? (
+            <div className="mt-4 text-sm">
+              <p className="font-semibold">{fitLabels[fit.status]}</p>
+              <p className="mt-1 text-[var(--text-muted)]">{fit.explanation}</p>
+              {fit.status === "confirm_profile" && state?.data?.hasStartup ? (
+                <Link className="mt-3 inline-block font-medium underline" href={`/app/startup-profile?opportunity=${opportunityIdentity(opportunity).workflowSlug}`}>Confirm startup profile</Link>
+              ) : null}
+            </div>
+          ) : null}
         </Panel>
       ) : null}
-      {application ? (
+      {currentDestination && state?.data?.hasStartup && !application ? (
+        <Panel>
+          <PanelTitle>Start an application</PanelTitle>
+          <PanelDescription>{currentDestination.warning}</PanelDescription>
+          {error ? <p className="mt-3 text-sm" role="alert">{error}</p> : null}
+          <Button className="mt-4" disabled={starting} onClick={start}>{starting ? "Preparing…" : "Prepare application packet"}</Button>
+        </Panel>
+      ) : null}
+      {state?.data?.hasStartup && !currentDestination && !application ? (
+        <p className="text-sm text-[var(--text-muted)]">Packet preparation is available for audited routes with a current window and a confirmed profile.</p>
+      ) : null}
+      {application && state?.data ? (
         <ApplicationEditor
           application={application}
           destination={currentDestination}
+          preparation={state.data.preparation ?? null}
           key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}`}
-          onUpdate={(application) => setState({ data: { hasStartup: true, application, destination: currentDestination } })}
+          onUpdate={(application) => setState({ data: { ...state.data, application } })}
         />
       ) : null}
     </PageShell>
@@ -197,13 +184,16 @@ export function PersistedApplication({ destination, applicationId }: WorkspacePr
 function ApplicationEditor({
   application,
   destination,
+  preparation,
   onUpdate,
 }: {
   application: Application;
   destination: ApplicationDestination | null;
+  preparation: PacketPreparation | null;
   onUpdate: (application: Application) => void;
 }) {
-  const [packet, setPacket] = useState(application.packet_body ?? "");
+  const [packet, setPacket] = useState(application.packet_body ?? preparation?.body ?? "");
+  const [eligibilityReviewed, setEligibilityReviewed] = useState(false);
   const [reference, setReference] = useState("");
   const [approvalRequest, setApprovalRequest] = useState<{ id: string; content: string } | null>(null);
   const [pending, setPending] = useState<ApplicationAction | null>(null);
@@ -228,6 +218,7 @@ function ApplicationEditor({
         action,
         content,
         requestId,
+        eligibilityReviewed: action === "approve" ? eligibilityReviewed : undefined,
         version: application.packet_version,
         destinationUrl: (action === "approve" || action === "rebind") ? destination?.url : undefined,
       }));
@@ -271,13 +262,26 @@ function ApplicationEditor({
         {canApprove && filingDestination ? (
           <form className="mt-4 grid gap-4" onSubmit={(event) => submit(event, "approve")}>
             <PanelDescription>
-              Paste the application answers you intend to submit. Approval saves a private, numbered version and reserves your startup’s free tracked filing.
+              Edit these answers to match the official form. Approval saves the exact text below as a private, numbered version and reserves your startup’s free tracked filing.
             </PanelDescription>
+            <a className="w-fit break-all text-sm font-medium underline" href={filingDestination.url} rel="noreferrer" target="_blank">
+              Review the official form (new tab)
+            </a>
             <div>
               <label className="mb-2 block text-sm font-medium" htmlFor="application-packet">Application answers</label>
-              <Textarea id="application-packet" maxLength={PACKET_MAX_LENGTH} onChange={(event) => setPacket(event.target.value)} required rows={9} value={packet} />
+              <Textarea id="application-packet" maxLength={PACKET_MAX_LENGTH} onChange={(event) => { setPacket(event.target.value); setEligibilityReviewed(false); }} required rows={9} value={packet} />
             </div>
-            <Button className="w-fit" disabled={pending !== null || !packet.trim() || (needsAction && packet.trim() === application.packet_body)} type="submit">
+            {preparation?.review.length ? (
+              <div className="text-sm text-[var(--text-muted)]">
+                <p className="font-semibold">Add or verify before approval</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">{preparation.review.map((item) => <li key={item}>{item}</li>)}</ul>
+              </div>
+            ) : null}
+            <label className="flex items-start gap-2 text-sm">
+              <input checked={eligibilityReviewed} className="mt-1" onChange={(event) => setEligibilityReviewed(event.target.checked)} required type="checkbox" />
+              I checked the official requirements, confirmed my eligibility and reviewed this exact packet.
+            </label>
+            <Button className="w-fit" disabled={pending !== null || !eligibilityReviewed || !packet.trim() || (needsAction && packet.trim() === application.packet_body)} type="submit">
               {pending === "approve" ? "Approving…" : needsAction ? "Approve revised packet" : "Approve packet and reserve filing"}
             </Button>
           </form>

@@ -1,3 +1,5 @@
+import { findOfficialOpportunity, getOpportunityAvailability, officialOpportunities, opportunityIdentity } from "./opportunities/inventory.ts";
+
 export type StartupProgramStage =
   | "Idea or Patent"
   | "Prototype"
@@ -2983,16 +2985,22 @@ function getStartupProgramAliases(program: Pick<StartupProgram, "slug">) {
   return startupProgramSearchAliases[program.slug] ?? [];
 }
 
-const programSuggestions: StartupProgramSuggestion[] = startupPrograms.map((program) => ({
-  id: `program-${program.slug}`,
-  type: "Program names",
-  label: startupProgramSuggestionLabels[program.slug] ?? program.name,
-  query: startupProgramSuggestionLabels[program.slug] ?? program.name,
-  helperText: [
-    `${program.program_type} · ${program.hq_country}`,
-    ...getStartupProgramAliases(program),
-  ].join(" · "),
-}));
+const programSuggestions: StartupProgramSuggestion[] = [
+  ...officialOpportunities.map((opportunity): StartupProgramSuggestion => ({
+    id: `audited-${opportunity.slug}`,
+    type: "Program names",
+    label: opportunity.name,
+    query: opportunity.name,
+  })),
+  ...startupPrograms.filter((program) => !officialOpportunities.some((opportunity) => opportunityIdentity(opportunity).slug === program.slug))
+    .map((program): StartupProgramSuggestion => ({
+      id: `program-${program.slug}`,
+      type: "Program names",
+      label: startupProgramSuggestionLabels[program.slug] ?? program.name,
+      query: startupProgramSuggestionLabels[program.slug] ?? program.name,
+      helperText: [`${program.program_type} · ${program.hq_country}`, ...getStartupProgramAliases(program)].join(" · "),
+    })),
+];
 
 const allSuggestions = [...sectorSuggestions, ...programSuggestions, ...tagSuggestions];
 
@@ -3024,6 +3032,9 @@ export const startupProgramsFilterOptions = {
     "Accelerator",
     "Incubator",
     "Fellowship",
+    "Grant",
+    "Challenge",
+    "Venture Fund",
     "Venture Studio",
     "Program",
   ],
@@ -3262,8 +3273,9 @@ export function filterStartupPrograms(filters: StartupProgramFilters) {
         return false;
       }
 
-      if (filters.applicationsOpen === "true" && !program.applications_open) {
-        return false;
+      if (filters.applicationsOpen === "true") {
+        const opportunity = findOfficialOpportunity(program.slug);
+        if (!opportunity || getOpportunityAvailability(opportunity) !== "open") return false;
       }
 
       if (filters.format && normalizeFilterValue(program.program_format) !== normalizeFilterValue(filters.format)) {

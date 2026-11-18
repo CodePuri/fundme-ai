@@ -1,21 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { useDemo } from "@/components/app/demo-provider";
-import { buildAuthEntryHref } from "@/lib/auth-intent";
+import { getOpportunityAvailability, officialOpportunities, opportunityIdentity } from "@/lib/opportunities/inventory";
 import {
   buildStartupProgramFiltersFromParams,
   buildStartupProgramSearchHref,
   defaultStartupProgramFilters,
   filterStartupPrograms,
-  type StartupProgram,
   type StartupProgramFilters,
 } from "@/lib/startup-programs";
 import { cn } from "@/lib/utils";
 
 import { FiltersBar } from "./filters-bar";
+import { OpportunityEvidence } from "./opportunity-evidence";
 import { StartupProgramRow } from "./startup-program-row";
 
 type ProgramsBrowserMode = "public" | "app";
@@ -48,14 +48,33 @@ export function StartupProgramsPage({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { state } = useDemo();
 
   const filters = useMemo(
     () => buildStartupProgramFiltersFromParams(new URLSearchParams(searchParams.toString())),
     [searchParams],
   );
   const basePath = mode === "public" ? "/search" : "/explore";
-  const results = useMemo(() => filterStartupPrograms(filters), [filters]);
+  const editorialResults = useMemo(() => filterStartupPrograms(filters), [filters]);
+  const query = filters.q.toLowerCase().trim();
+  const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
+  const sectorTerm = filters.sector === "Deeptech" ? "deep tech" : filters.sector.toLowerCase();
+  const auditedResults = officialOpportunities.filter((opportunity) => {
+    if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity) !== "open") return false;
+
+    const document = [opportunity.name, opportunity.kind, opportunity.location, opportunity.stage, opportunity.eligibility].join(" ").toLowerCase();
+    if (query && !query.split(/\s+/).every((part) => document.includes(part))
+      && !editorialResults.some((program) => program.slug === opportunityIdentity(opportunity).slug)) return false;
+
+    const location = opportunity.location.toLowerCase();
+    const worldwide = /\b(global|worldwide) applicants\b/.test(location) || location.includes("worldwide");
+    if (filters.geography && !(location.includes(filters.geography.toLowerCase()) || (worldwide && filters.geography !== "Remote"))) return false;
+    if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
+    if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
+    if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;
+    if (sectorTerm && !document.includes(sectorTerm)) return false;
+    return !filters.checkSize && filters.equityFree !== "true";
+  });
+  const results = editorialResults.filter((program) => !officialOpportunities.some((opportunity) => opportunityIdentity(opportunity).slug === program.slug));
   const activeFiltersCount = useMemo(
     () =>
       Object.entries(filters).reduce((count, [key, value]) => {
@@ -64,38 +83,6 @@ export function StartupProgramsPage({
       }, 0),
     [filters],
   );
-
-  function openAuthFor(program: StartupProgram, action: "apply" | "draft") {
-    const destination =
-      action === "apply"
-        ? `/app/programs/${program.workflow_slug}`
-        : `/app/workspace/${program.workflow_slug}`;
-    const entryHref = buildAuthEntryHref({
-      entryPath: "/search",
-      entryParams: new URLSearchParams(searchParams.toString()),
-      intent: {
-        action,
-        destination,
-        filters,
-        programSlug: program.slug,
-        query: filters.q,
-      },
-    });
-    router.push(entryHref, { scroll: false });
-  }
-
-  function handlePublicAction(program: StartupProgram, action: "apply" | "draft") {
-    if (state.isAuthenticated) {
-      router.push(
-        action === "apply"
-          ? `/app/programs/${program.workflow_slug}`
-          : `/app/workspace/${program.workflow_slug}`,
-      );
-      return;
-    }
-
-    openAuthFor(program, action);
-  }
 
   return (
     <div className="space-y-8">
@@ -145,7 +132,7 @@ export function StartupProgramsPage({
           )}
         >
           <div>
-            {results.length} startup programs
+            {auditedResults.length} audited opportunities · {results.length} other listings
             {filters.q ? (
               <span className={cn("ml-2", mode === "public" ? "text-[#2f2a24]" : "text-[var(--text-primary)]")}>
                 for “{filters.q}”
@@ -154,7 +141,7 @@ export function StartupProgramsPage({
           </div>
           <div className="flex items-center gap-3">
             <span>
-              {activeFiltersCount > 0 ? `${activeFiltersCount} filters active` : "Sorted by editorial relevance"}
+              {activeFiltersCount > 0 ? `${activeFiltersCount} filters active` : "Audited opportunities first"}
             </span>
             {activeFiltersCount > 0 ? (
               <button
@@ -176,7 +163,21 @@ export function StartupProgramsPage({
           </div>
         </div>
 
-        <div
+        {auditedResults.length > 0 ? (
+          <ul className="grid gap-px border-b border-black/8 md:grid-cols-2">
+            {auditedResults.map((opportunity) => (
+              <li className="border-b border-black/8 p-5" key={opportunity.slug}>
+                <h2 className="mb-2 text-base font-semibold">{opportunity.name}</h2>
+                <p className="mb-3 text-xs capitalize">{opportunity.kind.replaceAll("_", " ")} · {opportunity.location} · {opportunity.stage}</p>
+                <OpportunityEvidence opportunity={opportunity} />
+                <Link className="mt-4 inline-flex min-h-10 items-center rounded-full border border-current px-4 text-sm font-medium" href={`/app/workspace/${opportunityIdentity(opportunity).workflowSlug}`}>
+                  Review fit and filing options
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {results.length > 0 ? <div
           className={cn(
             "hidden grid-cols-[2.2fr_1.1fr_0.95fr_1.15fr_1.8fr_220px] gap-4 border-b px-4 py-3 text-[11px] font-medium uppercase tracking-[0.12em] xl:grid",
             mode === "public" && "border-black/8 text-[#8d8578]",
@@ -188,10 +189,10 @@ export function StartupProgramsPage({
           <div>Checks</div>
           <div>Stages</div>
           <div>Investment thesis</div>
-          <div className="text-right">Actions</div>
-        </div>
+          <div className="text-right">Source</div>
+        </div> : null}
 
-        {results.length === 0 ? (
+        {results.length === 0 && auditedResults.length === 0 ? (
           <div className="px-4 py-16 text-center">
             <div
               className={cn(
@@ -217,8 +218,6 @@ export function StartupProgramsPage({
             <StartupProgramRow
               key={program.id}
               mode={mode}
-              onApply={mode === "public" ? (item) => handlePublicAction(item, "apply") : undefined}
-              onDraft={mode === "public" ? (item) => handlePublicAction(item, "draft") : undefined}
               program={program}
             />
           ))

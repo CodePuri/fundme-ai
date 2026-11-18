@@ -88,7 +88,7 @@ export function DashboardFrame({ children }: { children: React.ReactNode }) {
             <Link aria-label="FundMe home" href="/"><BrandLockup size="sm" /></Link>
             <div className="flex items-center gap-2">
               <Link className="hidden min-h-11 items-center rounded-md px-2 text-[13px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] sm:flex" href="/app/preview#diagnostic">Assessment</Link>
-              <Link className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] bg-white px-4 text-[13px] font-semibold hover:border-[var(--border-strong)]" href="/search">Explore</Link>
+              <Link className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] bg-white px-4 text-[13px] font-semibold hover:border-[var(--border-strong)]" href={user ? "/app/matches" : "/search"}>{user ? "Find matches" : "Explore"}</Link>
               <span aria-label="Preview profile" className="grid size-10 place-items-center rounded-full bg-[#171513] text-white"><CircleUserRound className="size-4" /></span>
             </div>
           </div>
