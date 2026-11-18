@@ -12,7 +12,7 @@ export function billingTopupConfig(env = process.env) {
   const terms = env.FUNDME_TOPUP_TERMS?.trim();
   if (!providerId(account, "acc") || !integer(amount) || !currencyCode(currency)
     || !integer(credits, 1, 1000) || !terms || terms.length > 2000) return null;
-  return { account, amount, currency, credits, terms };
+  return { account, amount, currency, credits, terms, expiry: "none" } as const;
 }
 
 export function topupQuote(config: NonNullable<ReturnType<typeof billingTopupConfig>>) {

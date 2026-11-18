@@ -13,6 +13,15 @@ CREATE TABLE public.fundme_subscription_intents (
   status text NOT NULL DEFAULT 'checkout_pending',
   status_at bigint NOT NULL DEFAULT 0,
   cancel_scheduled boolean NOT NULL DEFAULT false,
+  cancel_requested_at timestamptz,
+  cadence_period text NOT NULL CHECK (cadence_period IN ('daily', 'weekly', 'monthly', 'yearly')),
+  cadence_interval integer NOT NULL CHECK (cadence_interval > 0),
+  terms text NOT NULL CHECK (char_length(btrim(terms)) BETWEEN 1 AND 2000),
+  expiry text NOT NULL CHECK (expiry = 'cycle_end'),
+  rollover text NOT NULL CHECK (rollover = 'none'),
+  grace_days integer NOT NULL CHECK (grace_days = 0),
+  checkout_expires_at bigint NOT NULL CHECK (checkout_expires_at > 0),
+  reconcile_after text,
   checkout_url text,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (startup_id, id)
@@ -428,9 +437,15 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
       FROM public.application_credit_grants g WHERE g.startup_id = s.id AND g.revoked_at IS NULL AND g.starts_at <= now()
         AND (g.ends_at IS NULL OR g.ends_at > now())), 0),
     'subscription', (SELECT jsonb_build_object('status', i.status, 'allowance', i.allowance,
-      'cancelScheduled', i.cancel_scheduled, 'paidThrough', (
+      'cancelScheduled', i.cancel_scheduled,
+      'cancelPending', i.cancel_requested_at IS NOT NULL AND NOT i.cancel_scheduled AND i.status NOT IN ('cancelled', 'completed', 'expired'),
+      'reconciliationPending', i.reconcile_after IS NOT NULL,
+      'offer', jsonb_build_object('amount', i.amount, 'currency', i.currency, 'allowance', i.allowance,
+        'period', i.cadence_period, 'interval', i.cadence_interval, 'cycles', i.total_cycles, 'terms', i.terms,
+        'expiry', i.expiry, 'rollover', i.rollover, 'graceDays', i.grace_days),
+      'checkoutExpiresAt', to_timestamp(i.checkout_expires_at), 'paidThrough', (
         SELECT max(g.ends_at) FROM public.application_credit_grants g WHERE g.subscription_id = i.id AND g.revoked_at IS NULL
-      ), 'checkoutUrl', CASE WHEN i.status IN ('created', 'checkout_pending') THEN i.checkout_url END,
+      ), 'checkoutUrl', CASE WHEN i.status IN ('created', 'checkout_pending') AND to_timestamp(i.checkout_expires_at) > now() THEN i.checkout_url END,
       'canManage', i.provider_id IS NOT NULL)
       FROM public.fundme_subscription_intents i WHERE i.startup_id = s.id ORDER BY i.created_at DESC LIMIT 1)
   ) FROM public.startup_profiles s WHERE s.clerk_user_id = p_owner;
@@ -446,15 +461,18 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
 $$;
 
 CREATE FUNCTION public.begin_fundme_subscription(
-  p_owner text, p_account text, p_plan text, p_amount integer, p_currency text, p_allowance integer, p_cycles integer
+  p_owner text, p_account text, p_plan text, p_amount integer, p_currency text, p_allowance integer, p_cycles integer,
+  p_period text, p_interval integer, p_terms text, p_expiry text, p_rollover text, p_grace_days integer, p_checkout_expires_at bigint
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE v_startup uuid; i public.fundme_subscription_intents%ROWTYPE;
 BEGIN
   SELECT id INTO v_startup FROM public.startup_profiles WHERE clerk_user_id = p_owner;
   IF NOT FOUND THEN RAISE SQLSTATE 'PT409' USING MESSAGE = 'Save a startup profile before starting checkout.'; END IF;
-  INSERT INTO public.fundme_subscription_intents(startup_id, account_id, plan_id, amount, currency, allowance, total_cycles)
-  VALUES (v_startup, p_account, p_plan, p_amount, p_currency, p_allowance, p_cycles)
+  INSERT INTO public.fundme_subscription_intents(startup_id, account_id, plan_id, amount, currency, allowance, total_cycles,
+    cadence_period, cadence_interval, terms, expiry, rollover, grace_days, checkout_expires_at)
+  VALUES (v_startup, p_account, p_plan, p_amount, p_currency, p_allowance, p_cycles,
+    p_period, p_interval, p_terms, p_expiry, p_rollover, p_grace_days, p_checkout_expires_at)
   ON CONFLICT DO NOTHING RETURNING * INTO i;
   IF NOT FOUND THEN
     RAISE SQLSTATE 'PT409' USING MESSAGE = 'A subscription or checkout already exists. Reconcile it before starting another.';
@@ -475,6 +493,26 @@ BEGIN
   RETURN to_jsonb(i);
 END;
 $$;
+
+CREATE FUNCTION public.request_fundme_cancellation(p_owner text, p_intent uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.fundme_subscription_intents i SET cancel_requested_at = clock_timestamp()
+  FROM public.startup_profiles s WHERE i.id = p_intent AND s.id = i.startup_id AND s.clerk_user_id = p_owner
+    AND i.provider_id IS NOT NULL AND i.cancel_requested_at IS NULL AND NOT i.cancel_scheduled
+    AND i.status NOT IN ('cancelled', 'completed', 'expired');
+  RETURN FOUND;
+END;
+$$;
+
+CREATE FUNCTION public.advance_fundme_reconciliation(p_intent uuid, p_previous text, p_next text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
+  UPDATE public.fundme_subscription_intents SET reconcile_after = p_next
+  WHERE id = p_intent AND reconcile_after IS NOT DISTINCT FROM p_previous;
+$$;
+
+REVOKE ALL ON FUNCTION public.request_fundme_cancellation(text, uuid), public.advance_fundme_reconciliation(uuid, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.request_fundme_cancellation(text, uuid), public.advance_fundme_reconciliation(uuid, text, text) TO service_role;
 
 CREATE FUNCTION public.track_fundme_subscription_payment(
   p_intent uuid, p_provider text, p_payment text, p_invoice text, p_plan text, p_amount integer, p_currency text
@@ -518,9 +556,12 @@ BEGIN
     AND (p_at > i.status_at OR (p_at = i.status_at AND (p_cancel IS TRUE OR p_status IN ('cancelled', 'completed', 'expired'))))
     AND i.status NOT IN ('cancelled', 'completed', 'expired') THEN
     UPDATE public.fundme_subscription_intents SET status = p_status, status_at = p_at,
-      cancel_scheduled = CASE WHEN p_status IN ('cancelled', 'completed', 'expired') THEN false
-        ELSE cancel_scheduled OR COALESCE(p_cancel, false) END
+      cancel_scheduled = CASE WHEN p_status IN ('cancelled', 'completed', 'expired') THEN false ELSE cancel_scheduled END
     WHERE id = i.id;
+  END IF;
+  IF p_cancel IS TRUE THEN
+    UPDATE public.fundme_subscription_intents SET cancel_scheduled = true WHERE id = i.id
+      AND cancel_requested_at IS NOT NULL AND status NOT IN ('cancelled', 'completed', 'expired');
   END IF;
 
   IF p_charge IS NOT NULL THEN
@@ -575,13 +616,13 @@ REVOKE ALL ON FUNCTION public.reserve_application_credit(uuid, uuid), public.ass
 FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.list_application_operator_queue(text),
   public.run_application_operator_action(text, uuid, text, jsonb), public.application_credit_balance(text),
-  public.get_fundme_subscription(text, text), public.begin_fundme_subscription(text, text, text, integer, text, integer, integer),
+  public.get_fundme_subscription(text, text), public.begin_fundme_subscription(text, text, text, integer, text, integer, integer, text, integer, text, text, text, integer, bigint),
   public.bind_fundme_subscription(uuid, text, text),
   public.process_fundme_subscription_event(uuid, text, text, text, text, bigint, text, boolean, jsonb, jsonb),
   public.fundme_refund_subscription(text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.list_application_operator_queue(text),
   public.run_application_operator_action(text, uuid, text, jsonb), public.application_credit_balance(text),
-  public.get_fundme_subscription(text, text), public.begin_fundme_subscription(text, text, text, integer, text, integer, integer),
+  public.get_fundme_subscription(text, text), public.begin_fundme_subscription(text, text, text, integer, text, integer, integer, text, integer, text, text, text, integer, bigint),
   public.bind_fundme_subscription(uuid, text, text),
   public.process_fundme_subscription_event(uuid, text, text, text, text, bigint, text, boolean, jsonb, jsonb),
   public.fundme_refund_subscription(text, text) TO service_role;

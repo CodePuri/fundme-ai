@@ -22,7 +22,7 @@ test("billing offers need explicit prices, allowances, terms and supported expir
     ...shared, FUNDME_RAZORPAY_PLAN_ID: "plan_synthetic", FUNDME_RAZORPAY_CURRENCY: "INR", FUNDME_RAZORPAY_AMOUNT: "123",
     FUNDME_SUBSCRIPTION_ALLOWANCE: "2", FUNDME_SUBSCRIPTION_CYCLES: "12", FUNDME_RAZORPAY_PLAN_PERIOD: "monthly",
     FUNDME_RAZORPAY_PLAN_INTERVAL: "1", FUNDME_SUBSCRIPTION_TERMS: "Synthetic offer",
-    FUNDME_SUBSCRIPTION_ROLLOVER: "none", FUNDME_SUBSCRIPTION_GRACE_DAYS: "0",
+    FUNDME_SUBSCRIPTION_ROLLOVER: "none", FUNDME_SUBSCRIPTION_EXPIRY: "cycle_end", FUNDME_SUBSCRIPTION_GRACE_DAYS: "0",
   };
   assert.equal(billingSaleConfig(shared), null);
   assert.equal(billingSaleConfig({ ...plan, FUNDME_SUBSCRIPTION_TERMS: "" }), null);

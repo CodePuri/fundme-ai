@@ -3,23 +3,23 @@ import { required } from "@/lib/billing/validation";
 import { billingTopupConfig, topupQuote } from "@/lib/billing/topup-config";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 import {
-  billingSaleConfig, hostedCheckoutUrl, matchesSubscription, provider, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
+  billingSaleConfig, hostedCheckoutUrl, provider, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
 } from "@/lib/billing/razorpay";
-import { bindSubscription, localSubscription, processBillingEvent, reconcileSubscription } from "@/lib/billing/server";
+import { bindSubscription, localSubscription, requestSubscriptionCancellation, reconcileSubscription } from "@/lib/billing/server";
 
 function publicTopup() {
   const config = billingTopupConfig();
   if (!config) return null;
-  const { amount, currency, credits, terms } = config;
-  return { amount, currency, credits, terms, quoteId: topupQuote(config) };
+  const { amount, currency, credits, terms, expiry } = config;
+  return { amount, currency, credits, terms, expiry, quoteId: topupQuote(config) };
 }
 
 function publicOffer() {
   const config = billingSaleConfig();
   if (!config) return null;
-  const { amount, currency, allowance, period, interval, cycles, terms } = config;
+  const { amount, currency, allowance, period, interval, cycles, terms, expiry, rollover, graceDays } = config;
   const quoteId = createHash("sha256").update(JSON.stringify(config)).digest("hex");
-  return { amount, currency, allowance, period, interval, cycles, terms, quoteId };
+  return { amount, currency, allowance, period, interval, cycles, terms, expiry, rollover, graceDays, quoteId };
 }
 
 export function GET() {
@@ -41,15 +41,18 @@ export function POST(request: Request) {
       if (!config) return applicationJson({ error: "Subscription checkout is currently unavailable." }, 503);
       if (publicOffer()?.quoteId !== input?.quoteId) return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
       await verifyProviderPlan(config);
+      const checkoutExpiresAt = Math.floor(Date.now() / 1000) + 86400;
       const result = await db.rpc("begin_fundme_subscription", {
         p_owner: owner, p_account: config.account, p_plan: config.plan, p_amount: config.amount,
         p_currency: config.currency, p_allowance: config.allowance, p_cycles: config.cycles,
+        p_period: config.period, p_interval: config.interval, p_terms: config.terms, p_expiry: config.expiry,
+        p_rollover: config.rollover, p_grace_days: config.graceDays, p_checkout_expires_at: checkoutExpiresAt,
       });
       if (result.error) return applicationResult(result, "billing_begin");
       const intent = required(subscriptionIntent(result.data));
       const subscription = required(subscriptionEntity(await provider("subscriptions", {
         plan_id: intent.plan_id, quantity: 1, total_count: intent.total_cycles,
-        customer_notify: false, expire_by: Math.floor(Date.now() / 1000) + 86400,
+        customer_notify: false, expire_by: checkoutExpiresAt,
         notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
       })));
       await bindSubscription(db, intent, subscription);
@@ -67,18 +70,7 @@ export function POST(request: Request) {
       if (!intent.provider_id || ["cancelled", "completed", "expired"].includes(intent.status)) {
         return applicationJson({ error: "This subscription cannot be cancelled." }, 409);
       }
-      if (!intent.cancel_scheduled) {
-        const existing = required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}`)));
-        if (!matchesSubscription(existing, intent)) throw new Error("Razorpay subscription does not match its intent");
-        const terminal = ["cancelled", "completed", "expired"].includes(existing.status);
-        const subscription = terminal ? existing : required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}/cancel`, {
-          cancel_at_cycle_end: true,
-        })));
-        if (!matchesSubscription(subscription, intent)) throw new Error("Razorpay cancellation did not match its intent");
-        await processBillingEvent(db, intent, {
-          type: "customer_cancel", at: Math.floor(Date.now() / 1000), status: subscription.status, cancel: !terminal,
-        });
-      }
+      await requestSubscriptionCancellation(db, owner, intent);
     }
     const balance = await db.rpc("application_credit_balance", { p_owner: owner });
     if (balance.error) return applicationResult(balance, "billing_balance");

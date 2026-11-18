@@ -20,7 +20,12 @@ export function subscriptionEntity(value: unknown) {
   const row = object(value);
   if (!row || !providerId(row.id, "sub") || !providerId(row.plan_id, "plan") || row.quantity !== 1 || !subscriptionStatus(row.status)) return null;
   const notes = fundmeNotes(row.notes);
-  return notes ? { id: row.id, plan_id: row.plan_id, notes, status: row.status, short_url: row.short_url } : null;
+  return notes ? {
+    id: row.id, plan_id: row.plan_id, notes, status: row.status, short_url: row.short_url,
+    hasScheduledChanges: row.has_scheduled_changes === true,
+    scheduledAt: integer(row.change_scheduled_at, 1, 253402300799) ? row.change_scheduled_at : null,
+    cancelAtCycleEnd: row.cancel_at_cycle_end === true || row.cancel_at_cycle_end === 1,
+  } : null;
 }
 
 export function paymentEntity(value: unknown) {
@@ -61,7 +66,10 @@ export function subscriptionIntent(value: unknown) {
     || !integer(row.allowance) || !integer(row.total_cycles) || typeof row.status !== "string" || typeof row.cancel_scheduled !== "boolean") return null;
   return {
     id: row.id, startup_id: row.startup_id, account_id: row.account_id, provider_id: row.provider_id, plan_id: row.plan_id, amount: row.amount,
-    currency: row.currency, allowance: row.allowance, total_cycles: row.total_cycles, status: row.status, cancel_scheduled: row.cancel_scheduled, created_at: typeof row.created_at === "string" ? row.created_at : null,
+    currency: row.currency, allowance: row.allowance, total_cycles: row.total_cycles, status: row.status, cancel_scheduled: row.cancel_scheduled,
+    cancelRequested: typeof row.cancel_requested_at === "string",
+    reconcileAfter: typeof row.reconcile_after === "string" ? row.reconcile_after : null,
+    created_at: typeof row.created_at === "string" ? row.created_at : null,
   };
 }
 
@@ -70,6 +78,7 @@ export type Subscription = NonNullable<ReturnType<typeof subscriptionEntity>>;
 
 export function billingSaleConfig(env = process.env) {
   if (env.FUNDME_BILLING_ENABLED !== "true" || env.FUNDME_SUBSCRIPTION_ROLLOVER !== "none"
+    || env.FUNDME_SUBSCRIPTION_EXPIRY !== "cycle_end"
     || env.FUNDME_SUBSCRIPTION_GRACE_DAYS !== "0" || !env.FUNDME_RAZORPAY_KEY_ID?.match(/^rzp_(test|live)_[A-Za-z0-9]+$/)
     || (env.FUNDME_RAZORPAY_KEY_SECRET?.length ?? 0) < 16 || (env.FUNDME_RAZORPAY_WEBHOOK_SECRET?.length ?? 0) < 16) return null;
   const account = env.FUNDME_RAZORPAY_ACCOUNT_ID;
@@ -84,7 +93,7 @@ export function billingSaleConfig(env = process.env) {
   if (!providerId(account, "acc") || !providerId(plan, "plan") || !currencyCode(currency)
     || !integer(amount) || !integer(allowance, 1, 1000) || !integer(cycles, 1, 120)
     || !terms || terms.length > 2000 || !period || !["daily", "weekly", "monthly", "yearly"].includes(period) || !integer(interval)) return null;
-  return { account, plan, currency, amount, allowance, cycles, period, interval, terms };
+  return { account, plan, currency, amount, allowance, cycles, period, interval, terms, expiry: "cycle_end", rollover: "none", graceDays: 0 } as const;
 }
 
 export function validProviderSignature(raw: string | Uint8Array, signature: string | null, secret: string) {
@@ -146,9 +155,9 @@ export async function subscriptionInvoices(subscription: string, onlyInvoice?: s
   throw new Error("Razorpay invoice pagination exhausted");
 }
 
-export async function reconciledCharge(intent: SubscriptionIntent, invoice: NonNullable<ReturnType<typeof invoiceEntity>>, signedPayment?: unknown) {
+export async function reconciledCharge(intent: SubscriptionIntent, invoice: NonNullable<ReturnType<typeof invoiceEntity>>, signedPayment?: NonNullable<ReturnType<typeof paymentEntity>>) {
   const payment = required(paymentEntity(await provider(`payments/${invoice.payment_id}`)));
-  if (signedPayment !== undefined && required(paymentEntity(signedPayment)).id !== payment.id) {
+  if (signedPayment !== undefined && signedPayment.id !== payment.id) {
     throw new Error("Razorpay payment did not match the charged event");
   }
   if (payment.id !== invoice.payment_id || payment.invoice_id !== invoice.id

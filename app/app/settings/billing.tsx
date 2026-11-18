@@ -6,10 +6,15 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader, PanelTitle } from "@/components/ui/panel";
 
+type SubscriptionOffer = {
+  amount: number; currency: string; allowance: number; period: string; interval: number; cycles: number; terms: string;
+  expiry: "cycle_end"; rollover: "none"; graceDays: 0;
+};
+
 type Billing = {
   checkoutEnabled: boolean;
-  topup?: { amount: number; currency: string; credits: number; terms: string; quoteId: string };
-  offer?: { amount: number; currency: string; allowance: number; period: string; interval: number; cycles: number; terms: string; quoteId: string };
+  topup?: { amount: number; currency: string; credits: number; terms: string; expiry: "none"; quoteId: string };
+  offer?: SubscriptionOffer & { quoteId: string };
   balance: {
     free: string;
     credits: number;
@@ -20,6 +25,10 @@ type Billing = {
       allowance: number;
       paidThrough: string | null;
       cancelScheduled: boolean;
+      cancelPending: boolean;
+      reconciliationPending: boolean;
+      offer: SubscriptionOffer;
+      checkoutExpiresAt: string;
       checkoutUrl: string | null;
       canManage: boolean;
     } | null;
@@ -55,6 +64,18 @@ const periodNames: Record<string, string> = { daily: "day", weekly: "week", mont
 function displayAmount(amount: number, currency: string) {
   const format = new Intl.NumberFormat("en-IN", { style: "currency", currency });
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
+function SubscriptionTerms({ offer }: { offer: SubscriptionOffer }) {
+  return (
+    <>
+      <p>{displayAmount(offer.amount, offer.currency)} every {offer.interval} {periodNames[offer.period] ?? offer.period}{offer.interval === 1 ? "" : "s"} for up to {offer.cycles} billing cycles, with {offer.allowance} filing credits per paid cycle.</p>
+      {offer.expiry === "cycle_end" && <p>Unused credits expire at the end of each paid cycle.</p>}
+      {offer.rollover === "none" && <p>Credits do not roll over.</p>}
+      {offer.graceDays === 0 && <p>There is no grace period after expiry.</p>}
+      <p>{offer.terms}</p>
+    </>
+  );
 }
 
 export function BillingSettings() {
@@ -166,11 +187,19 @@ export function BillingSettings() {
                 <p>Subscription {subscriptionStatuses[subscription.status] ?? subscription.status}. {subscription.allowance} credits per paid cycle.</p>
                 {subscription.paidThrough && <p>Paid coverage through {new Date(subscription.paidThrough).toLocaleDateString()}.</p>}
                 {subscription.cancelScheduled && <p>Cancellation scheduled for the end of the billing cycle.</p>}
+                {subscription.cancelPending && <p>Cancellation requested. Waiting for Razorpay confirmation.</p>}
                 {subscription.checkoutUrl && billing.checkoutEnabled && (
-                  <a className="underline" href={subscription.checkoutUrl}>Resume Razorpay checkout</a>
+                  <>
+                    <SubscriptionTerms offer={subscription.offer} />
+                    <p>Checkout expires {new Date(subscription.checkoutExpiresAt).toLocaleString()}.</p>
+                    <a className="underline" href={subscription.checkoutUrl}>Resume Razorpay checkout</a>
+                  </>
                 )}
-                <Button variant="secondary" disabled={busy} onClick={() => void run("reconcile")}>Check payment and subscription status</Button>
-                {subscription.canManage && !terminal && !subscription.cancelScheduled && (
+                {subscription.reconciliationPending && <p>Recent reconciliation was partial. Continue to check remaining payments and refunds.</p>}
+                <Button variant="secondary" disabled={busy} onClick={() => void run("reconcile")}>
+                  {subscription.reconciliationPending ? "Continue payment reconciliation" : "Check payment and subscription status"}
+                </Button>
+                {subscription.canManage && !terminal && !subscription.cancelScheduled && !subscription.cancelPending && (
                   confirmCancel
                     ? <div className="flex flex-wrap gap-2">
                         <Button disabled={busy} onClick={() => void run("cancel")}>Confirm cancellation at cycle end</Button>
@@ -182,8 +211,7 @@ export function BillingSettings() {
             )}
             {billing.checkoutEnabled && (!subscription || terminal) && billing.offer && (
               <>
-                <p>{displayAmount(billing.offer.amount, billing.offer.currency)} every {billing.offer.interval} {periodNames[billing.offer.period] ?? billing.offer.period}{billing.offer.interval === 1 ? "" : "s"} for up to {billing.offer.cycles} billing cycles, with {billing.offer.allowance} filing credits per paid cycle.</p>
-                <p>{billing.offer.terms}</p>
+                <SubscriptionTerms offer={billing.offer} />
                 <Button disabled={busy} onClick={() => void run("checkout")}>Continue to Razorpay</Button>
               </>
             )}
@@ -192,6 +220,7 @@ export function BillingSettings() {
                 <Script src="https://checkout.razorpay.com/v1/checkout.js" onReady={() => setReady(true)}
                   onError={() => setError("Razorpay checkout could not load.")} />
                 <p>{billing.topup.credits} filing credits for {displayAmount(billing.topup.amount, billing.topup.currency)}.</p>
+                {billing.topup.expiry === "none" && <p>Purchased top-up credits do not expire.</p>}
                 <p>{billing.topup.terms}</p>
                 <Button variant="secondary" disabled={busy || !ready} onClick={() => void buyCredits()}>Buy filing credits</Button>
               </>

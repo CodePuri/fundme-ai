@@ -335,7 +335,7 @@ test("Twenty concurrent approvals contend for one additional credit and refunds 
     return call(change({ application, program, action: "approve", version: 0, actor: paidOwner, revision }));
   };
   await reserve("free-test");
-  const intent = await call(`public.begin_fundme_subscription('${paidOwner}', 'acc_test', 'plan_test', 14900, 'INR', 1, 6)->>'id'`);
+  const intent = await call(`public.begin_fundme_subscription('${paidOwner}', 'acc_test', 'plan_test', 14900, 'INR', 1, 6, 'monthly', 1, 'Original terms', 'cycle_end', 'none', 0, 1999999999)->>'id'`);
   await call(`public.bind_fundme_subscription('${intent}', '${subscription}', NULL)`);
   const now = Math.floor(Date.now() / 1000);
   const event = (id, type, at, status, charge, refund) => `public.process_fundme_subscription_event(
@@ -422,4 +422,170 @@ test("Top-up orders stay bound to their buyer and a refund arriving first is rev
   assert.equal(await sql(`SELECT count(*) FROM public.application_credit_grants WHERE topup_id = '${order}' AND revoked_at IS NOT NULL;`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_refunds WHERE refund_id = '${refund}';`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_events WHERE event_id IN ('mismatch-${suffix}', 'wrong-order-${suffix}');`), "0");
+});
+
+test("Signed Razorpay handler settles a charge before activation and deduplicates retries in PostgreSQL", { skip: !socketDirectory }, async (context) => {
+  const { createHmac } = await import("node:crypto");
+  const { registerHooks } = await import("node:module");
+  const project = new URL("../../", import.meta.url);
+  const dbModule = new URL("lib/assessment/database.ts", project).href;
+  const clerkModule = "data:text/javascript,export async function auth(){return {userId:globalThis.fundmeTestOwner}}";
+  const hooks = registerHooks({
+    resolve(specifier, options, nextResolve) {
+      if (specifier === "@clerk/nextjs/server") return { url: clerkModule, shortCircuit: true };
+      if (specifier === "next/server") return nextResolve("next/server.js", options);
+      if (specifier.startsWith("@/")) {
+        return nextResolve(new URL(`${specifier.slice(2)}.ts`, project).href, options);
+      }
+      if (specifier.startsWith(".") && options.parentURL?.startsWith(project.href) && !/\.[a-z]+$/.test(specifier)) {
+        return nextResolve(`${specifier}.ts`, options);
+      }
+      return nextResolve(specifier, options);
+    },
+    load(url, options, nextLoad) {
+      if (url === dbModule) return {
+        format: "module", source: "export function getSupabaseAdmin(){return globalThis.fundmeTestDb}", shortCircuit: true,
+      };
+      return nextLoad(url, options);
+    },
+  });
+  context.after(() => hooks.deregister());
+
+  const owner = `handler_${randomUUID()}`;
+  const suffix = randomUUID().slice(0, 8);
+  const subscriptionId = `sub_${suffix}`;
+  const signingKey = "synthetic_webhook_signature_test_secret";
+  const env = {
+    FUNDME_RAZORPAY_WEBHOOK_SECRET: signingKey,
+    FUNDME_RAZORPAY_KEY_ID: "synthetic",
+    FUNDME_RAZORPAY_KEY_SECRET: "synthetic",
+    FUNDME_BILLING_ENABLED: "false",
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "synthetic",
+    CLERK_SECRET_KEY: "synthetic",
+  };
+  for (const [key, value] of Object.entries(env)) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    context.after(() => previous === undefined ? delete process.env[key] : process.env[key] = previous);
+  }
+  let simulateAcknowledgementFailure = false;
+  globalThis.fundmeTestOwner = owner;
+  globalThis.fundmeTestDb = {
+    async rpc(name, params) {
+      if (name === "process_fundme_subscription_event" && params.p_event === "customer_cancel" && simulateAcknowledgementFailure) {
+        return { data: null, error: { code: "synthetic-write-failure" } };
+      }
+      const paramsSql = Object.entries(params).map(([key, value]) => {
+        assert.match(key, /^p_[a-z_]+$/);
+        return `${key} => ${typeof value === "number" || typeof value === "boolean"
+          ? value : quote(value === null || typeof value === "string" ? value : JSON.stringify(value))}`;
+      }).join(", ");
+      assert.match(name, /^[a-z_]+$/);
+      const output = await call(`to_jsonb(public.${name}(${paramsSql}))`);
+      return { data: output ? JSON.parse(output) : null, error: null };
+    },
+  };
+  context.after(() => {
+    delete globalThis.fundmeTestOwner;
+    delete globalThis.fundmeTestDb;
+  });
+
+  const startup = await sql(`INSERT INTO public.startup_profiles(clerk_user_id, startup_name) VALUES ('${owner}', 'Webhook proof') RETURNING id;`);
+  const now = Math.floor(Date.now() / 1000);
+  const intent = await call(`public.begin_fundme_subscription('${owner}', 'acc_handler', 'plan_handler', 12300, 'INR', 2, 6,
+    'monthly', 2, 'Frozen original terms', 'cycle_end', 'none', 0, ${now + 86400})->>'id'`);
+  await call(`public.bind_fundme_subscription('${intent}', '${subscriptionId}', 'https://rzp.io/i/test')`);
+  const subscription = { id: subscriptionId, plan_id: "plan_handler", quantity: 1, status: "active",
+    notes: { app: "fundme", fundme_intent: intent, fundme_buyer: startup } };
+  const invoices = Array.from({ length: 6 }, (_, index) => ({
+    id: `inv_${suffix}${index}`, payment_id: `pay_${suffix}${index}`, status: "paid",
+    currency: "INR", amount: 12300, amount_paid: 12300, amount_due: 0,
+    billing_start: now - index * 100 - 50, billing_end: now - index * 100 + 50,
+  }));
+  const paymentFor = (invoice) => ({
+    id: invoice.payment_id, invoice_id: invoice.id, status: "captured", currency: "INR", amount: 12300,
+  });
+  const lateRefund = { id: `rfnd_${suffix}`, payment_id: invoices[5].payment_id, status: "processed", amount: 12300 };
+  let cancellationPosts = 0;
+  let cancellationMarker = false;
+  context.mock.method(globalThis, "fetch", async (input, request) => {
+    const url = new URL(input);
+    assert.equal(url.hostname, "api.razorpay.com", "Reject unexpected network calls");
+    if (url.pathname === "/v1/invoices") return Response.json({ items: invoices });
+    if (url.pathname === `/v1/subscriptions/${subscriptionId}/cancel`) {
+      assert.deepEqual(JSON.parse(request.body), { cancel_at_cycle_end: true });
+      cancellationPosts += 1;
+      return Response.json(subscription);
+    }
+    if (url.pathname === `/v1/subscriptions/${subscriptionId}/retrieve_scheduled_changes`) {
+      return Response.json(subscription);
+    }
+    if (url.pathname === `/v1/subscriptions/${subscriptionId}`) {
+      return Response.json({ ...subscription, has_scheduled_changes: true, change_scheduled_at: now + 50,
+        ...(cancellationMarker ? { cancel_at_cycle_end: true } : {}) });
+    }
+    const invoice = invoices.find((row) => url.pathname === `/v1/payments/${row.payment_id}`
+      || url.pathname === `/v1/payments/${row.payment_id}/refunds`);
+    assert.ok(invoice, url.pathname);
+    if (url.pathname.endsWith("/refunds")) return Response.json({ items: invoice === invoices[5] ? [lateRefund] : [] });
+    return Response.json(paymentFor(invoice));
+  });
+  const webhook = await import("../../app/api/billing/razorpay/webhook/route.ts");
+  const billing = await import("../../app/api/billing/route.ts");
+  const postBilling = (action) => billing.POST(new Request("https://fundme.test/api/billing", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }),
+  }));
+  const send = (event, tag, extra = {}) => {
+    const body = JSON.stringify({ account_id: "acc_handler", event, created_at: now + (event === "subscription.charged" ? 1 : 0),
+      payload: { subscription: { entity: subscription }, ...extra } });
+    const signature = createHmac("sha256", signingKey).update(body).digest("hex");
+    return webhook.POST(new Request("https://fundme.test/api/billing/razorpay/webhook", {
+      method: "POST", headers: { "x-razorpay-signature": signature, "x-razorpay-event-id": `${tag}-${suffix}` }, body,
+    }));
+  };
+  const initial = await billing.GET();
+  const initialData = await initial.json();
+  assert.equal(initialData.checkoutEnabled, false);
+  assert.deepEqual(initialData.balance.subscription.offer, {
+    amount: 12300, currency: "INR", allowance: 2, period: "monthly", interval: 2, cycles: 6, terms: "Frozen original terms",
+    expiry: "cycle_end", rollover: "none", graceDays: 0,
+  });
+
+  const charge = { payment: { entity: paymentFor(invoices[0]) } };
+  assert.equal((await send("subscription.charged", "charge", charge)).status, 200);
+  assert.equal((await send("subscription.activated", "activated")).status, 200);
+  assert.equal((await send("subscription.charged", "charge", charge)).status, 200);
+  assert.equal((await send("subscription.charged", "duplicate-payment", charge)).status, 200);
+  const grantCount = () => sql(`SELECT count(*) FROM public.application_credit_grants WHERE subscription_id = '${intent}';`);
+  assert.equal(await grantCount(), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_events WHERE provider_id = '${subscriptionId}';`), "3");
+
+  simulateAcknowledgementFailure = true;
+  const cancelled = await postBilling("cancel");
+  assert.equal(cancelled.status, 200);
+  const unresolved = (await cancelled.json()).balance.subscription;
+  assert.equal(unresolved.cancelPending, true);
+  assert.equal(unresolved.cancelScheduled, false);
+  assert.equal((await postBilling("cancel")).status, 200);
+  assert.equal(cancellationPosts, 1);
+
+  simulateAcknowledgementFailure = false;
+  const first = await postBilling("reconcile");
+  assert.equal(first.status, 200);
+  const firstBalance = (await first.json()).balance.subscription;
+  assert.equal(firstBalance.cancelPending, true, "An unspecified pending provider change is not cancellation proof");
+  assert.equal(firstBalance.reconciliationPending, true);
+  assert.equal(await grantCount(), "4");
+
+  cancellationMarker = true;
+  const second = await postBilling("reconcile");
+  assert.equal(second.status, 200);
+  const secondBalance = (await second.json()).balance.subscription;
+  assert.equal(secondBalance.cancelScheduled, true);
+  assert.equal(secondBalance.cancelPending, false);
+  assert.equal(secondBalance.reconciliationPending, false);
+  assert.equal(await grantCount(), "6");
+  assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_refunds WHERE refund_id = '${lateRefund.id}';`), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_credit_grants WHERE subscription_id = '${intent}'
+    AND payment_id = '${lateRefund.payment_id}' AND revoked_at IS NOT NULL;`), "1");
 });

@@ -47,6 +47,26 @@ export async function processBillingEvent(db: BillingDatabase, intent: Subscript
   if (error) throw new Error("Subscription event processing failed");
 }
 
+const terminalStatuses: ReadonlySet<string> = new Set(["cancelled", "completed", "expired"]);
+
+export async function requestSubscriptionCancellation(db: BillingDatabase, owner: string, intent: SubscriptionIntent) {
+  if (!intent.provider_id || terminalStatuses.has(intent.status) || intent.cancel_scheduled || intent.cancelRequested) return;
+  const { data, error } = await db.rpc("request_fundme_cancellation", { p_owner: owner, p_intent: intent.id });
+  if (error) throw new Error("Could not persist cancellation request");
+  if (!data) return;
+  try {
+    const outgoing = required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}/cancel`, { cancel_at_cycle_end: true })));
+    if (!matchesSubscription(outgoing, intent)) throw new Error("Razorpay cancellation did not match its intent");
+    await processBillingEvent(db, intent, {
+      type: "customer_cancel", at: Math.floor(Date.now() / 1000), status: outgoing.status, cancel: !terminalStatuses.has(outgoing.status),
+    });
+  } catch {
+    // A provider or database timeout is ambiguous. Keep the durable request for
+    // authoritative reconciliation. Replaying the POST could affect another cycle.
+    console.error("FundMe subscription cancellation awaits provider confirmation");
+  }
+}
+
 export async function reconcileSubscription(db: BillingDatabase, intent: SubscriptionIntent) {
   const observedAt = Math.floor(Date.now() / 1000);
   let subscription: Subscription | null = null;
@@ -70,12 +90,30 @@ export async function reconcileSubscription(db: BillingDatabase, intent: Subscri
   }
   if (!subscription) throw new Error("Provider checkout is awaiting recovery");
   if (!matchesSubscription(subscription, intent)) throw new Error("Razorpay subscription does not match its intent");
-  const invoices = await subscriptionInvoices(subscription.id);
-  // Repair active coverage and recent history in a bounded settings request.
-  const recent = invoices.sort((first, second) => second.billing_end - first.billing_end).slice(0, 4);
-  const charges = await Promise.all(recent.map((invoice) => reconciledCharge(intent, invoice)));
-  for (const charge of charges) {
-    if (charge) await processBillingEvent(db, intent, { type: "reconcile_invoice", at: 0, charge });
+  let cancel = intent.cancelRequested && subscription.cancelAtCycleEnd;
+  if (intent.cancelRequested && !intent.cancel_scheduled && !cancel && !terminalStatuses.has(subscription.status)
+    && subscription.hasScheduledChanges && subscription.scheduledAt) {
+    try {
+      const pending = subscriptionEntity(await provider(`subscriptions/${subscription.id}/retrieve_scheduled_changes`));
+      // The parent flag also covers changes to the plan or quantity. Require
+      // a matching pending cancellation or keep the request unresolved.
+      cancel = Boolean(pending && matchesSubscription(pending, intent)
+        && (pending.cancelAtCycleEnd || pending.status === "cancelled"));
+    } catch {
+      // Some provider states expose only the generic schedule flag. Continue
+      // checking invoices and wait for explicit or terminal evidence.
+    }
   }
-  await processBillingEvent(db, intent, { type: "reconcile_status", at: observedAt, status: subscription.status });
+  await processBillingEvent(db, intent, { type: "reconcile_status", at: observedAt, status: subscription.status, cancel });
+
+  const invoices = (await subscriptionInvoices(subscription.id)).sort((first, second) => first.id.localeCompare(second.id));
+  const remaining = invoices.filter((invoice) => !intent.reconcileAfter || invoice.id.localeCompare(intent.reconcileAfter) > 0);
+  const batch = remaining.slice(0, 4);
+  await Promise.all(batch.map(async (invoice) => {
+    const charge = await reconciledCharge(intent, invoice);
+    if (charge) await processBillingEvent(db, intent, { type: "reconcile_invoice", at: 0, charge });
+  }));
+  const next = remaining.length > batch.length ? batch.at(-1)?.id ?? null : null;
+  const progress = await db.rpc("advance_fundme_reconciliation", { p_intent: intent.id, p_previous: intent.reconcileAfter, p_next: next });
+  if (progress.error) throw new Error("Subscription reconciliation progress could not be saved");
 }
