@@ -5,6 +5,7 @@ export const applicationStatusLabels = {
   draft: "Draft",
   founder_action_required: "Founder action required",
   founder_reported: "Founder-reported receipt (unverified)",
+  delivery_failed: "Delivery could not be verified",
   delivery_verified: "Delivery verified",
 } as const;
 
@@ -15,6 +16,7 @@ export type ApplicationSummary = {
   workflow_slug: string;
   destination_url: string;
   status: keyof typeof applicationStatusLabels;
+  review_state?: "review" | "needs_action" | "failed" | "verified" | null;
   packet_version: number;
   updated_at: string;
 };

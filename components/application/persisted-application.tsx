@@ -340,6 +340,12 @@ function ApplicationEditor({
       {application.reported_reference ? (
         <Panel>
           <PanelTitle>{applicationStatusLabels[application.status]}</PanelTitle>
+          {application.review_state === "needs_action" && (
+            <PanelDescription>FundMe needs more information to verify this receipt. Contact support with your confirmation reference.</PanelDescription>
+          )}
+          {application.status === "delivery_failed" && (
+            <PanelDescription>Receipt review is closed. Your reservation was released.</PanelDescription>
+          )}
           <PanelDescription>
             Founder-reported reference {application.reported_reference}. Delivery verification is separate from admission or funding.
           </PanelDescription>

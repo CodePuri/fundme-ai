@@ -14,6 +14,8 @@ import { StatusBadge, statusTone } from "@/components/ui/status-badge";
 import { gmailEmails } from "@/lib/demo-data";
 import { formatTimestamp } from "@/lib/utils";
 
+import { BillingSettings } from "./billing";
+
 function SocialCard({
   title,
   handle,
@@ -82,6 +84,7 @@ export default function SettingsPage() {
 
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <div className="flex flex-col gap-6">
+          <BillingSettings />
           <Panel>
             <PanelHeader className="block">
               <PanelTitle>Profile Settings</PanelTitle>

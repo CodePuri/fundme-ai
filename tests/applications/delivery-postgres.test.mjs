@@ -94,11 +94,22 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   await assert.rejects(call(change({ ...report, action: "release" })), /PT409/);
   assert.equal(await call(`(public.list_funding_applications('${owner}')->'applications'->0) ? 'packet_body'`), "f");
 
-  const verify = `public.verify_funding_application_receipt('operator', '${loser.application}', 1, 'independent-evidence')`;
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${verify};`), /42501/);
-  await assert.rejects(call(`public.verify_funding_application_receipt('operator', '${loser.application}', 2, 'invalid-version')`), /PT409/);
-  assert.equal(await call(`${verify}->>'status'`), "delivery_verified");
-  assert.equal(await call(`${verify}->>'status'`), "delivery_verified");
+  const verifyInternal = `public.verify_funding_application_receipt('operator', '${loser.application}', 1, 'independent-evidence')`;
+  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${verifyInternal};`), /42501/);
+  await assert.rejects(call(verifyInternal), /42501/);
+  const leaseId = randomUUID();
+  const operator = (actor, request, action, fields) => `public.run_application_operator_action('${actor}', '${request}', '${action}', ${quote(JSON.stringify({
+    applicationId: loser.application, version: 1, reason: "Independent receipt review", ...fields,
+  }))})`;
+  await assert.rejects(call(operator("operator", leaseId, "claim", { version: 2 })), /PT409/);
+  await call(operator("operator", leaseId, "claim", {}));
+  await assert.rejects(call(operator("second-operator", randomUUID(), "claim", {})), /PT409/);
+  await assert.rejects(call(operator("second-operator", randomUUID(), "verify", { leaseId, reference: "cannot-settle" })), /PT409/);
+  const verifyId = randomUUID();
+  const verify = operator("operator", verifyId, "verify", { leaseId, reference: "independent-evidence" });
+  assert.equal(await call(`${verify}->>'requestId'`), verifyId);
+  assert.equal(await call(`${verify}->>'requestId'`), verifyId);
+  assert.equal(await call(`public.get_funding_application_by_id('${owner}', '${loser.application}')->>'status'`), "delivery_verified");
   await assert.rejects(call(change({ ...winner, version: 2, index: 3 })), /PT409/);
   assert.equal(await sql(`SELECT count(*) ${credits} AND consumed_at IS NOT NULL;`), "1");
   assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${loser.application}' AND event = 'founder_reported';`), "1");
@@ -310,4 +321,105 @@ test("approval atomically binds the confirmed venture revision and pinned assess
   assert.equal(sealed.profile_revision, corrected.revision);
   assert.equal(sealed.assessment_id, sourceId);
   assert.deepEqual(sealed.profile_snapshot, corrected);
+});
+
+
+test("Twenty concurrent approvals contend for one additional credit and refunds reverse only their own grant", { skip: !socketDirectory }, async () => {
+  const suffix = randomUUID().slice(0, 8);
+  const paidOwner = `paid_${suffix}`;
+  const subscription = `sub_${suffix}`;
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${paidOwner}', 'Paid founder');`);
+  const revision = await call(`${confirm(paidOwner, profileFacts)}->>'revision'`);
+  const reserve = async (program) => {
+    const application = await call(`${create(paidOwner, program)}->>'id'`);
+    return call(change({ application, program, action: "approve", version: 0, actor: paidOwner, revision }));
+  };
+  await reserve("free-test");
+  const intent = await call(`public.begin_fundme_subscription('${paidOwner}', 'acc_test', 'plan_test', 14900, 'INR', 1, 6)->>'id'`);
+  await call(`public.bind_fundme_subscription('${intent}', '${subscription}', NULL)`);
+  const now = Math.floor(Date.now() / 1000);
+  const event = (id, type, at, status, charge, refund) => `public.process_fundme_subscription_event(
+    '${intent}', 'acc_test', '${subscription}', ${quote(id ? `${id}-${suffix}` : null)}, '${type}', ${at}, ${quote(status)}, NULL,
+    ${quote(charge ? JSON.stringify(charge) : null)}, ${quote(refund ? JSON.stringify(refund) : null)})`;
+  const old = { payment: `pay_old${suffix}`, invoice: `inv_old${suffix}`, start: now - 100, end: now - 10, amount: 14900, currency: "INR", plan: "plan_test" };
+  const current = { payment: `pay_current${suffix}`, invoice: `inv_current${suffix}`, start: now - 10, end: now + 1000, amount: 14900, currency: "INR", plan: "plan_test" };
+  assert.equal(await call(event("charge-current", "subscription.charged", now, "active", current)), "t");
+  assert.equal(await call(event("late-activate", "subscription.activated", now - 1, "active")), "t");
+  assert.equal(await call(event("charge-current", "subscription.charged", now, "active", current)), "f");
+  assert.equal(await call(event("duplicate-invoice", "subscription.charged", now, "active", current)), "t");
+  assert.equal(await call(`public.track_fundme_subscription_payment('${intent}', '${subscription}', '${old.payment}', '${old.invoice}', 'plan_test', 14900, 'INR')`), "t");
+  assert.equal(await call(`public.fundme_refund_subscription('acc_test', '${old.payment}')->>'id'`), intent);
+  await call(event("late-cancel", "subscription.cancelled", now - 50, "cancelled"));
+  await call(event("old-refund", "refund.processed", now + 5, null, null, { id: `rfnd_old${suffix}`, payment: old.payment, amount: 14900 }));
+  await call(event("old-charge", "subscription.charged", now - 100, "active", old));
+  const balance = () => call(`public.application_credit_balance('${paidOwner}')`).then(JSON.parse);
+  assert.equal((await balance()).credits, 1);
+  assert.equal((await balance()).subscription.status, "active");
+  const results = await Promise.allSettled(Array.from({ length: 20 }, (_, index) => reserve(`paid-program-${index}`)));
+  assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
+  for (const result of results.filter(({ status }) => status === "rejected")) assert.match(result.reason.message, /PT409/);
+  assert.equal((await balance()).credits, 0);
+  const refund = { id: `rfnd_current${suffix}`, payment: current.payment, amount: 14900 };
+  assert.equal(await call(event("refund-current", "refund.processed", now + 6, null, null, refund)), "t");
+  assert.equal(await call(event("refund-current-duplicate", "refund.processed", now + 6, null, null, refund)), "t");
+  assert.equal((await balance()).credits, 0);
+  assert.equal((await balance()).reserved, 2);
+  assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_refunds WHERE refund_id = '${refund.id}';`), "1");
+});
+
+test("Operator pause and failure resolution preserve the packet history and release the reservation", { skip: !socketDirectory }, async () => {
+  const actor = `pause_${randomUUID()}`;
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${actor}', 'Founder');`);
+  const revision = await call(`${confirm(actor, profileFacts)}->>'revision'`);
+  const program = "paused-workflow-test";
+  const operation = (name, details, request = randomUUID()) =>
+    `public.run_application_operator_action('operator', '${request}', '${name}', ${quote(JSON.stringify({ reason: "Test operation", ...details }))})`;
+  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${operation("pause", { slug: program, paused: true })};`), /42501/);
+  const application = await call(`${create(actor, program)}->>'id'`);
+  await call(operation("pause", { slug: program, paused: true }));
+  const approve = { application, program, action: "approve", version: 0, actor, revision };
+  await assert.rejects(call(change(approve)), /PT409/);
+  assert.equal(await call(`${create(actor, program)}->>'id'`), application);
+  await call(operation("pause", { slug: program, paused: false }));
+  await call(change(approve));
+  await call(change({ ...approve, action: "report", version: 1, content: "founder-ref" }));
+  const versioned = { applicationId: application, version: 1 };
+  const firstLease = randomUUID();
+  await call(operation("claim", versioned, firstLease));
+  await call(operation("needs_action", { ...versioned, leaseId: firstLease }));
+  assert.equal(await call(`public.get_funding_application_by_id('${actor}', '${application}')->>'review_state'`), "needs_action");
+  const reclaimed = randomUUID();
+  await call(operation("claim", versioned, reclaimed));
+  await call(operation("failed", { ...versioned, leaseId: reclaimed }));
+  const closed = JSON.parse(await call(`public.get_funding_application_by_id('${actor}', '${application}')`));
+  assert.equal(closed.status, "delivery_failed");
+  assert.equal(closed.reported_reference, "founder-ref");
+  assert.equal(await call(`public.application_credit_balance('${actor}')->>'free'`), "available");
+});
+
+test("Top-up orders stay bound to their buyer and a refund arriving first is reversed exactly once", { skip: !socketDirectory }, async () => {
+  const buyer = `topup_${randomUUID()}`;
+  const outsider = `other_topup_${randomUUID()}`;
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${buyer}', 'Buyer'), ('${outsider}', 'Other');`);
+  const order = randomUUID();
+  const suffix = order.slice(0, 8);
+  const paidOrder = `order_${suffix}`;
+  const payment = `pay_${suffix}`;
+  const refund = `rfnd_${suffix}`;
+  await call(`public.begin_fundme_topup('${buyer}', '${order}', 'acc_topup', 1000, 'INR', 3)`);
+  assert.equal(await call(`public.get_fundme_topup('${outsider}', '${order}', NULL) IS NULL`), "t");
+  await call(`public.bind_fundme_topup('${order}', '${paidOrder}')`);
+  const credit = (event, amount = 1000, refundId = null, refundAmount = null, orderId = paidOrder) =>
+    `public.process_fundme_topup_event('${order}', 'acc_topup', '${orderId}', ${quote(event)}, '${payment}', ${amount}, 'INR',
+      '[]', ${quote(refundId)}, ${refundAmount ?? "NULL"})`;
+  assert.equal(await call(credit(`mismatch-${suffix}`, 990)), "f");
+  assert.equal(await call(credit(`wrong-order-${suffix}`, 1000, null, null, "order_other")), "f");
+  assert.equal(await call(credit(`out-of-order-refund-${suffix}`, 1000, refund, 1000)), "t");
+  assert.equal(await call(credit(`paid-${suffix}`)), "t");
+  assert.equal(await call(credit(`paid-${suffix}`)), "f");
+  assert.equal(await call(credit(null)), "t");
+  assert.equal(await call(`public.application_credit_balance('${buyer}')->>'credits'`), "0");
+  assert.equal(await sql(`SELECT count(*) FROM public.application_credit_grants WHERE topup_id = '${order}' AND revoked_at IS NOT NULL;`), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_refunds WHERE refund_id = '${refund}';`), "1");
+  assert.equal(await sql(`SELECT count(*) FROM public.fundme_billing_events WHERE event_id IN ('mismatch-${suffix}', 'wrong-order-${suffix}');`), "0");
 });

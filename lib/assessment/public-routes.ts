@@ -33,6 +33,7 @@ export const CLERK_PUBLIC_ROUTE_PATTERNS = [
   "/api/assessment/share/(.*)",
   "/api/referrals/(.*)",
   "/api/analytics/(.*)",
+  "/api/billing/razorpay/webhook",
   "/robots.txt",
   "/sitemap.xml",
 ];

@@ -1,0 +1,88 @@
+import { createHash } from "node:crypto";
+import { required } from "@/lib/billing/validation";
+import { billingTopupConfig, topupQuote } from "@/lib/billing/topup-config";
+import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
+import {
+  billingSaleConfig, hostedCheckoutUrl, matchesSubscription, provider, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
+} from "@/lib/billing/razorpay";
+import { bindSubscription, localSubscription, processBillingEvent, reconcileSubscription } from "@/lib/billing/server";
+
+function publicTopup() {
+  const config = billingTopupConfig();
+  if (!config) return null;
+  const { amount, currency, credits, terms } = config;
+  return { amount, currency, credits, terms, quoteId: topupQuote(config) };
+}
+
+function publicOffer() {
+  const config = billingSaleConfig();
+  if (!config) return null;
+  const { amount, currency, allowance, period, interval, cycles, terms } = config;
+  const quoteId = createHash("sha256").update(JSON.stringify(config)).digest("hex");
+  return { amount, currency, allowance, period, interval, cycles, terms, quoteId };
+}
+
+export function GET() {
+  return applicationRequest(async (owner, db) => {
+    const balance = await db.rpc("application_credit_balance", { p_owner: owner });
+    if (balance.error) return applicationResult(balance, "billing_balance");
+    const offer = publicOffer();
+    return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });
+  });
+}
+
+export function POST(request: Request) {
+  return applicationRequest(async (owner, db) => {
+    if (!isApplicationJson(request)) return applicationJson({ error: "Send a JSON request." }, 415);
+    const input = await request.json().catch(() => null);
+    const action = input?.action;
+    if (action === "checkout") {
+      const config = billingSaleConfig();
+      if (!config) return applicationJson({ error: "Subscription checkout is currently unavailable." }, 503);
+      if (publicOffer()?.quoteId !== input?.quoteId) return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
+      await verifyProviderPlan(config);
+      const result = await db.rpc("begin_fundme_subscription", {
+        p_owner: owner, p_account: config.account, p_plan: config.plan, p_amount: config.amount,
+        p_currency: config.currency, p_allowance: config.allowance, p_cycles: config.cycles,
+      });
+      if (result.error) return applicationResult(result, "billing_begin");
+      const intent = required(subscriptionIntent(result.data));
+      const subscription = required(subscriptionEntity(await provider("subscriptions", {
+        plan_id: intent.plan_id, quantity: 1, total_count: intent.total_cycles,
+        customer_notify: false, expire_by: Math.floor(Date.now() / 1000) + 86400,
+        notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
+      })));
+      await bindSubscription(db, intent, subscription);
+      const url = hostedCheckoutUrl(subscription.short_url);
+      if (!url) return applicationJson({ error: "Checkout was created without a usable payment link. Contact FundMe support." }, 503);
+      return applicationJson({ checkoutUrl: url });
+    }
+
+    if (action !== "reconcile" && action !== "cancel") return applicationJson({ error: "Invalid billing action." }, 400);
+    const intent = await localSubscription(db, owner);
+    if (!intent) return applicationJson({ error: "No subscription was found." }, 404);
+    if (action === "reconcile") {
+      await reconcileSubscription(db, intent);
+    } else {
+      if (!intent.provider_id || ["cancelled", "completed", "expired"].includes(intent.status)) {
+        return applicationJson({ error: "This subscription cannot be cancelled." }, 409);
+      }
+      if (!intent.cancel_scheduled) {
+        const existing = required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}`)));
+        if (!matchesSubscription(existing, intent)) throw new Error("Razorpay subscription does not match its intent");
+        const terminal = ["cancelled", "completed", "expired"].includes(existing.status);
+        const subscription = terminal ? existing : required(subscriptionEntity(await provider(`subscriptions/${intent.provider_id}/cancel`, {
+          cancel_at_cycle_end: true,
+        })));
+        if (!matchesSubscription(subscription, intent)) throw new Error("Razorpay cancellation did not match its intent");
+        await processBillingEvent(db, intent, {
+          type: "customer_cancel", at: Math.floor(Date.now() / 1000), status: subscription.status, cancel: !terminal,
+        });
+      }
+    }
+    const balance = await db.rpc("application_credit_balance", { p_owner: owner });
+    if (balance.error) return applicationResult(balance, "billing_balance");
+    const offer = publicOffer();
+    return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });
+  });
+}
