@@ -58,9 +58,10 @@ export function POST(request: Request) {
           notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
         });
       } catch (failure) {
-        // Only a structured validation rejection from the create endpoint is definitive.
-        if (!(failure instanceof RazorpayHttpError) || ![400, 422].includes(failure.status)
-          || failure.code !== "BAD_REQUEST_ERROR") throw failure;
+        if (!(failure instanceof RazorpayHttpError)) throw failure;
+        const refusedAccess = failure.status === 401 || failure.status === 403;
+        const rejectedInput = [400, 422].includes(failure.status) && failure.code === "BAD_REQUEST_ERROR";
+        if (!refusedAccess && !rejectedInput) throw failure;
         const rejected = await db.rpc("reject_fundme_subscription_checkout", {
           p_owner: owner, p_intent: intent.id, p_http_status: failure.status,
         });

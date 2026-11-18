@@ -550,6 +550,9 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
         assert.equal(body.total_count, 6);
         return Response.json({ error: { code: "BAD_REQUEST_ERROR" } }, { status: 400 });
       }
+      if (checkoutResult === "forbidden") {
+        return Response.json({ error: { code: "BAD_REQUEST_ERROR", description: "Access denied" } }, { status: 403 });
+      }
       assert.equal(body.total_count, 5);
       const created = { id: `sub_creation${checkoutPosts}${suffix}`, plan_id: body.plan_id, quantity: body.quantity,
         status: "created", short_url: "https://rzp.io/i/new", notes: body.notes };
@@ -732,6 +735,12 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     assert.equal(createdSubscriptions.length, 0);
 
     process.env.FUNDME_SUBSCRIPTION_CYCLES = "5";
+    checkoutResult = "forbidden";
+    assert.equal((await checkout()).status, 503);
+    assert.equal(await sql(`SELECT count(*) FROM public.fundme_subscription_intents
+      WHERE startup_id = '${buyer}' AND status = 'checkout_rejected' AND checkout_rejection_status = 403;`), "1");
+    assert.equal(createdSubscriptions.length, 0);
+
     checkoutResult = "create";
     const fresh = await checkout();
     assert.equal(fresh.status, 200);
@@ -740,7 +749,7 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     assert.equal(await call(`public.reject_fundme_subscription_checkout('${checkoutOwner}',
       '${createdSubscriptions[0].notes.fundme_intent}', 400)`), "f", "A bound checkout cannot be closed");
     assert.equal(createdSubscriptions.length, 1);
-    assert.equal(checkoutPosts, 2);
+    assert.equal(checkoutPosts, 3);
 
     const lostOwner = `checkout_lost_${suffix}`;
     globalThis.fundmeTestOwner = lostOwner;
@@ -751,10 +760,10 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     assert.equal(await call(`public.reject_fundme_subscription_checkout('${checkoutOwner}',
       '${createdSubscriptions[1].notes.fundme_intent}', 400)`), "f", "A different founder cannot close the intent");
     assert.equal((await checkout()).status, 409);
-    assert.equal(checkoutPosts, 3, "The second attempt did not send a create request");
+    assert.equal(checkoutPosts, 4, "The second attempt did not send a create request");
     assert.equal((await postBilling("reconcile")).status, 200);
     assert.equal((await fetchSubscription()).status, "created");
-    assert.equal(checkoutPosts, 3);
+    assert.equal(checkoutPosts, 4);
   });
 
   await context.test("Operator API reaches the 101st receipt through 100 older needs-action rows", async (fixture) => {
