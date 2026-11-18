@@ -22,7 +22,7 @@ One confirmed founder/startup profile → a sourced eligible opportunity → a t
 |G16-ROW-ACCESS|Local PG account/role tests and live rollback-only staging Task1 grants/isolation checks pass|PASS TASK1|
 |G16-BRANCH-TESTS|Staging restored ACTIVE_HEALTHY, existing integration11/11; Task1 reviewed schema applied; Task2 chain pending|PARTIAL|
 |G17/G18 billing and credits|Operator and dormant billing adapter implementation in progress; provider test/live evidence pending|IN PROGRESS|
-|G19 email|Resend existing and sender previously verified; Brevo cutover decision requested due playbook conflict|PENDING|
+|G19 email|Resend existing and sender previously verified; Brevo cutover authorized; FundMe sender/domain absent, account confirmation requested before setup|PENDING|
 |G20 analytics|Existing allowlisted funnel retained; verified delivery/paid dashboard and PostHog live proof pending|PARTIAL|
 |G21 deploy|Existing production and staging reachable; new reviewed preview and rollback proof pending|PARTIAL|
 |G22 admin and ops|Server-allowlisted operations implementation in progress|IN PROGRESS|

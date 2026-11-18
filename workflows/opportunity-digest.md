@@ -8,4 +8,4 @@ The checkpoint is explicit consent and preference confirmation before marketing 
 
 A public city/niche calendar contains only public opportunity metadata. Founder profiles, packets and receipts remain private unless separately shared. Attribute partner referrals through verified application and paid renewal. Completion evidence distinguishes queued, provider accepted and actual delivery/inbox receipt.
 
-Email provider cutover awaits the founder response to the playbook conflict. No real subscriber sends during test runs.
+The founder authorized a Resend-to-Brevo migration on 2026-11-19. Cutover requires a verified FundMe sender/domain, product-scoped credentials and delivery evidence. No real subscriber sends during test runs.
