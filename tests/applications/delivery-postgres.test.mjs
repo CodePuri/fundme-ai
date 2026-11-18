@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 
 import { getApplicationDestination } from "../../lib/applications/destinations.ts";
+import { reopenPacketDraft, startPreparedPacket } from "../../lib/applications/packet-editor.ts";
 
 const execFileAsync = promisify(execFile);
 const socketDirectory = process.env.FUNDME_APPLICATION_TEST_SOCKET;
@@ -123,6 +124,7 @@ test("removed destinations leave saved packets readable and reportable, while a 
   await sql(`SELECT ${historicApproval};`);
   assert.equal(await call(`${change(approved)}->>'packet_version'`), "1");
   assert.equal(await call(`${detail(archiveOwner)}->>'packet_profile_confirmed_at' IS NULL`), "t");
+  assert.equal(await call(`${detail(archiveOwner)}->>'packet_profile_revision' IS NULL`), "t");
   await assert.rejects(sql(`SET ROLE anon; SELECT ${detail(archiveOwner)};`), /42501/);
   assert.equal(await call(`${detail(unrelatedOwner)} IS NULL`), "t");
   assert.equal(await call(`${detail(archiveOwner)}->>'packet_destination_url'`), destination);
@@ -268,13 +270,41 @@ test("approval atomically binds the confirmed venture revision and pinned assess
   const approved = JSON.parse(await call(change(exactApproval)));
   assert.equal(approved.packet_version, 1);
   assert.equal(approved.packet_has_assessment, true);
+  assert.equal(approved.packet_profile_revision, corrected.revision);
   assert.equal(approved.packet_profile_confirmed_at, corrected.confirmedAt);
 
-  const profileOnly = JSON.parse(await call(confirm(actor, { ...renamed, stage: "early_revenue" }, corrected.revision)));
+  const secondSource = randomUUID();
+  await sql(`${assessment(secondSource, actor, "A new confirmed assessment of the same venture")};`);
+  const repinned = JSON.parse(await call(confirm(actor, renamed, corrected.revision, secondSource)));
+  const readApplication = `public.get_funding_application_by_id(${quote(actor)}, ${quote(application)})`;
+  const reopened = JSON.parse(await call(readApplication));
+  const repinnedPreparation = {
+    profileRevision: repinned.revision,
+    body: await readStartupField("confirmed_assessment_evidence->>'traction'"),
+    review: [],
+  };
+  assert.equal(reopened.packet_profile_revision, corrected.revision);
+  assert.equal(reopenPacketDraft(reopened, repinnedPreparation), null);
+  assert.match(startPreparedPacket(repinnedPreparation).body, /new confirmed assessment/);
+
+  const profileOnly = JSON.parse(await call(confirm(actor, { ...renamed, stage: "early_revenue" }, repinned.revision)));
   assert.equal(profileOnly.assessmentId, null);
   assert.equal(await readStartupField("confirmed_assessment_evidence IS NULL"), "t");
   assert.equal(await call(`${change(exactApproval)}->>'packet_version'`), "1");
   await assert.rejects(call(change({ ...exactApproval, revision: profileOnly.revision })), /PT409/);
+
+  assert.equal(await call(`${readApplication}->>'packet_profile_revision'`), corrected.revision);
+  const released = JSON.parse(await call(change({ ...exactApproval, action: "release", version: 1 })));
+  assert.equal(released.status, "draft");
+  assert.equal(released.packet_profile_revision, corrected.revision);
+  const profileOnlyPreparation = { body: "Fresh profile-only packet", profileRevision: profileOnly.revision, review: [] };
+  assert.equal(reopenPacketDraft(released, profileOnlyPreparation), null);
+  const fresh = startPreparedPacket(profileOnlyPreparation);
+  const reapproved = JSON.parse(await call(change({ ...exactApproval, revision: fresh.profileRevision, version: 1, index: 2, content: fresh.body })));
+  assert.equal(reapproved.packet_profile_revision, profileOnly.revision);
+  assert.equal(reapproved.packet_has_assessment, false);
+  assert.equal(reapproved.packet_version, 2);
+  assert.equal(await call(`(public.list_funding_applications(${quote(actor)})->'applications'->0) ? 'packet_profile_revision'`), "f");
 
   const sealed = JSON.parse(await sql(`SELECT to_jsonb(p) FROM public.application_packets p WHERE application_id = ${quote(application)} AND version = 1;`));
   assert.equal(sealed.profile_revision, corrected.revision);

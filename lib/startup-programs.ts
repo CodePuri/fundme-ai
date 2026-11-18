@@ -3289,8 +3289,9 @@ export function filterStartupPrograms(filters: StartupProgramFilters, now = Date
 
 export function filterOpportunityDirectory(filters: StartupProgramFilters, now = Date.now()) {
   const editorialResults = filterStartupPrograms(filters, now);
-  const eligibleByCatalogFilters = new Set(filterStartupPrograms({ ...filters, q: "" }, now).map((item) => item.slug));
-  const matchingCatalogQueries = new Set(editorialResults.map((item) => item.slug));
+  const catalogFilters = { ...filters, geography: "" };
+  const eligibleByCatalogFilters = new Set(filterStartupPrograms({ ...catalogFilters, q: "" }, now).map((item) => item.slug));
+  const matchingCatalogQueries = new Set(filterStartupPrograms(catalogFilters, now).map((item) => item.slug));
   const auditedSlugs = new Set(officialOpportunities.map((item) => opportunityIdentity(item).slug));
   const query = filters.q.toLowerCase().trim();
   const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
@@ -3303,12 +3304,16 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
     const document = [opportunity.name, opportunity.kind, opportunity.location, opportunity.stage, opportunity.eligibility].join(" ").toLowerCase();
     if (query && !matchingCatalogQueries.has(slug) && !query.split(/\s+/).every((part) => document.includes(part))) return false;
 
-    // Existing records retain their structured stage, geography, size, and equity filters.
-    if (getStartupProgramBySlug(slug)) return eligibleByCatalogFilters.has(slug);
-
     const location = opportunity.location.toLowerCase();
-    const worldwide = /\b(global|worldwide) applicants\b/.test(location) || location.includes("worldwide");
-    if (filters.geography && !(location.includes(filters.geography.toLowerCase()) || (worldwide && filters.geography !== "Remote"))) return false;
+    const geography = filters.geography.toLowerCase();
+    const worldwide = /\b(global applicants|worldwide|international applications generally allowed)\b/.test(location);
+    const auditedGeography = opportunity.applicantGeographies?.map((name) => name.toLowerCase());
+    const matchesGeography = geography === "remote" ? location.includes("remote")
+      : auditedGeography ? auditedGeography.includes(geography) : worldwide || location.includes(geography);
+    if (geography && !matchesGeography) return false;
+
+    // Existing listings supply structured stage, size and equity metadata.
+    if (getStartupProgramBySlug(slug)) return eligibleByCatalogFilters.has(slug);
     if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
     if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
     if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;

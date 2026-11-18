@@ -628,6 +628,7 @@
       "name": "Entrepreneurs First Bangalore Winter 2027",
       "kind": "accelerator",
       "location": "Bengaluru, India, then San Francisco, United States; full time and in person",
+      "applicantGeographies": ["India"],
       "stage": "Individual or team before company formation, idea or early build",
       "eligibility": "Individual founders including applicants without a co-founder, idea or company. India-based candidates are directed to the Bangalore program; shortlisted candidates must be able to participate in person.",
       "sourceUrl": "https://apply.joinef.com/",

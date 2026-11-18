@@ -19,7 +19,8 @@ import {
 } from "@/lib/applications/contract";
 import { OpportunityEvidence } from "@/components/startup-programs/opportunity-evidence";
 import { findOfficialOpportunity, opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
-import { fitLabels, type OpportunityFit, type PacketPreparation } from "@/lib/opportunities/matching";
+import { reopenPacketDraft, startPreparedPacket, type PreparedPacket } from "@/lib/applications/packet-editor";
+import { fitLabels, type OpportunityFit } from "@/lib/opportunities/matching";
 import { postApplication, useApplicationLoad } from "./use-application-api";
 import type { ApplicationDestination } from "@/lib/applications/destinations";
 
@@ -28,8 +29,7 @@ type WorkspaceData = {
   application: Application | null;
   destination?: ApplicationDestination | null;
   fit?: OpportunityFit;
-  preparation?: PacketPreparation | null;
-  profileRevision?: string | null;
+  preparation?: PreparedPacket | null;
 };
 type WorkspaceProps = { opportunity: OfficialOpportunity; applicationId?: never }
   | { opportunity?: never; applicationId: string };
@@ -174,9 +174,11 @@ export function PersistedApplication({ opportunity: requested, applicationId }: 
           application={application}
           destination={currentDestination}
           preparation={state.data.preparation ?? null}
-          profileRevision={state.data.profileRevision ?? null}
-          key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}`}
-          onUpdate={(application) => setState({ data: { ...state.data, application } })}
+          key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}:${state.data.preparation?.profileRevision ?? ""}`}
+          onUpdate={(application, action) => {
+            if (action === "release" || action === "rebind") retry();
+            else setState({ data: { ...state.data, application } });
+          }}
         />
       ) : null}
     </PageShell>
@@ -187,16 +189,14 @@ function ApplicationEditor({
   application,
   destination,
   preparation,
-  profileRevision,
   onUpdate,
 }: {
   application: Application;
   destination: ApplicationDestination | null;
-  preparation: PacketPreparation | null;
-  profileRevision: string | null;
-  onUpdate: (application: Application) => void;
+  preparation: PreparedPacket | null;
+  onUpdate: (application: Application, action: ApplicationAction) => void;
 }) {
-  const [packet, setPacket] = useState(application.packet_body ?? preparation?.body ?? "");
+  const [draft, setDraft] = useState(() => reopenPacketDraft(application, preparation));
   const [eligibilityReviewed, setEligibilityReviewed] = useState(false);
   const [reference, setReference] = useState("");
   const [approvalRequest, setApprovalRequest] = useState<{ id: string; content: string } | null>(null);
@@ -208,9 +208,10 @@ function ApplicationEditor({
   const replacementDestination = destination && destination.url !== application.destination_url ? destination : null;
 
   async function change(action: ApplicationAction) {
-    const content = action === "approve" ? packet.trim() : reference.trim();
+    if (action === "approve" && (!draft || !eligibilityReviewed)) return;
+    const content = action === "approve" ? draft?.body.trim() : reference.trim();
     let requestId: string | undefined;
-    if (action === "approve") {
+    if (action === "approve" && content) {
       requestId = approvalRequest?.content === content ? approvalRequest.id : crypto.randomUUID();
       setApprovalRequest({ id: requestId, content });
     }
@@ -223,10 +224,10 @@ function ApplicationEditor({
         content,
         requestId,
         eligibilityReviewed: action === "approve" ? eligibilityReviewed : undefined,
-        profileRevision: action === "approve" ? profileRevision : undefined,
+        profileRevision: action === "approve" ? draft?.profileRevision : undefined,
         version: application.packet_version,
         destinationUrl: (action === "approve" || action === "rebind") ? destination?.url : undefined,
-      }));
+      }), action);
     } catch (error) {
       setError((error as Error).message);
     } finally {
@@ -261,10 +262,29 @@ function ApplicationEditor({
           </div>
         ) : null}
         {error ? <p className="mt-4 text-sm" role="alert">{error}</p> : null}
-        {application.packet_body && (!canApprove || !filingDestination) ? (
-          <p className="mt-4 whitespace-pre-wrap break-words text-sm">{application.packet_body}</p>
+        {application.packet_body ? (
+          <details className="mt-4 text-sm">
+            <summary className="cursor-pointer font-semibold underline">View approved packet version {application.packet_version}</summary>
+            <p className="mt-2 text-[var(--text-muted)]">
+              {application.packet_profile_confirmed_at
+                ? `Approved using the profile confirmed at ${application.packet_profile_confirmed_at.slice(0, 19).replace("T", " ")} UTC${application.packet_has_assessment ? " and the assessment linked at approval" : " with profile-only evidence"}.`
+                : "Startup profile and assessment attribution are unavailable for this older packet."}
+            </p>
+            <p className="mt-2 break-all text-[var(--text-muted)]">{application.packet_destination_url}</p>
+            <p className="mt-3 whitespace-pre-wrap break-words">{application.packet_body}</p>
+          </details>
         ) : null}
-        {canApprove && filingDestination ? (
+        {canApprove && filingDestination && !draft && preparation ? (
+          <div className="mt-4">
+            <PanelDescription>Prepare a new draft from your current startup profile and selected evidence before approving another version. Your previous packet stays available above.</PanelDescription>
+            <Button className="mt-3" disabled={pending !== null} onClick={() => {
+              setDraft(startPreparedPacket(preparation));
+              setEligibilityReviewed(false);
+              setApprovalRequest(null);
+            }} variant="secondary">Prepare using current evidence</Button>
+          </div>
+        ) : null}
+        {canApprove && filingDestination && draft ? (
           <form className="mt-4 grid gap-4" onSubmit={(event) => submit(event, "approve")}>
             <PanelDescription>
               Edit these answers to match the official form. Approval saves the exact text below as a private, numbered version and reserves your startup’s free tracked filing.
@@ -274,7 +294,7 @@ function ApplicationEditor({
             </a>
             <div>
               <label className="mb-2 block text-sm font-medium" htmlFor="application-packet">Application answers</label>
-              <Textarea id="application-packet" maxLength={PACKET_MAX_LENGTH} onChange={(event) => { setPacket(event.target.value); setEligibilityReviewed(false); }} required rows={9} value={packet} />
+              <Textarea id="application-packet" maxLength={PACKET_MAX_LENGTH} onChange={(event) => { setDraft({ ...draft, body: event.target.value }); setEligibilityReviewed(false); }} required rows={9} value={draft.body} />
             </div>
             {preparation?.review.length ? (
               <div className="text-sm text-[var(--text-muted)]">
@@ -286,22 +306,10 @@ function ApplicationEditor({
               <input checked={eligibilityReviewed} className="mt-1" onChange={(event) => setEligibilityReviewed(event.target.checked)} required type="checkbox" />
               I checked the official requirements, confirmed my eligibility and reviewed this exact packet.
             </label>
-            <Button className="w-fit" disabled={pending !== null || !eligibilityReviewed || !packet.trim() || (needsAction && packet.trim() === application.packet_body)} type="submit">
+            <Button className="w-fit" disabled={pending !== null || !eligibilityReviewed || !draft.body.trim() || (needsAction && draft.profileRevision === application.packet_profile_revision && draft.body.trim() === application.packet_body)} type="submit">
               {pending === "approve" ? "Approving…" : needsAction ? "Approve revised packet" : "Approve packet and reserve filing"}
             </Button>
           </form>
-        ) : null}
-        {application.packet_version > 0 ? (
-          <p className="mt-4 text-sm text-[var(--text-muted)]">
-            {application.packet_profile_confirmed_at
-              ? `Approved using the startup profile confirmed on ${application.packet_profile_confirmed_at.slice(0, 10)} UTC${application.packet_has_assessment ? " and its linked assessment" : ""}.`
-              : "Startup profile and assessment attribution are unavailable for this older packet."}
-          </p>
-        ) : null}
-        {application.packet_destination_url ? (
-          <p className="mt-4 break-words text-sm text-[var(--text-muted)]">
-            Last approved packet version {application.packet_version} for {application.packet_destination_url}
-          </p>
         ) : null}
       </Panel>
 
@@ -310,7 +318,7 @@ function ApplicationEditor({
           <PanelTitle>{filingDestination ? "File with the program" : "Report or release this filing"}</PanelTitle>
           {filingDestination ? (
             <>
-              <PanelDescription>{filingDestination.warning} Use the approved answers and complete the submission on the program’s site.</PanelDescription>
+              <PanelDescription>{filingDestination.warning} Use approved packet version {application.packet_version} to complete the submission on the program’s site.</PanelDescription>
               <a className="mt-4 inline-block text-sm font-medium underline" href={filingDestination.url} rel="noreferrer" target="_blank">Open program site (new tab)</a>
             </>
           ) : (
@@ -319,8 +327,8 @@ function ApplicationEditor({
           <form className="mt-5 grid gap-3" onSubmit={(event) => submit(event, "report")}>
             <label className="text-sm font-medium" htmlFor="receipt-reference">Submission confirmation reference</label>
             <Input id="receipt-reference" maxLength={RECEIPT_MAX_LENGTH} onChange={(event) => setReference(event.target.value)} required value={reference} />
-            <p className="text-sm text-[var(--text-muted)]">Enter the confirmation ID or a short reference after you submit. Your filing stays reserved while delivery is unverified.</p>
-            <Button className="w-fit" disabled={pending !== null || !reference.trim() || packet.trim() !== application.packet_body} type="submit">
+            <p className="text-sm text-[var(--text-muted)]">Enter the confirmation ID or reference for approved packet version {application.packet_version}. Your filing stays reserved while delivery is unverified.</p>
+            <Button className="w-fit" disabled={pending !== null || !reference.trim()} type="submit">
               {pending === "report" ? "Recording…" : "Record founder-reported receipt"}
             </Button>
           </form>

@@ -24,8 +24,9 @@ export function GET(request: Request) {
     if (application.error) return applicationResult(application, "detail");
     const destination = getApplicationDestination(workflowSlug);
     const canPrepare = destination && canPrepareOpportunity(opportunity, startup.profile);
-    const preparation = canPrepare && startup.profile && !application.data?.packet_body
-      ? preparePacket(opportunity, startup.profile, startup.evidence)
+    const preparation = canPrepare && startup.profile
+      && application.data?.status !== "founder_reported" && application.data?.status !== "delivery_verified"
+      ? { ...preparePacket(opportunity, startup.profile, startup.evidence), profileRevision: startup.profile.revision }
       : null;
 
     return applicationJson({
@@ -34,7 +35,6 @@ export function GET(request: Request) {
       destination: canPrepare ? destination : null,
       fit: assessOpportunity(opportunity, startup.profile),
       preparation,
-      profileRevision: startup.profile?.revision ?? null,
     });
   });
 }

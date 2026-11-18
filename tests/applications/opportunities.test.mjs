@@ -122,3 +122,19 @@ test("directory keeps structured catalog check size, equity and stages for audit
   const expired = search({ applicationsOpen: "true", checkSize: "$100k to $500k" }, checkedAt + 30 * 86_400_000);
   assert.deepEqual(expired, { auditedResults: [], results: [] });
 });
+
+
+test("open geography uses audited worldwide and Bangalore applicant scope", () => {
+  const openIn = (geography, checkSize = "") => filterOpportunityDirectory({
+    ...defaultStartupProgramFilters, geography, checkSize, applicationsOpen: "true",
+  }, checkedAt).auditedResults.map((item) => item.slug);
+
+  for (const slug of ["sosv-hax", "sosv-indiebio", "entrepreneur-first-bangalore"]) {
+    assert.ok(openIn("India").includes(slug), slug);
+  }
+  assert.ok(openIn("India", "$100k to $500k").includes("sosv-hax"));
+  for (const geography of ["Europe", "Singapore", "United States", "Remote"]) {
+    assert.ok(!openIn(geography).includes("entrepreneur-first-bangalore"), geography);
+  }
+  assert.ok(openIn("Singapore").includes("sosv-indiebio"));
+});

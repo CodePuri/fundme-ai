@@ -30,9 +30,8 @@ export function GET(_request: Request, context: Context) {
       application,
       destination: canPrepare ? destination : null,
       fit: assessOpportunity(opportunity, profile),
-      profileRevision: profile?.revision ?? null,
-      preparation: canPrepare && profile && !application.packet_body
-        ? preparePacket(opportunity, profile, evidence)
+      preparation: canPrepare && profile
+        ? { ...preparePacket(opportunity, profile, evidence), profileRevision: profile.revision }
         : null,
     });
   });
