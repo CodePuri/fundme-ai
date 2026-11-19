@@ -77,3 +77,13 @@ test("a revised seed listing uses the published stage and type in filtered searc
   assert.deepEqual(search({ stage: "Scaling" }), []);
   assert.deepEqual(search({ programType: "Accelerator" }), []);
 });
+
+test("revised listings filter by published niche tags with prose fallback for untagged listings", () => {
+  const revised = { ...yc, catalogVersion: "version-two", eligibility: "Local applicants with an incorporation plan." };
+  const search = (listing, sector) => filterOpportunityDirectory({ ...filters, q: "Y Combinator", sector }, now, [listing])
+    .auditedResults.map(({ slug }) => slug);
+
+  assert.deepEqual(search({ ...revised, nicheTags: ["deep_tech"] }, "Deeptech"), ["y-combinator"]);
+  assert.deepEqual(search({ ...revised, nicheTags: ["deep_tech"], eligibility: "Applicants may collaborate with biotech labs." }, "Biotech"), []);
+  assert.deepEqual(search({ ...revised, eligibility: "Open to biotech ventures." }, "Biotech"), ["y-combinator"]);
+});

@@ -3287,6 +3287,11 @@ export function filterStartupPrograms(filters: StartupProgramFilters, now = Date
     .sort((left, right) => scoreProgram(right, filters.q) - scoreProgram(left, filters.q));
 }
 
+const publishedNicheByDirectorySector = new Map([
+  ["biotech", "life_sciences"],
+  ["deeptech", "deep_tech"],
+]);
+
 export function filterOpportunityDirectory(filters: StartupProgramFilters, now = Date.now(), catalog: readonly OfficialOpportunity[] = officialOpportunities) {
   const editorialResults = filterStartupPrograms(filters, now, catalog);
   const catalogFilters = { ...filters, geography: "" };
@@ -3295,7 +3300,9 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
   const auditedSlugs = new Set(catalog.map((item) => opportunityIdentity(item).slug));
   const query = filters.q.toLowerCase().trim();
   const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
-  const sectorTerm = filters.sector === "Deeptech" ? "deep tech" : filters.sector.toLowerCase();
+  const sector = filters.sector.toLowerCase();
+  const sectorTerm = sector === "deeptech" ? "deep tech" : sector;
+  const publishedNiche = publishedNicheByDirectorySector.get(sector);
 
   const auditedResults = catalog.filter((opportunity) => {
     if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity, now) !== "open") return false;
@@ -3320,7 +3327,10 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
     if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
     if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
     if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;
-    if (sectorTerm && !document.includes(sectorTerm)) return false;
+    const matchesSector = publishedNiche && opportunity.nicheTags?.length
+      ? opportunity.nicheTags.includes(publishedNiche)
+      : document.includes(sectorTerm);
+    if (sectorTerm && !matchesSector) return false;
     if (filters.checkSize && (!editorial || getCheckBucket(editorial) !== filters.checkSize)) return false;
     return filters.equityFree !== "true" || Boolean(editorial?.equity_free);
   });
