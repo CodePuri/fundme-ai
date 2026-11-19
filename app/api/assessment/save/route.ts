@@ -1,3 +1,4 @@
+import { getDatabase } from "@/lib/db/database";
 import { sendAssessmentSavedEmail } from "@/lib/email/brevo";
 import { configuredEmailOrigin, recipientHash, verifiedPrimaryEmail } from "@/lib/email/security";
 import { recordReferralSignup } from "@/lib/analytics/referrals";
@@ -5,8 +6,8 @@ import { logAnalyticsEvent } from "@/lib/analytics/events";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import {
+  AssessmentClaimError,
   claimAssessmentForUser,
-  getSupabaseAdmin,
   saveAssessmentToDatabase,
 } from "@/lib/assessment/database";
 import type { GrillSession } from "@/lib/assessment/types";
@@ -24,8 +25,8 @@ async function sendFirstSaveEmail(params: {
   if (!params.userEmail || !origin) return;
 
   try {
-    const db = getSupabaseAdmin();
-    const claim = await db.rpc("begin_fundme_assessment_email", {
+    const db = getDatabase();
+    const claim = await db.begin_fundme_assessment_email({
       p_id: params.assessmentId, p_owner: params.clerkUserId, p_email_hash: recipientHash(params.userEmail),
     });
     if (claim.error) throw new Error("Assessment email dispatch could not be claimed.");
@@ -46,7 +47,7 @@ async function sendFirstSaveEmail(params: {
       console.warn("Assessment saved email awaits provider reconciliation.");
       return;
     }
-    const result = await db.rpc("finish_fundme_assessment_email", {
+    const result = await db.finish_fundme_assessment_email({
       p_id: params.assessmentId, p_dispatch: claim.data, p_outcome: emailResult.ok ? "sent" : "refused",
       p_provider: emailResult.ok ? emailResult.messageId ?? null : null,
     });
@@ -84,13 +85,23 @@ export async function POST(req: Request) {
 
     // If claimToken provided, link existing assessment
     if (claimToken) {
+      let result;
       try {
-        const result = await claimAssessmentForUser({
+        result = await claimAssessmentForUser({
           clerkUserId: userId,
           claimToken,
           userEmail,
           userName,
         });
+      } catch (failure) {
+        if (!(failure instanceof AssessmentClaimError)) {
+          return NextResponse.json({ ok: false, error: "Assessment claim is temporarily unavailable." }, { status: 503 });
+        }
+        if (!failure.tokenMissing || !body.session?.report) {
+          return NextResponse.json({ ok: false, error: failure.message }, { status: 400 });
+        }
+      }
+      if (result) {
         if (body.referralCode || claimToken) {
           await recordReferralSignup({ referralCode: body.referralCode, clerkUserId: userId, claimToken });
         }
@@ -113,11 +124,6 @@ export async function POST(req: Request) {
           });
         }
         return NextResponse.json({ ok: true, success: true, assessmentId: result.assessmentId });
-      } catch (claimErr) {
-        // If assessment wasn't found by claim token but session is supplied, create directly
-        if (!body.session || !body.session.report) {
-          return NextResponse.json({ ok: false, error: claimErr instanceof Error ? claimErr.message : "Failed to claim assessment." }, { status: 400 });
-        }
       }
     }
 
@@ -147,7 +153,7 @@ export async function POST(req: Request) {
         properties: { hasReferral: Boolean(body.referralCode) },
       });
       
-      if (saved.report && saved.id) {
+      if (saved.id) {
         await sendFirstSaveEmail({
           assessmentId: saved.id,
           clerkUserId: userId,
@@ -163,7 +169,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: false, error: "Missing claimToken or session data." }, { status: 400 });
   } catch (err) {
-    console.error("Error in /api/assessment/save:", err);
+    console.error("Assessment save request failed.");
     return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : "Failed to save assessment." }, { status: 500 });
   }
 }

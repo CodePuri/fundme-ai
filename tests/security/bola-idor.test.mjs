@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { saveAssessmentToDatabase, getLatestAssessmentForUser } from "../../lib/assessment/database.ts";
-import { createOrGetShareToken, getPublicShareReport } from "../../lib/assessment/share.ts";
+import { createOrGetShareToken, getPublicShareReport } from "../../lib/assessment/share-server.ts";
 import { assertStagingIntegrationEnvironment } from "../helpers/staging-integration-environment.mjs";
 
 assertStagingIntegrationEnvironment();

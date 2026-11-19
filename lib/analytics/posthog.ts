@@ -1,5 +1,5 @@
 import posthog from "posthog-js";
-import { sanitizeAnalyticsProperties, type AnalyticsEventName } from "./events";
+import { sanitizeAnalyticsProperties, type AnalyticsEventName } from "./contracts";
 
 export function initPostHog() {
   if (typeof window === "undefined") return;

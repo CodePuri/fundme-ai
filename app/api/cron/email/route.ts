@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from "@/lib/assessment/database";
+import { getDatabase } from "@/lib/db/database";
 import { applicationJson } from "@/lib/applications/server";
 import { processEmailJobs, queueDailyUpdates } from "@/lib/email/outbox";
 import { authorizedEmailRequest, configuredEmailOrigin, validEmailSecret } from "@/lib/email/security";
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     || !process.env.BREVO_API_KEY || !process.env.CLERK_SECRET_KEY
     || process.env.BREVO_FROM_EMAIL !== "notifications@email.tryfundme.in" || !origin) return applicationJson({ error: "Email delivery is unconfigured." }, 503);
   try {
-    const db = getSupabaseAdmin();
+    const db = getDatabase();
     const now = Date.now();
     const queued = await queueDailyUpdates(db, now).catch(() => null);
     const processed = await processEmailJobs(db, origin, unsubscribeSecret, now);

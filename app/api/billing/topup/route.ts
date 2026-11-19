@@ -16,7 +16,7 @@ export function POST(request: Request) {
       if (topupQuote(config) !== input.quoteId) return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
       let intent = await localTopup(db, owner, input.intent, null);
       if (!intent) {
-        const created = await db.rpc("begin_fundme_topup", {
+        const created = await db.begin_fundme_topup({
           p_owner: owner, p_intent: input.intent, p_account: config.account, p_amount: config.amount,
           p_currency: config.currency, p_credits: config.credits,
         });
@@ -27,7 +27,7 @@ export function POST(request: Request) {
           notes: { app: "fundme", fundme_intent: intent.id, fundme_buyer: intent.startup_id },
         })));
         if (!providerId(order.id, "order") || !matchesTopupOrder(order, intent)) throw new Error("Razorpay order did not match its intent");
-        const binding = await db.rpc("bind_fundme_topup", { p_intent: intent.id, p_order: order.id });
+        const binding = await db.bind_fundme_topup({ p_intent: intent.id, p_order: order.id });
         if (binding.error) throw new Error("Top-up checkout binding failed");
         intent = { ...intent, provider_id: order.id };
       }

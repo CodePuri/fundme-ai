@@ -35,7 +35,7 @@ export function PUT(request: Request) {
       return applicationJson({ error: "Your verified primary email changed or is unavailable. Refresh settings before opting in." }, 409);
     }
     const hash = recipient ? recipientHash(recipient.emailAddress) : null;
-    const result = await db.rpc("save_fundme_email_preferences", {
+    const result = await db.save_fundme_email_preferences({
       p_owner: owner, p_city: prefs.city, p_niche: prefs.niche, p_days: prefs.deadlineDays,
       p_alerts: prefs.alerts, p_newsletter: prefs.newsletter, p_recipient_hash: hash, p_revision: revision,
     });

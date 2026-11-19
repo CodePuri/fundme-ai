@@ -1,85 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createClient } from "@supabase/supabase-js";
-import { getPublicShareReport, createOrGetShareToken } from "../../lib/assessment/share.ts";
+import { getPublicShareReport, createOrGetShareToken } from "../../lib/assessment/share-server.ts";
 import { claimAssessmentForUser, saveAssessmentToDatabase, getLatestAssessmentForUser, getAssessmentByClaimToken } from "../../lib/assessment/database.ts";
 import { checkRateLimit } from "../../lib/security/rate-limit.ts";
-import { sanitizeAnalyticsProperties } from "../../lib/analytics/events.ts";
+import { sanitizeAnalyticsProperties } from "../../lib/analytics/contracts.ts";
 import { assertStagingIntegrationEnvironment } from "../helpers/staging-integration-environment.mjs";
 
-const { supabaseUrl: STAGING_SUPABASE_URL } = assertStagingIntegrationEnvironment();
-const STAGING_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-test("Security: Anonymous client cannot call private RPCs directly over Supabase PostgREST", async () => {
-  const anonClient = createClient(STAGING_SUPABASE_URL, STAGING_ANON_KEY, {
-    auth: { persistSession: false },
-  });
-
-  // 1. Direct RPC rpc_get_latest_assessment without server secret must fail
-  const { data: latestData, error: latestErr } = await anonClient.rpc("rpc_get_latest_assessment", {
-    p_clerk_user_id: "user_victim_123",
-  });
-  assert.ok(latestErr, "Direct anonymous call to rpc_get_latest_assessment must be rejected");
-  assert.match(latestErr.message, /permission denied|Access denied/i);
-
-  // 2. Direct RPC rpc_save_assessment without server secret must fail
-  const { error: saveErr } = await anonClient.rpc("rpc_save_assessment", {
-    p_claim_token: "hacked-claim",
-    p_clerk_user_id: "user_victim_123",
-    p_founder_name: "Hacker",
-    p_startup_name: "Hacked",
-    p_website_url: null,
-    p_report: { readinessScore: 100 },
-  });
-  assert.ok(saveErr, "Direct anonymous call to rpc_save_assessment must be rejected");
-  assert.match(saveErr.message, /permission denied|Access denied/i);
-
-  // 3. Direct RPC rpc_claim_assessment without server secret must fail
-  const { error: claimErr } = await anonClient.rpc("rpc_claim_assessment", {
-    p_clerk_user_id: "user_hacker",
-    p_claim_token: "target-token",
-  });
-  assert.ok(claimErr, "Direct anonymous call to rpc_claim_assessment must be rejected");
-  assert.match(claimErr.message, /permission denied|Access denied/i);
-
-  // 4. Direct RPC rpc_create_or_get_share_token without server secret must fail
-  const { error: shareErr } = await anonClient.rpc("rpc_create_or_get_share_token", {
-    p_assessment_id: "00000000-0000-0000-0000-000000000000",
-  });
-  assert.ok(shareErr, "Direct anonymous call to rpc_create_or_get_share_token must be rejected");
-  assert.match(shareErr.message, /permission denied|Access denied/i);
-
-  // 5. Direct RPC rpc_get_referral_stats without server secret must fail
-  const { error: statsErr } = await anonClient.rpc("rpc_get_referral_stats", {
-    p_clerk_user_id: "user_victim_123",
-  });
-  assert.ok(statsErr, "Direct anonymous call to rpc_get_referral_stats must be rejected");
-  assert.match(statsErr.message, /permission denied|Access denied/i);
-});
-
-test("Security: Anonymous client cannot read or modify private tables via Supabase Data API", async () => {
-  const anonClient = createClient(STAGING_SUPABASE_URL, STAGING_ANON_KEY, {
-    auth: { persistSession: false },
-  });
-
-  const { data: assessments, error: readErr } = await anonClient
-    .from("assessments")
-    .select("id, founder_name, clerk_user_id, claim_token");
-  assert.ok(readErr || (assessments && assessments.length === 0), "Anonymous read must be rejected or return 0 rows");
-
-  const { error: insertErr } = await anonClient
-    .from("assessments")
-    .insert({
-      claim_token: "hacked-claim-token-" + Date.now(),
-      readiness_score: 99,
-      verdict: "Hacked",
-      confidence: "high",
-      completion_state: "complete",
-      evidence_coverage: 100,
-      rubric_version: "hack@1",
-    });
-  assert.ok(insertErr, "Anonymous insert into assessments must be denied by RLS/grants");
-});
+assertStagingIntegrationEnvironment();
 
 test("Security: Anonymous caller CANNOT create a share token for an existing claimed assessment", async () => {
   const userA = "user_owner_alice_" + Date.now();

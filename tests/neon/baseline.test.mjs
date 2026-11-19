@@ -21,7 +21,7 @@ function sql(statement, user = role) {
 }
 
 test("Neon ships a versioned migration and separate catalog seed", () => {
-  for (const file of ["001-bootstrap.sql", "001-schema.sql", "001-seed.sql", "001-privileges.sql", "002-onboarding-owner-key.sql", "migrate.sh"]) {
+  for (const file of ["001-bootstrap.sql", "001-schema.sql", "001-seed.sql", "001-privileges.sql", "002-onboarding-owner-key.sql", "003-assessment-token-ownership.sql", "migrate.sh"]) {
     assert.ok(existsSync(new URL(`../../database/neon/${file}`, import.meta.url)), file);
   }
 });

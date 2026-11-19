@@ -1,6 +1,6 @@
 import { isApplicationUuid } from "@/lib/applications/contract";
 import { applicationJson } from "@/lib/applications/server";
-import { getSupabaseAdmin } from "@/lib/assessment/database";
+import { getDatabase } from "@/lib/db/database";
 import { authorizedEmailRequest, recipientHash, validEmailSecret } from "@/lib/email/security";
 
 export async function POST(request: Request) {
@@ -42,15 +42,15 @@ export async function POST(request: Request) {
     || typeof email !== "string" || !/^[^\s@]+@[^\s@]+$/.test(email) || email.length > 254
     || typeof provider !== "string" || provider.length > 250) return applicationJson({ received: true });
   try {
-    const db = getSupabaseAdmin();
+    const db = getDatabase();
     const hash = recipientHash(email);
     if (kind === "fundme-job" && !dispatch) {
-      const { error } = await db.rpc("record_fundme_email_webhook", {
+      const { error } = await db.record_fundme_email_webhook({
         p_id: id, p_email_hash: hash, p_event: event.event, p_provider: provider,
       });
       if (error) throw new Error("Email webhook settlement failed.");
     } else if (kind === "fundme-assessment" && isApplicationUuid(dispatch)) {
-      const { error } = await db.rpc("record_fundme_assessment_email_webhook", {
+      const { error } = await db.record_fundme_assessment_email_webhook({
         p_id: id, p_dispatch: dispatch, p_email_hash: hash, p_event: event.event, p_provider: provider,
       });
       if (error) throw new Error("Assessment email webhook settlement failed.");

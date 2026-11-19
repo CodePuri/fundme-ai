@@ -1,5 +1,3 @@
-const STAGING_SUPABASE_HOST = "nnzdplkjizwgsalizijd.supabase.co";
-
 function configurationError(message) {
   return new Error(`Refusing to run write-capable integration tests: ${message}`);
 }
@@ -9,29 +7,26 @@ export function assertStagingIntegrationEnvironment() {
     throw configurationError("set FUNDME_TEST_TARGET=staging through the staging integration test command.");
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL;
-  if (!supabaseUrl) {
-    throw configurationError("SUPABASE_URL is required and must point to the staging project.");
+  const expectedHost = process.env.FUNDME_STAGING_DATABASE_HOST;
+  const expectedDatabase = process.env.FUNDME_STAGING_DATABASE_NAME;
+  if (!expectedHost || !expectedDatabase) {
+    throw configurationError("configure the isolated staging Neon endpoint and database name.");
   }
 
-  let hostname;
+  let url;
+  let role;
+  let database;
   try {
-    hostname = new URL(supabaseUrl).hostname;
+    url = new URL(process.env.DATABASE_URL ?? "");
+    role = decodeURIComponent(url.username);
+    database = decodeURIComponent(url.pathname.slice(1));
   } catch {
-    throw configurationError("SUPABASE_URL is not a valid URL.");
+    throw configurationError("DATABASE_URL is not a valid PostgreSQL URL.");
   }
-
-  if (hostname !== STAGING_SUPABASE_HOST) {
-    throw configurationError(`SUPABASE_URL resolves to ${hostname}, not the FundMe staging project.`);
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || role !== "fundme_runtime" || !url.password
+    || !/^[a-z0-9-]+-pooler\.[a-z0-9.-]+\.neon\.tech$/.test(url.hostname)
+    || (url.port && url.port !== "5432")
+    || url.hostname !== expectedHost || database !== expectedDatabase) {
+    throw configurationError("DATABASE_URL must match the isolated staging Neon endpoint and runtime login.");
   }
-
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw configurationError("SUPABASE_SERVICE_ROLE_KEY is required for the staging integration suite.");
-  }
-
-  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    throw configurationError("NEXT_PUBLIC_SUPABASE_ANON_KEY is required for the staging security checks.");
-  }
-
-  return { supabaseUrl };
 }

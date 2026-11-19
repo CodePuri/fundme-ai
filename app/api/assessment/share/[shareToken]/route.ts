@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicShareReport } from "@/lib/assessment/share";
+import { getPublicShareReport } from "@/lib/assessment/share-server";
 import { logAnalyticsEvent } from "@/lib/analytics/events";
 
 export async function GET(

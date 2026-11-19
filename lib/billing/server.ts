@@ -1,23 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { required } from "./validation";
-import { type getSupabaseAdmin } from "@/lib/assessment/database";
+import { type getDatabase } from "@/lib/db/database";
 
 import {
   RazorpayConfigurationError, RazorpayHttpError, type Subscription, type SubscriptionIntent, hostedCheckoutUrl, matchesSubscription, provider, providerItems, processedRefunds,
   reconciledCharge, subscriptionEntity, subscriptionIntent, subscriptionInvoices,
 } from "./razorpay";
 
-type BillingDatabase = ReturnType<typeof getSupabaseAdmin>;
+type BillingDatabase = ReturnType<typeof getDatabase>;
 
 export async function localSubscription(db: BillingDatabase, owner: string | null, providerId: string | null = null) {
-  const { data, error } = await db.rpc("get_fundme_subscription", { p_owner: owner, p_provider: providerId });
+  const { data, error } = await db.get_fundme_subscription({ p_owner: owner, p_provider: providerId });
   if (error) throw new Error("Subscription lookup failed");
   return data ? required(subscriptionIntent(data)) : null;
 }
 
 export async function bindSubscription(db: BillingDatabase, intent: SubscriptionIntent, subscription: Subscription) {
   if (!matchesSubscription(subscription, intent)) throw new Error("Razorpay subscription does not match its intent");
-  const { data, error } = await db.rpc("bind_fundme_subscription", {
+  const { data, error } = await db.bind_fundme_subscription({
     p_intent: intent.id, p_provider: subscription.id, p_checkout: hostedCheckoutUrl(subscription.short_url),
   });
   if (error) throw new Error("Subscription binding failed");
@@ -31,7 +31,7 @@ export async function processBillingEvent(db: BillingDatabase, intent: Subscript
   let charge;
   if (event.charge) {
     const candidate = event.charge;
-    const tracked = await db.rpc("track_fundme_subscription_payment", {
+    const tracked = await db.track_fundme_subscription_payment({
       p_intent: intent.id, p_provider: intent.provider_id, p_payment: candidate.payment, p_invoice: candidate.invoice,
       p_plan: candidate.plan, p_amount: candidate.amount, p_currency: candidate.currency,
     });
@@ -40,7 +40,7 @@ export async function processBillingEvent(db: BillingDatabase, intent: Subscript
     // even before the grant exists. Earlier refunds come from the provider query.
     charge = { ...candidate, refunds: await processedRefunds(candidate.payment) };
   }
-  const { error } = await db.rpc("process_fundme_subscription_event", {
+  const { error } = await db.process_fundme_subscription_event({
     p_intent: intent.id, p_account: intent.account_id, p_provider: intent.provider_id,
     p_event_id: event.id ?? null, p_event: event.type, p_at: event.at, p_status: event.status ?? null,
     p_cancel: event.cancel ?? null, p_charge: charge ?? null, p_refund: event.refund ?? null,
@@ -53,10 +53,10 @@ const terminalStatuses: ReadonlySet<string> = new Set(["cancelled", "completed",
 async function dispatchCancellation(db: BillingDatabase, intent: SubscriptionIntent) {
   if (!intent.provider_id) return;
   const attempt = randomUUID();
-  const lease = await db.rpc("lease_fundme_cancellation", { p_intent: intent.id, p_attempt: attempt });
+  const lease = await db.lease_fundme_cancellation({ p_intent: intent.id, p_attempt: attempt });
   if (lease.error) throw new Error("Could not lease cancellation dispatch");
   if (!lease.data) return;
-  const transition = (next: "unknown" | "rejected") => db.rpc("transition_fundme_cancellation_attempt", {
+  const transition = (next: "unknown" | "rejected") => db.transition_fundme_cancellation_attempt({
     p_intent: intent.id, p_attempt: attempt, p_next: next,
   });
   // A crash before this write leaves an expiring lease. Once it commits,
@@ -84,7 +84,7 @@ async function dispatchCancellation(db: BillingDatabase, intent: SubscriptionInt
 export async function requestSubscriptionCancellation(db: BillingDatabase, owner: string, intent: SubscriptionIntent) {
   if (!intent.provider_id || terminalStatuses.has(intent.status) || intent.cancel_scheduled) return;
   if (!intent.cancelRequested) {
-    const request = await db.rpc("request_fundme_cancellation", { p_owner: owner, p_intent: intent.id });
+    const request = await db.request_fundme_cancellation({ p_owner: owner, p_intent: intent.id });
     if (request.error) throw new Error("Could not persist cancellation request");
   }
   await dispatchCancellation(db, intent);
@@ -141,6 +141,6 @@ export async function reconcileSubscription(db: BillingDatabase, intent: Subscri
     if (charge) await processBillingEvent(db, intent, { type: "reconcile_invoice", at: 0, charge });
   }));
   const next = remaining.length > batch.length ? batch.at(-1)?.id ?? null : null;
-  const progress = await db.rpc("advance_fundme_reconciliation", { p_intent: intent.id, p_previous: intent.reconcileAfter, p_next: next });
+  const progress = await db.advance_fundme_reconciliation({ p_intent: intent.id, p_previous: intent.reconcileAfter, p_next: next });
   if (progress.error) throw new Error("Subscription reconciliation progress could not be saved");
 }

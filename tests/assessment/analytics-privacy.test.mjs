@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 test("product analytics retains only approved conversion breakdowns", async () => {
-  const analytics = await import("../../lib/analytics/events.ts");
+  const analytics = await import("../../lib/analytics/contracts.ts");
   const clean = analytics.sanitizeAnalyticsProperties({
     source: "hero",
     hasReferral: true,
@@ -37,19 +37,31 @@ test("Next configuration does not define a build-time env map", async () => {
 
   assert.doesNotMatch(source, /\benv\s*:/);
 });
-test("Supabase admin client never falls back to the public anonymous key", async () => {
-  const { getSupabaseAdmin } = await import("../../lib/assessment/database.ts");
-  const originalServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const originalAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+test("native runtime requires its own pooled Neon login and preserves certificate verification", async (t) => {
+  const { runtimeDatabaseConfig } = await import("../../lib/db/server.ts");
+  const original = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    SUPABASE_URL: process.env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  };
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
 
-  try {
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "public-test-key";
-    assert.throws(getSupabaseAdmin, /SUPABASE_SERVICE_ROLE_KEY/);
-  } finally {
-    if (originalServiceRoleKey === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-    else process.env.SUPABASE_SERVICE_ROLE_KEY = originalServiceRoleKey;
-    if (originalAnonKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = originalAnonKey;
-  }
+  delete process.env.DATABASE_URL;
+  process.env.SUPABASE_URL = "https://synthetic-legacy-provider.example";
+  process.env.SUPABASE_SERVICE_ROLE_KEY = "synthetic-legacy-server-key";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "synthetic-legacy-public-key";
+  assert.throws(runtimeDatabaseConfig, /DATABASE_URL is required/);
+
+  process.env.DATABASE_URL = "postgresql://fundme_runtime:synthetic@ep-test.ap-south-1.aws.neon.tech/fundme";
+  assert.throws(runtimeDatabaseConfig, /pooled Neon runtime login/);
+  process.env.DATABASE_URL = "postgresql://fundme_owner:synthetic@ep-test-pooler.ap-south-1.aws.neon.tech/fundme";
+  assert.throws(runtimeDatabaseConfig, /pooled Neon runtime login/);
+  process.env.DATABASE_URL = "postgresql://fundme_runtime:synthetic@ep-test-pooler.ap-south-1.aws.neon.tech/fundme?sslmode=no-verify";
+  assert.deepEqual(runtimeDatabaseConfig().ssl, { rejectUnauthorized: true });
 });

@@ -13,7 +13,7 @@ export function GET(_request: Request, context: Context) {
   return applicationRequest(async (owner, db) => {
     const { id } = await context.params;
     if (!isApplicationUuid(id)) return applicationJson({ error: "Invalid application ID." }, 400);
-    const record = await db.rpc("get_funding_application_by_id", { p_owner: owner, p_application_id: id });
+    const record = await db.get_funding_application_by_id({ p_owner: owner, p_application_id: id });
     if (record.error) return applicationResult(record, "detail");
 
     const application: Application | null = record.data;
@@ -56,7 +56,7 @@ export function POST(request: Request, context: Context) {
     let url: string | null = null;
     const catalogVersion = isApplicationUuid(body.catalogVersion) ? body.catalogVersion : null;
     if (change.action === "approve" || change.action === "rebind") {
-      const record = await db.rpc("get_funding_application_by_id", { p_owner: owner, p_application_id: id });
+      const record = await db.get_funding_application_by_id({ p_owner: owner, p_application_id: id });
       if (record.error) return applicationResult(record, "detail");
 
       const application: Application | null = record.data;
@@ -95,7 +95,7 @@ export function POST(request: Request, context: Context) {
         return applicationJson({ error: "Reload the application for the current startup profile." }, 400);
       }
 
-      return applicationResult(await db.rpc("approve_catalog_funding_application", {
+      return applicationResult(await db.approve_catalog_funding_application({
         p_owner: owner,
         p_application_id: id,
         p_opportunity: opportunity,
@@ -109,14 +109,14 @@ export function POST(request: Request, context: Context) {
     }
 
     if (change.action === "rebind") {
-      return applicationResult(await db.rpc("rebind_catalog_funding_application", {
+      return applicationResult(await db.rebind_catalog_funding_application({
         p_owner: owner, p_application_id: id, p_opportunity: opportunity, p_destination: url,
         p_version: change.version, p_request_id: change.requestId, p_content: change.content,
         p_catalog_version: catalogVersion,
       }), "rebind");
     }
 
-    return applicationResult(await db.rpc("change_funding_application", {
+    return applicationResult(await db.change_funding_application({
       p_owner: owner,
       p_application_id: id,
       p_opportunity: opportunity,

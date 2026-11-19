@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/security/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
-import { createOrGetShareToken } from "@/lib/assessment/share";
+import { createOrGetShareToken } from "@/lib/assessment/share-server";
 import { logAnalyticsEvent } from "@/lib/analytics/events";
 
 export async function POST(req: NextRequest) {

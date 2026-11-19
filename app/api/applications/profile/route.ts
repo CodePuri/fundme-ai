@@ -27,7 +27,7 @@ export function POST(request: Request) {
       return applicationJson({ error: "Confirm the same venture and select an assessment or a profile-only packet." }, 400);
     }
 
-    return applicationResult(await db.rpc("confirm_application_startup", {
+    return applicationResult(await db.confirm_application_startup({
       p_owner: owner,
       p_profile: profile,
       p_expected_revision: body.revision,

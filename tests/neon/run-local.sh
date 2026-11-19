@@ -22,7 +22,8 @@ stop() {
 trap stop EXIT
 
 # Every libpq invocation targets a dedicated local Unix socket.
-unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS DATABASE_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY
+unset NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY
 export PGUSER=postgres PGPORT=5432 PGDATABASE=postgres
 for cluster in "$history" "$neon"; do
   initdb -D "$cluster/data" -U postgres -A trust >/dev/null
@@ -62,12 +63,18 @@ psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
 CREATE ROLE fundme_migrator LOGIN NOSUPERUSER CREATEROLE BYPASSRLS;
 CREATE ROLE fundme_untrusted LOGIN;
 CREATE DATABASE fundme_neon OWNER fundme_migrator;
+CREATE DATABASE fundme_neon_pristine OWNER fundme_migrator;
 SQL
 export PGUSER=fundme_migrator PGDATABASE=fundme_neon
 test "$(psql -XAtq -c "SELECT count(*) FROM pg_roles WHERE rolname IN ('anon', 'authenticated', 'service_role')")" = 0
+# Compare the original 001/002 definitions before applying forward changes.
+PGDATABASE=fundme_neon_pristine psql -Xq -v ON_ERROR_STOP=1 --single-transaction \
+  -f database/neon/001-bootstrap.sql -f database/neon/001-schema.sql \
+  -f database/neon/001-seed.sql -f database/neon/001-privileges.sql \
+  -f database/neon/002-onboarding-owner-key.sql
 database/neon/migrate.sh
 database/neon/migrate.sh
-test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 2
+test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 3
 
 test "$(psql -XAtq -c "SELECT EXISTS (SELECT 1 FROM pg_auth_members
   WHERE roleid = 'fundme_runtime'::regrole AND member = 'fundme_migrator'::regrole AND admin_option)")" = t
@@ -98,11 +105,37 @@ if "$neon/drift/migrate.sh" > "$neon/drift.log" 2>&1; then
   exit 1
 fi
 grep -q 'FundMe migration ledger drift' "$neon/drift.log"
-echo 'Migration checksum drift rejected'
+cp database/neon/001-seed.sql "$neon/drift/"
+printf '\n-- Deliberate checksum drift test\n' >> "$neon/drift/003-assessment-token-ownership.sql"
+if "$neon/drift/migrate.sh" > "$neon/ownership-drift.log" 2>&1; then
+  echo 'Modified ownership migration unexpectedly succeeded' >&2
+  exit 1
+fi
+grep -q 'FundMe migration ledger drift' "$neon/ownership-drift.log"
+echo 'Migration checksums rejected both modified baseline and ownership migrations'
 
 export FUNDME_NEON_TEST_SOCKET="$neon" FUNDME_NEON_HISTORY_SOCKET="$history"
+export FUNDME_NEON_PARITY_DATABASE=fundme_neon_pristine
 export FUNDME_APPLICATION_TEST_SOCKET="$neon" FUNDME_APPLICATION_TEST_NEON=1 FUNDME_APPLICATION_TEST_PORT=5432
-node --test tests/neon/*.test.mjs
+node --test tests/neon/{baseline,parity}.test.mjs
+
+# Copy the verified 001/002 ledger rows to the pristine schema and apply only the forward change.
+PGDATABASE=fundme_neon_pristine psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+CREATE SCHEMA fundme_migrations;
+REVOKE ALL ON SCHEMA fundme_migrations FROM PUBLIC;
+CREATE TABLE fundme_migrations.applied (
+  version integer PRIMARY KEY,
+  sha256 text NOT NULL CHECK (sha256 ~ '^[a-f0-9]{64}$'),
+  applied_at timestamptz DEFAULT pg_catalog.clock_timestamp() NOT NULL
+);
+SQL
+psql -Xq -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM fundme_migrations.applied WHERE version < 3) TO STDOUT" \
+  | PGDATABASE=fundme_neon_pristine psql -Xq -v ON_ERROR_STOP=1 -c "COPY fundme_migrations.applied FROM STDIN"
+PGDATABASE=fundme_neon_pristine database/neon/migrate.sh > "$neon/ownership-upgrade.log"
+grep -q 'FundMe migration 001 already applied' "$neon/ownership-upgrade.log"
+grep -q 'FundMe migration 002 already applied' "$neon/ownership-upgrade.log"
+test "$(PGDATABASE=fundme_neon_pristine psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 3
+echo 'Existing 001/002 database upgraded with migration 003'
 
 # The email outbox tests inspect global claim ordering and use owner fixtures.
 # The baseline's multi-row claim probe leaves leased jobs, so run the suite on
@@ -112,11 +145,13 @@ ALTER DATABASE fundme_neon RENAME TO fundme_neon_baseline;
 CREATE DATABASE fundme_neon OWNER fundme_migrator;
 SQL
 database/neon/migrate.sh
-test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 2
+test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 3
 echo 'Existing runtime role with migration-owner administration accepted'
 if [[ ${1:-} == "--baseline-only" ]]; then
   exit 0
 fi
-node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+FUNDME_NEON_REPOSITORY_DATABASE=fundme_neon_pristine node --import ./tests/helpers/server-only-register.mjs --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
+  --experimental-strip-types --test tests/neon/repositories.test.mjs tests/neon/assessment-ownership.test.mjs
+node --import ./tests/helpers/server-only-register.mjs --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   --experimental-strip-types --test --test-concurrency=1 tests/applications/*.test.mjs tests/opportunities/*.test.mjs \
-  tests/assessment/{ai-provider,analytics-actor-boundary,analytics-privacy,auth-state-coherence,commercial-funnel,email-template,email,engine,evidence-model,ingestion,launch-loop,onboarding-recovery,persistence-share,questions,routes,session-contract,speech-adapter}.test.mjs
+  tests/assessment/{ai-provider,analytics-actor-boundary,analytics-privacy,auth-state-coherence,commercial-funnel,email-save-route,email-template,email,engine,evidence-model,ingestion,launch-loop,onboarding-recovery,persistence-share,questions,routes,session-contract,speech-adapter}.test.mjs

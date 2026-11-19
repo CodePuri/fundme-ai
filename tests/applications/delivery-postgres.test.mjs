@@ -5,6 +5,7 @@ import { statSync } from "node:fs";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
+import { localDatabase } from "../helpers/local-database.mjs";
 
 import { getApplicationDestination } from "../../lib/applications/destinations.ts";
 import { reopenPacketDraft, startPreparedPacket } from "../../lib/applications/packet-editor.ts";
@@ -456,25 +457,22 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   const { createHmac } = await import("node:crypto");
   const { registerHooks } = await import("node:module");
   const project = new URL("../../", import.meta.url);
-  const dbModule = new URL("lib/assessment/database.ts", project).href;
+  const db = localDatabase(context, { socket: socketDirectory, port, neon });
   const clerkModule = "data:text/javascript,export async function auth(){return {userId:globalThis.fundmeTestOwner}}";
   const hooks = registerHooks({
     resolve(specifier, options, nextResolve) {
+      if (specifier === "@/lib/db/database") {
+        return { url: "data:text/javascript,export function getDatabase(){return globalThis.fundmeTestDb}", shortCircuit: true };
+      }
       if (specifier === "@clerk/nextjs/server") return { url: clerkModule, shortCircuit: true };
       if (specifier === "next/server") return nextResolve("next/server.js", options);
       if (specifier.startsWith("@/")) {
         return nextResolve(new URL(`${specifier.slice(2)}.ts`, project).href, options);
       }
-      if (specifier.startsWith(".") && options.parentURL?.startsWith(project.href) && !/\.[a-z]+$/.test(specifier)) {
+      if (specifier.startsWith(".") && options.parentURL?.startsWith(project.href) && !options.parentURL.includes("/node_modules/") && !/\.[a-z]+$/.test(specifier)) {
         return nextResolve(`${specifier}.ts`, options);
       }
       return nextResolve(specifier, options);
-    },
-    load(url, options, nextLoad) {
-      if (url === dbModule) return {
-        format: "module", source: "export function getSupabaseAdmin(){return globalThis.fundmeTestDb}", shortCircuit: true,
-      };
-      return nextLoad(url, options);
     },
   });
   context.after(() => hooks.deregister());
@@ -513,27 +511,18 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
   let failBeforeDispatch = false;
   globalThis.fundmeTestOwner = owner;
   globalThis.fundmeTestDb = {
-    async rpc(name, params) {
-      if (name === "transition_fundme_cancellation_attempt" && params.p_next === "unknown" && failBeforeDispatch) {
+    ...db,
+    transition_fundme_cancellation_attempt(params) {
+      if (params.p_next === "unknown" && failBeforeDispatch) {
         return { data: null, error: { code: "synthetic-before-dispatch" } };
       }
-      if (name === "process_fundme_subscription_event" && params.p_event === "customer_cancel" && simulateAcknowledgementFailure) {
+      return db.transition_fundme_cancellation_attempt(params);
+    },
+    process_fundme_subscription_event(params) {
+      if (params.p_event === "customer_cancel" && simulateAcknowledgementFailure) {
         return { data: null, error: { code: "synthetic-write-failure" } };
       }
-      const paramsSql = Object.entries(params).map(([key, value]) => {
-        assert.match(key, /^p_[a-z_]+$/);
-        return `${key} => ${typeof value === "number" || typeof value === "boolean"
-          ? value : quote(value === null || typeof value === "string" ? value : JSON.stringify(value))}`;
-      }).join(", ");
-      assert.match(name, /^[a-z_]+$/);
-      try {
-        const output = await call(`to_jsonb(public.${name}(${paramsSql}))`);
-        return { data: output ? JSON.parse(output) : null, error: null };
-      } catch (failure) {
-        const expected = /ERROR:\s+(PT(?:404|409)): ([^\n]+)/.exec(failure.stderr ?? "");
-        if (!expected) throw failure;
-        return { data: null, error: { code: expected[1], message: expected[2] } };
-      }
+      return db.process_fundme_subscription_event(params);
     },
   };
   context.after(() => {

@@ -6,8 +6,9 @@ test("both assessment save paths email only the verified primary and link to the
   const base = new URL("../../", import.meta.url);
   const fixtures = {
     "@clerk/nextjs/server": "export const auth = f.auth; export const currentUser = f.currentUser;",
+    "@/lib/db/database": "export const getDatabase = f.getDatabase;",
     "@/lib/assessment/database": `
-      export const getSupabaseAdmin = f.getSupabaseAdmin;
+      export const AssessmentClaimError = f.AssessmentClaimError;
       export const claimAssessmentForUser = f.claimAssessmentForUser;
       export const saveAssessmentToDatabase = f.saveAssessmentToDatabase;
       export const getLatestAssessmentForUser = f.getLatestAssessmentForUser;
@@ -29,31 +30,42 @@ test("both assessment save paths email only the verified primary and link to the
   const requests = [];
   const claimed = [];
   let assessmentId;
+  let claimFailure;
+  const savedTokens = [];
   let owner = "test-owner";
   const secondary = { emailAddress: "secondary@example.test", verification: { status: "verified" } };
   const primary = { emailAddress: "primary@example.test", verification: { status: "verified" } };
   const user = { id: owner, firstName: "Founder", emailAddresses: [secondary, primary], primaryEmailAddress: primary };
+  class AssessmentClaimError extends Error {
+    constructor(message, tokenMissing) {
+      super(message);
+      this.tokenMissing = tokenMissing;
+    }
+  }
   globalThis.fundmeEmailRouteFixture = {
+    AssessmentClaimError,
     auth: () => ({ userId: owner }),
     currentUser: () => user,
     claimAssessmentForUser(input) {
       claimed.push(input);
+      if (claimFailure) throw claimFailure;
       assessmentId = "claimed-assessment";
       return { assessmentId, assessment: { startup_name: "Fixture", readiness_score: 70 } };
     },
-    saveAssessmentToDatabase({ clerkUserId, report }) {
+    saveAssessmentToDatabase({ claimToken, clerkUserId }) {
       assert.equal(clerkUserId, owner);
+      savedTokens.push(claimToken);
       assessmentId = "direct-assessment";
-      return { id: assessmentId, report };
+      return { id: assessmentId, ok: true };
     },
-    getSupabaseAdmin: () => ({
-      rpc(name, args) {
+    getDatabase: () => ({
+      begin_fundme_assessment_email(args) {
         assert.equal(args.p_id, assessmentId);
-        if (name === "begin_fundme_assessment_email") {
-          assert.equal(args.p_owner, owner);
-          return { data: "synthetic-dispatch" };
-        }
-        assert.equal(name, "finish_fundme_assessment_email");
+        assert.equal(args.p_owner, owner);
+        return { data: "synthetic-dispatch" };
+      },
+      finish_fundme_assessment_email(args) {
+        assert.equal(args.p_id, assessmentId);
         return { data: true };
       },
     }),
@@ -118,4 +130,20 @@ test("both assessment save paths email only the verified primary and link to the
     assert.equal((await save(direct)).status, 200);
   }
   assert.equal(requests.length, 2);
+
+  const previousSaves = savedTokens.length;
+  claimFailure = new Error("Synthetic failure after a possibly committed claim.");
+  const ambiguous = await save({ ...direct, ...claim });
+  assert.equal(ambiguous.status, 503);
+  assert.equal(savedTokens.length, previousSaves);
+  assert.deepEqual(await ambiguous.json(), { ok: false, error: "Assessment claim is temporarily unavailable." });
+
+  claimFailure = new AssessmentClaimError("Already claimed by another account.", false);
+  assert.equal((await save({ ...direct, ...claim })).status, 400);
+  assert.equal(savedTokens.length, previousSaves);
+
+  claimFailure = new AssessmentClaimError("Assessment not found for the provided claim token.", true);
+  assert.equal((await save(claim)).status, 400);
+  assert.equal((await save({ ...direct, ...claim })).status, 200);
+  assert.deepEqual(savedTokens.slice(previousSaves), [claim.claimToken]);
 });

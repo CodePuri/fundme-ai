@@ -10,7 +10,7 @@ export function GET(request: Request) {
   return applicationRequest(async (owner, db) => {
     const workflowSlug = new URL(request.url).searchParams.get("workflow");
     if (workflowSlug === null) {
-      return applicationResult(await db.rpc("list_funding_applications", { p_owner: owner }), "list");
+      return applicationResult(await db.list_funding_applications({ p_owner: owner }), "list");
     }
 
     if (!isWorkflowSlug(workflowSlug)) return applicationJson({ error: "Invalid opportunity." }, 400);
@@ -20,7 +20,7 @@ export function GET(request: Request) {
 
     const [startup, application] = await Promise.all([
       readStartupProfile(db, owner),
-      db.rpc("get_funding_application", { p_owner: owner, p_opportunity: opportunityIdentity(opportunity).slug }),
+      db.get_funding_application({ p_owner: owner, p_opportunity: opportunityIdentity(opportunity).slug }),
     ]);
 
     if (application.error) return applicationResult(application, "detail");
@@ -58,13 +58,13 @@ export function POST(request: Request) {
       return applicationJson({ error: "Review your confirmed startup profile and this program’s eligibility." }, 409);
     }
 
-    return applicationResult(await db.rpc("create_catalog_funding_application", {
+    return applicationResult(await db.create_catalog_funding_application({
       p_owner: owner,
       p_opportunity: destination.slug,
       p_name: destination.name,
       p_workflow: destination.workflowSlug,
       p_destination: destination.url,
-      p_catalog_version: destination.catalogVersion,
+      p_catalog_version: destination.catalogVersion ?? null,
     }), "create");
   });
 }

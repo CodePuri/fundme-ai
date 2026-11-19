@@ -195,7 +195,7 @@ Slide 7: The Ask: Raising $750k pre-seed for 18 months runway to reach 500 payin
   assert.ok(report.dimensions.length === 10);
   assert.ok(report.findings.length > 0);
 
-  // Step 5: Save Anonymous Assessment to Supabase with Claim Token
+  // Step 5: Save Anonymous Assessment to PostgreSQL with Claim Token
   const claimToken = randomUUID();
   const savedRow = await saveAssessmentToDatabase({
     claimToken,
@@ -231,7 +231,7 @@ Slide 7: The Ask: Raising $750k pre-seed for 18 months runway to reach 500 payin
     /already been claimed/i
   );
 
-  // Step 8: Retrieve Saved Assessment from Supabase (surviving sign-out / sign-in)
+  // Step 8: Retrieve Saved Assessment from PostgreSQL (surviving sign-out / sign-in)
   const userLatest = await getLatestAssessmentForUser(testUserId);
   assert.equal(userLatest.hasAssessment, true);
   assert.equal(userLatest.assessment.readiness_score, report.readinessScore);

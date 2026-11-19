@@ -14,7 +14,7 @@ function localArgs(socket, database, user) {
 }
 
 const historyArgs = () => localArgs(historical, "fundme_application_test", "postgres");
-const neonArgs = () => localArgs(neon, "fundme_neon", "fundme_migrator");
+const neonArgs = () => localArgs(neon, process.env.FUNDME_NEON_PARITY_DATABASE || "fundme_neon_pristine", "fundme_migrator");
 const query = (args, statement) => execFileSync("psql", [
   "-XAtq", "-v", "ON_ERROR_STOP=1", ...args, "-c", statement,
 ], { encoding: "utf8" }).trim();

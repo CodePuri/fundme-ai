@@ -1,4 +1,4 @@
-import { getSupabaseAdmin } from "@/lib/assessment/database";
+import { getDatabase } from "@/lib/db/database";
 import { readEmailUnsubscribeToken } from "@/lib/email/security";
 
 const preferencesLink = '<p>Manage your <a href="/app/settings">email preferences in FundMe settings</a>.</p>';
@@ -26,7 +26,7 @@ export async function POST(_: Request, context: Context) {
   const authorization = await readToken(context);
   if (!authorization) return response("Invalid unsubscribe link", "", 400);
   try {
-    const { data, error } = await getSupabaseAdmin().rpc("unsubscribe_fundme_email", {
+    const { data, error } = await getDatabase().unsubscribe_fundme_email({
       p_consent: authorization.consent, p_scope: authorization.scope,
     });
     if (error) throw new Error("Unsubscribe failed.");

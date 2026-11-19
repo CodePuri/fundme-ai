@@ -13,7 +13,7 @@ export function GET(request: Request) {
     const slug = new URL(request.url).searchParams.get("slug");
     if (slug === null) return applicationJson({ catalog: await readPublishedCatalog(db) });
     if (!isWorkflowSlug(slug)) return applicationJson({ error: "Invalid catalog cycle." }, 400);
-    return applicationResult(await db.rpc("read_fundme_opportunity_history", { p_slug: slug }), "catalog_history");
+    return applicationResult(await db.read_fundme_opportunity_history({ p_slug: slug }), "catalog_history");
   });
 }
 
@@ -35,7 +35,7 @@ export function POST(request: Request) {
       if (opportunityIdentity(record).slug !== body.slug) {
         return applicationJson({ error: "Use the canonical identifier of the reviewed cycle." }, 400);
       }
-      return applicationResult(await db.rpc("publish_fundme_opportunity", {
+      return applicationResult(await db.publish_fundme_opportunity({
         ...args, p_record: record, p_evidence: evidence,
       }), "catalog_publish");
     }
@@ -59,6 +59,6 @@ export function POST(request: Request) {
     } catch {
       observation = { ok: false, sourceUrl, outcome: "fetch_error" };
     }
-    return applicationResult(await db.rpc("recheck_fundme_opportunity", { ...args, p_observation: observation }), "catalog_recheck");
+    return applicationResult(await db.recheck_fundme_opportunity({ ...args, p_observation: observation }), "catalog_recheck");
   });
 }

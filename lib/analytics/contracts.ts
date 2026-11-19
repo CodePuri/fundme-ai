@@ -1,0 +1,55 @@
+export type FunnelEventName =
+  | "assessment_started"
+  | "assessment_completed"
+  | "result_viewed"
+  | "save_cta_clicked"
+  | "assessment_saved"
+  | "assessment_shared"
+  | "shared_assessment_viewed"
+  | "referral_attributed"
+  | "signup_started"
+  | "signup_completed"
+  | "personalized_explore_viewed";
+
+export type AnalyticsEventName = FunnelEventName;
+
+export type AnalyticsPayload = {
+  eventName: FunnelEventName;
+  sessionId?: string;
+  clerkUserId?: string;
+  properties?: Record<string, string | number | boolean | null | undefined>;
+};
+
+// Strict sanitizer ensuring no private text, tokens, or PII enter analytics
+export function sanitizeAnalyticsProperties(
+  properties?: Record<string, unknown>
+): Record<string, string | number | boolean | null> {
+  if (!properties) return {};
+  const sanitized: Record<string, string | number | boolean | null> = {};
+
+  const ALLOWED_KEYS = new Set([
+    "device",
+    "source",
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "hasreferral",
+    "scorebucket",
+  ]);
+
+  for (const [key, value] of Object.entries(properties)) {
+    const lowerKey = key.toLowerCase();
+    if (!ALLOWED_KEYS.has(lowerKey)) continue;
+
+    if (typeof value === "string") {
+      // Truncate long strings to prevent leaking raw text bodies
+      sanitized[key] = value.slice(0, 100);
+    } else if (typeof value === "number" || typeof value === "boolean") {
+      sanitized[key] = value;
+    } else if (value === null || value === undefined) {
+      sanitized[key] = null;
+    }
+  }
+
+  return sanitized;
+}

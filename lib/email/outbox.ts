@@ -1,5 +1,5 @@
 import { clerkClient } from "@clerk/nextjs/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, EmailPreferenceRow } from "../db/database.ts";
 
 import { readPublishedCatalog } from "@/lib/opportunities/catalog-server";
 import type { OfficialOpportunity } from "@/lib/opportunities/inventory";
@@ -8,17 +8,6 @@ import { sendTransactionalEmail } from "./brevo";
 import { digestOpportunities, digestTitle, emailSchedule, updateJobs, type UpdateKind } from "./digest";
 import { defaultEmailPreferences, type EmailPreferences } from "./preferences";
 import { emailUnsubscribeToken, recipientHash, verifiedPrimaryEmail, type UnsubscribeScope } from "./security";
-
-type PreferenceRow = {
-  owner: string;
-  city: string;
-  niche: string;
-  deadline_days: number;
-  recipient_hash: string | null;
-  alerts_consent: string | null;
-  newsletter_consent: string | null;
-  updated_at: string;
-};
 
 const lifecycle = {
   welcome: ["Welcome to FundMe", "Your startup workspace is ready. You can review your profile and find opportunities to explore."],
@@ -39,7 +28,7 @@ type Job = {
   lease: string;
 };
 
-export function readEmailPreferences(row: PreferenceRow | null, emailHash = row?.recipient_hash): EmailPreferences {
+export function readEmailPreferences(row: EmailPreferenceRow | null, emailHash = row?.recipient_hash): EmailPreferences {
   return row ? {
     city: row.city, niche: row.niche, deadlineDays: row.deadline_days,
     alerts: Boolean(emailHash && row.recipient_hash === emailHash && row.alerts_consent),
@@ -47,37 +36,33 @@ export function readEmailPreferences(row: PreferenceRow | null, emailHash = row?
   } : defaultEmailPreferences;
 }
 
-export async function getEmailPreferences(db: SupabaseClient, owner: string) {
-  const { data, error } = await db.from("fundme_email_preferences").select("*").eq("owner", owner).maybeSingle<PreferenceRow>();
+export async function getEmailPreferences(db: Database, owner: string) {
+  const { data, error } = await db.readEmailPreferences(owner);
   if (error) throw new Error("Email preferences unavailable.");
   return data;
 }
 
-export async function emailDigestPreview(db: SupabaseClient, owner: string, preferences: EmailPreferences, now: number, catalog?: readonly OfficialOpportunity[]) {
+export async function emailDigestPreview(db: Database, owner: string, preferences: EmailPreferences, now: number, catalog?: readonly OfficialOpportunity[]) {
   const [{ profile }, published] = await Promise.all([readStartupProfile(db, owner), catalog ?? readPublishedCatalog(db)]);
   return digestOpportunities(preferences, profile, now, published);
 }
 
-async function writeUpdates(db: SupabaseClient, row: PreferenceRow, now: number, newsletterOnly: boolean, catalog: readonly OfficialOpportunity[]) {
+async function writeUpdates(db: Database, row: EmailPreferenceRow, now: number, newsletterOnly: boolean, catalog: readonly OfficialOpportunity[]) {
   const preferences = readEmailPreferences(row);
   const opportunities = await emailDigestPreview(db, row.owner, preferences, now, catalog);
   const jobs = updateJobs(preferences, opportunities, emailSchedule(now).week)
     .filter(({ kind }) => !newsletterOnly || kind === "newsletter");
   if (!jobs.length) return 0;
-  const { error, data } = await db.rpc("queue_fundme_email_updates", {
+  const { error, data } = await db.queue_fundme_email_updates({
     p_owner: row.owner, p_preferences_at: row.updated_at, p_jobs: jobs,
   });
   if (error) throw new Error("Email jobs could not be queued.");
   return typeof data === "number" ? data : 0;
 }
 
-export async function queueDailyUpdates(db: SupabaseClient, now: number, newsletterOnly = false) {
+export async function queueDailyUpdates(db: Database, now: number, newsletterOnly = false) {
   const day = emailSchedule(now).day;
-  let query = db.from("fundme_email_preferences").select("*")
-    .order("scanned_on", { ascending: true, nullsFirst: true }).order("owner").limit(50);
-  query = newsletterOnly ? query.not("newsletter_consent", "is", null)
-    : query.or("alerts_consent.not.is.null,newsletter_consent.not.is.null").or(`scanned_on.is.null,scanned_on.lt.${day}`);
-  const { data, error } = await query.returns<PreferenceRow[]>();
+  const { data, error } = await db.listEmailPreferences(day, newsletterOnly);
   if (error) throw new Error("Email preference scan failed.");
   const catalog = data.length ? await readPublishedCatalog(db) : [];
   let queued = 0;
@@ -85,8 +70,7 @@ export async function queueDailyUpdates(db: SupabaseClient, now: number, newslet
     const counts = await Promise.all(data.slice(offset, offset + 5).map(async (row) => {
       const count = await writeUpdates(db, row, now, newsletterOnly, catalog);
       if (!newsletterOnly) {
-        const { error: scanError } = await db.from("fundme_email_preferences").update({ scanned_on: day })
-          .eq("owner", row.owner).eq("updated_at", row.updated_at);
+        const { error: scanError } = await db.markEmailPreferencesScanned(row.owner, row.updated_at, day);
         if (scanError) throw new Error("Email scan progress could not be recorded.");
       }
       return count;
@@ -111,14 +95,14 @@ function renderMessage(subject: string, content: string[], links: { label: strin
   };
 }
 
-async function jobMessage(db: SupabaseClient, job: Job, origin: URL, unsubscribeSecret: string, now: number) {
+async function jobMessage(db: Database, job: Job, origin: URL, unsubscribeSecret: string, now: number) {
   if (!job.consent && Object.hasOwn(lifecycle, job.kind)) {
     const [subject, body] = lifecycle[job.kind as keyof typeof lifecycle];
     if (job.kind === "low_credit" || job.kind === "payment_failed") {
-      const { data, error } = await db.rpc("application_credit_balance", { p_owner: job.owner });
+      const { data, error } = await db.application_credit_balance({ p_owner: job.owner });
       if (error) throw new Error("Credit balance unavailable.");
-      if (job.kind === "low_credit" && (data?.credits > 1 || data?.free === "available")) return null;
-      if (job.kind === "payment_failed" && !["pending", "halted"].includes(data?.subscription?.status)) return null;
+      if (job.kind === "low_credit" && ((data?.credits ?? 0) > 1 || data?.free === "available")) return null;
+      if (job.kind === "payment_failed" && !["pending", "halted"].includes(data?.subscription?.status ?? "")) return null;
     }
     const path = job.kind === "receipt" ? "/app/tracker" : job.kind === "welcome" ? "/app" : "/app/settings";
     return { message: renderMessage(subject, [body], [{ label: "Open FundMe", url: new URL(path, origin).href }]) };
@@ -151,8 +135,8 @@ async function jobMessage(db: SupabaseClient, job: Job, origin: URL, unsubscribe
   };
 }
 
-export async function processEmailJobs(db: SupabaseClient, origin: URL, unsubscribeSecret: string, now: number) {
-  const { data, error } = await db.rpc("claim_fundme_email_jobs", { p_limit: 25 });
+export async function processEmailJobs(db: Database, origin: URL, unsubscribeSecret: string, now: number) {
+  const { data, error } = await db.claim_fundme_email_jobs({ p_limit: 25 });
   if (error || !Array.isArray(data)) throw new Error("Email job claim failed.");
   const jobs = data as Job[];
   if (!jobs.length) return 0;
@@ -163,7 +147,7 @@ export async function processEmailJobs(db: SupabaseClient, origin: URL, unsubscr
   ]));
   const results = await Promise.allSettled(jobs.map(async (job) => {
     async function transition(state: string, fields: Record<string, string | null> = {}) {
-      const result = await db.rpc("transition_fundme_email_job", { p_id: job.id, p_lease: job.lease, p_state: state, ...fields });
+      const result = await db.transition_fundme_email_job({ p_id: job.id, p_lease: job.lease, p_state: state, ...fields });
       if (result.error) throw new Error("Email job transition failed.");
       return result.data === true;
     }

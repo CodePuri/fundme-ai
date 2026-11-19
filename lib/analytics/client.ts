@@ -1,6 +1,6 @@
 "use client";
 
-import type { AnalyticsEventName } from "./events";
+import type { AnalyticsEventName } from "./contracts";
 import { trackPostHogEvent } from "./posthog";
 import { trackGA4Event } from "./ga4";
 

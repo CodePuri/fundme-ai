@@ -1,5 +1,5 @@
 import { object, providerId, required } from "@/lib/billing/validation";
-import { getSupabaseAdmin } from "@/lib/assessment/database";
+import { getDatabase } from "@/lib/db/database";
 import { applicationJson } from "@/lib/applications/server";
 import {
   fundmeNotes, matchesSubscription, provider, paymentEntity, reconciledCharge, refundEntity, subscriptionEntity,
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       if (!candidate || typeof candidate !== "object" || !("notes" in candidate)
         || !fundmeNotes(candidate.notes)) return ok();
       const subscription = required(subscriptionEntity(candidate));
-      const db = getSupabaseAdmin();
+      const db = getDatabase();
       const intent = await localSubscription(db, null, subscription.id);
       if (!intent || intent.account_id !== account || !matchesSubscription(subscription, intent)) return ok();
       let charge;
@@ -61,14 +61,14 @@ export async function POST(request: Request) {
       if (!order || !fundmeNotes(order.notes) || !providerId(order.id, "order")) return ok();
       const payment = object(object(payload.payment)?.entity);
       if (!providerId(payment?.id, "pay")) return ok();
-      const db = getSupabaseAdmin();
+      const db = getDatabase();
       const intent = await localTopup(db, null, null, order.id);
       if (!intent || intent.account_id !== account || !matchesTopupOrder(order, intent)) return ok();
       if (!await reconcileTopup(db, intent, payment.id, { eventId })) throw new Error("Order is not yet captured");
     } else if (type === "refund.processed") {
       const refund = required(refundEntity(object(payload.refund)?.entity));
-      const db = getSupabaseAdmin();
-      const match = await db.rpc("fundme_refund_subscription", { p_account: account, p_payment: refund.payment_id });
+      const db = getDatabase();
+      const match = await db.fundme_refund_subscription({ p_account: account, p_payment: refund.payment_id });
       if (match.error) throw new Error("Refund scope lookup failed");
       // For refunds delivered before their charge, charge reconciliation reads processed refunds
       // from Razorpay before granting. Shared-account payments without a FundMe match leave no rows.

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { sanitizeAnalyticsProperties } from "../../lib/analytics/events.ts";
+import { sanitizeAnalyticsProperties } from "../../lib/analytics/contracts.ts";
 import { createPreviewReferralCode, serializeReport } from "../../lib/assessment/share.ts";
 
 test("Result: source disclaimer does not claim unsubmitted evidence was reviewed", async () => {

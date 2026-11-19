@@ -1,18 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { createClient } from "@supabase/supabase-js";
+import { getDatabase } from "@/lib/db/database";
 import { NextResponse } from "next/server";
-
-function getSupabase() {
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url) {
-    throw new Error("Missing SUPABASE_URL in environment.");
-  }
-  if (!key) {
-    throw new Error("Missing SUPABASE_SERVICE_ROLE_KEY in environment.");
-  }
-  return createClient(url, key);
-}
 
 // GET /api/onboarding — check if the signed-in user has already submitted
 export async function GET() {
@@ -22,22 +10,15 @@ export async function GET() {
       return NextResponse.json({ submitted: false });
     }
 
-    const supabase = getSupabase();
-    const { data, error } = await supabase
-      .from("onboarding_submissions")
-      .select("id")
-      .eq("clerk_user_id", userId)
-      .maybeSingle();
+    const { data, error } = await getDatabase().readOnboarding(userId);
 
     if (error) {
-      console.warn("Supabase GET submission status check error:", error.message);
-      return NextResponse.json({ submitted: false });
+      return NextResponse.json({ error: "Submission status unavailable" }, { status: 503 });
     }
 
     return NextResponse.json({ submitted: Boolean(data) });
-  } catch (e: any) {
-    console.warn("Exception during GET submission check:", e?.message);
-    return NextResponse.json({ submitted: false });
+  } catch {
+    return NextResponse.json({ error: "Submission status unavailable" }, { status: 503 });
   }
 }
 
@@ -115,36 +96,27 @@ export async function POST(req: Request) {
     const baseNotes = body.notes ? body.notes.trim() : "";
     const combinedNotes = `${baseNotes}\n\n--- Early Access Metadata ---\n${JSON.stringify(extraMetadata, null, 2)}`.trim();
 
-    const supabase = getSupabase();
-    const { data, error } = await supabase
-      .from("onboarding_submissions")
-      .upsert(
-        {
-          clerk_user_id: actualUserId,
-          email: resolvedEmail,
-          name: body.name ?? null,
-          role: body.role ?? null,
-          company_name: body.companyName ?? null,
-          linkedin_url: resolvedLinkedIn,
-          website_url: body.websiteUrl ?? null,
-          x_url: body.xUrl ?? null,
-          notes: combinedNotes,
-          phone_country_name: body.phoneData?.phone_country_name ?? null,
-          phone_country_code: body.phoneData?.phone_country_code ?? null,
-          phone_country_iso2: body.phoneData?.phone_country_iso2 ?? null,
-          phone_number_raw: body.phoneData?.phone_number_raw ?? null,
-          phone_number_e164: body.phoneData?.phone_number_e164 ?? null,
-        },
-        { onConflict: "clerk_user_id" },
-      )
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await getDatabase().saveOnboarding({
+      clerk_user_id: actualUserId,
+      email: resolvedEmail,
+      name: body.name ?? null,
+      role: body.role ?? null,
+      company_name: body.companyName ?? null,
+      linkedin_url: resolvedLinkedIn,
+      website_url: body.websiteUrl ?? null,
+      x_url: body.xUrl ?? null,
+      notes: combinedNotes,
+      phone_country_name: body.phoneData?.phone_country_name ?? null,
+      phone_country_code: body.phoneData?.phone_country_code ?? null,
+      phone_country_iso2: body.phoneData?.phone_country_iso2 ?? null,
+      phone_number_raw: body.phoneData?.phone_number_raw ?? null,
+      phone_number_e164: body.phoneData?.phone_number_e164 ?? null,
+    });
 
     if (error || !data) {
-      console.error("Supabase persistence error:", error?.message);
       return NextResponse.json({
         success: false,
-        error: error?.message || "Failed to persist submission",
+        error: "Failed to persist submission",
       }, { status: 500 });
     }
 
@@ -152,11 +124,10 @@ export async function POST(req: Request) {
       success: true,
       submissionId: data.id,
     });
-  } catch (e: any) {
-    console.error("Server route exception during POST persistence:", e?.message);
+  } catch {
     return NextResponse.json({
       success: false,
-      error: e?.message || "Internal server error",
+      error: "Internal server error",
     }, { status: 500 });
   }
 }

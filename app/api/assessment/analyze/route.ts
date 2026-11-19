@@ -201,7 +201,7 @@ export async function POST(req: Request) {
     session.report = report;
     session.processingState = report.completionState;
 
-    // 7. Generate claim token and save pending assessment to Supabase
+    // 7. Generate claim token and save pending assessment
     const claimToken = randomUUID();
     session.claimToken = claimToken;
 
@@ -214,8 +214,8 @@ export async function POST(req: Request) {
         report,
         rawSession: session,
       });
-    } catch (dbErr) {
-      console.warn("Could not save pending assessment to database:", dbErr);
+    } catch {
+      console.warn("Could not save pending assessment to database.");
     }
 
     if (referralCode) {

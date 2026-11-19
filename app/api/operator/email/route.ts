@@ -7,11 +7,8 @@ export function GET() {
   return applicationRequest(async (actor, db) => {
     if (!isFundmeOperator(actor)) return applicationJson({ error: "Operator access is required." }, 403);
     const [jobs, assessments] = await Promise.all([
-      db.from("fundme_email_jobs").select("id,kind,state,attempts,failure,created_at")
-        .or("state.in.(unknown,dead),failure.in.(hard_bounce,spam)").order("created_at", { ascending: false }).limit(50),
-      db.from("fundme_assessment_email_dispatches").select("id,started_at,outcome")
-        .or(`outcome.in.(hard_bounce,spam,refused),and(outcome.is.null,started_at.lt.${new Date(Date.now() - 120_000).toISOString()})`)
-        .order("started_at", { ascending: false }).limit(50),
+      db.listEmailFailures(),
+      db.listAssessmentDispatchFailures(new Date(Date.now() - 120_000).toISOString()),
     ]);
     if (jobs.error || assessments.error) return applicationJson({ error: "Email failures could not be loaded." }, 503);
     const failures = [...jobs.data, ...assessments.data.map((row) => ({
@@ -29,7 +26,7 @@ export function POST(request: Request) {
     const body = await request.json().catch(() => null);
     const action = body?.action;
     if (action === "retry" && isApplicationUuid(body.requestId) && isApplicationUuid(body.jobId)) {
-      const { data, error } = await db.rpc("retry_fundme_email_job", {
+      const { data, error } = await db.retry_fundme_email_job({
         p_actor: actor, p_request: body.requestId, p_id: body.jobId,
       });
       if (error) return applicationJson({ error: "Retry could not be recorded." }, 503);
@@ -39,9 +36,7 @@ export function POST(request: Request) {
     if ((action !== "preview" && action !== "queue") || !isApplicationUuid(body?.requestId)) {
       return applicationJson({ error: "Invalid operation." }, 400);
     }
-    const { error } = await db.from("fundme_email_operator_audit").insert({
-      request_id: body.requestId, actor, action,
-    });
+    const { error } = await db.auditEmailOperator(body.requestId, actor, action);
     if (error) return applicationJson({ error: "Email audit could not be recorded." }, 503);
     if (action === "preview") {
       const preferences = readEmailPreferences(await getEmailPreferences(db, actor));

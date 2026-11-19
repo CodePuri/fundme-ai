@@ -24,7 +24,7 @@ function publicOffer() {
 
 export function GET() {
   return applicationRequest(async (owner, db) => {
-    const balance = await db.rpc("application_credit_balance", { p_owner: owner });
+    const balance = await db.application_credit_balance({ p_owner: owner });
     if (balance.error) return applicationResult(balance, "billing_balance");
     const offer = publicOffer();
     return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });
@@ -42,7 +42,7 @@ export function POST(request: Request) {
       if (publicOffer()?.quoteId !== input?.quoteId) return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
       await verifyProviderPlan(config);
       const checkoutExpiresAt = Math.floor(Date.now() / 1000) + 86400;
-      const result = await db.rpc("begin_fundme_subscription", {
+      const result = await db.begin_fundme_subscription({
         p_owner: owner, p_account: config.account, p_plan: config.plan, p_amount: config.amount,
         p_currency: config.currency, p_allowance: config.allowance, p_cycles: config.cycles,
         p_period: config.period, p_interval: config.interval, p_terms: config.terms, p_expiry: config.expiry,
@@ -62,7 +62,7 @@ export function POST(request: Request) {
         const refusedAccess = failure.status === 401 || failure.status === 403;
         const rejectedInput = [400, 422].includes(failure.status) && failure.code === "BAD_REQUEST_ERROR";
         if (!refusedAccess && !rejectedInput) throw failure;
-        const rejected = await db.rpc("reject_fundme_subscription_checkout", {
+        const rejected = await db.reject_fundme_subscription_checkout({
           p_owner: owner, p_intent: intent.id, p_http_status: failure.status,
         });
         if (rejected.error) return applicationResult(rejected, "billing_checkout_rejection");
@@ -87,7 +87,7 @@ export function POST(request: Request) {
       }
       await requestSubscriptionCancellation(db, owner, intent);
     }
-    const balance = await db.rpc("application_credit_balance", { p_owner: owner });
+    const balance = await db.application_credit_balance({ p_owner: owner });
     if (balance.error) return applicationResult(balance, "billing_balance");
     const offer = publicOffer();
     return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });

@@ -1,9 +1,9 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSupabaseAdmin } from "@/lib/assessment/database";
+import type { Database } from "../db/database.ts";
+import { getDatabase } from "../db/database.ts";
 import type { OfficialOpportunity } from "./inventory";
 
-export async function readPublishedCatalog(db: SupabaseClient = getSupabaseAdmin()): Promise<OfficialOpportunity[]> {
-  const { data, error } = await db.rpc("read_fundme_opportunity_catalog").abortSignal(AbortSignal.timeout(4000));
+export async function readPublishedCatalog(db: Database = getDatabase()): Promise<OfficialOpportunity[]> {
+  const { data, error } = await db.read_fundme_opportunity_catalog();
   if (error || !Array.isArray(data)) throw new Error("Published opportunity catalog unavailable.");
   return data;
 }

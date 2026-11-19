@@ -6,6 +6,7 @@ import { registerHooks } from "node:module";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
+import { localDatabase } from "../helpers/local-database.mjs";
 
 import { digestOpportunities, emailSchedule, updateJobs } from "../../lib/email/digest.ts";
 import { officialOpportunities } from "../../lib/opportunities/inventory.ts";
@@ -229,7 +230,7 @@ function emailRouteFixtures(context, fixture) {
   const project = new URL("../../", import.meta.url);
   const modules = {
     "@clerk/nextjs/server": "export const auth = () => globalThis.fundmeEmailFixtures.auth(); export const clerkClient = () => globalThis.fundmeEmailFixtures.clerkClient(); export const currentUser = () => globalThis.fundmeEmailFixtures.currentUser();",
-    "@/lib/assessment/database": "export const getSupabaseAdmin = () => globalThis.fundmeEmailFixtures.getSupabaseAdmin();",
+    "@/lib/db/database": "export const getDatabase = () => globalThis.fundmeEmailFixtures.getDatabase();",
     "@/lib/opportunities/server": "export const readStartupProfile = () => null;",
   };
   const hooks = registerHooks({
@@ -272,20 +273,8 @@ test("preference and unsubscribe HTTP handlers reject stale snapshots against Po
     const row = await call(`to_jsonb(p) FROM public.fundme_email_preferences p WHERE owner = '${user.id}'`);
     return row ? JSON.parse(row) : null;
   };
-  const db = {
-    from(name) {
-      assert.equal(name, "fundme_email_preferences");
-      return { select: () => ({ eq: () => ({ async maybeSingle() { return { data: await preferencesRow() }; } }) }) };
-    },
-    async rpc(name, args) {
-      assert.ok(["save_fundme_email_preferences", "unsubscribe_fundme_email"].includes(name));
-      const literal = (value) => typeof value === "string" ? `'${value.replaceAll("'", "''")}'` : String(value);
-      const entry = Object.entries(args).map(([key, value]) => `${key} => ${literal(value)}`).join(", ");
-      const result = await call(`public.${name}(${entry})`);
-      return { data: name === "unsubscribe_fundme_email" ? result === "t" : result ? JSON.parse(result) : null };
-    },
-  };
-  emailRouteFixtures(context, { auth: () => ({ userId: user.id }), currentUser: () => user, getSupabaseAdmin: () => db });
+  const db = localDatabase(context, { socket, port, neon });
+  emailRouteFixtures(context, { auth: () => ({ userId: user.id }), currentUser: () => user, getDatabase: () => db });
 
   const preferences = await import("../../app/api/email/preferences/route.ts");
   const unsubscribe = await import("../../app/email/unsubscribe/[token]/route.ts");
@@ -344,16 +333,9 @@ test("cron waits for a sibling send and final transition before returning a batc
   const finalAcknowledgement = Promise.withResolvers();
   const jobs = ["failed", "sibling"].map((id) => ({ id, owner: id, kind: "welcome", lease: "synthetic-lease" }));
   const db = {
-    from: () => {
-      const query = {
-        select: () => query, order: () => query, limit: () => query, or: () => query,
-        returns: async () => ({ data: [] }),
-      };
-      return query;
-    },
-    async rpc(name, args) {
-      if (name === "claim_fundme_email_jobs") return { data: jobs };
-      assert.equal(name, "transition_fundme_email_job");
+    listEmailPreferences: async () => ({ data: [] }),
+    claim_fundme_email_jobs: async () => ({ data: jobs }),
+    async transition_fundme_email_job(args) {
       if (args.p_id === "failed") throw new Error("Injected transition failure");
       if (args.p_state === "dispatching") return { data: true };
       assert.equal(args.p_state, "sent");
@@ -364,7 +346,7 @@ test("cron waits for a sibling send and final transition before returning a batc
     },
   };
   emailRouteFixtures(context, {
-    getSupabaseAdmin: () => db,
+    getDatabase: () => db,
     clerkClient: () => ({ users: { getUserList: () => ({ data: jobs.map(({ owner }) => ({
       id: owner, primaryEmailAddress: { emailAddress: `${owner}@example.test`, verification: { status: "verified" } },
     })) }) } }),

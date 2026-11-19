@@ -9,7 +9,7 @@ export function GET(request: Request) {
     if (!isFundmeOperator(actor)) return applicationJson({ error: "Operator access is required." }, 403);
     const params = new URL(request.url).searchParams;
     if (params.get("queue") === "cancellations") {
-      return applicationResult(await db.rpc("list_fundme_cancellation_exceptions"), "operator_cancellation_queue");
+      return applicationResult(await db.list_fundme_cancellation_exceptions(), "operator_cancellation_queue");
     }
     const afterAt = params.get("afterAt");
     const afterId = params.get("afterId");
@@ -20,8 +20,9 @@ export function GET(request: Request) {
       || afterAt.startsWith("0000-") || !isApplicationUuid(afterId))) {
       return applicationJson({ error: "Invalid receipt queue cursor." }, 400);
     }
-    const result = await db.rpc("list_application_operator_queue", { p_actor: actor, p_after_at: afterAt, p_after_id: afterId });
+    const result = await db.list_application_operator_queue({ p_actor: actor, p_after_at: afterAt, p_after_id: afterId });
     if (result.error) return applicationResult(result, "operator_queue");
+    if (!result.data) return applicationJson({ error: "Application tracking is temporarily unavailable." }, 503);
     const rows = result.data.slice(0, 100);
     const last = rows.at(-1);
     const next = last && result.data.length > rows.length ? { afterAt: last.updated_at, afterId: last.id } : null;
@@ -43,7 +44,7 @@ export function POST(request: Request) {
         return applicationJson({ error: "Unknown destination." }, 404);
       }
     }
-    return applicationResult(await db.rpc("run_application_operator_action", {
+    return applicationResult(await db.run_application_operator_action({
       p_actor: actor, p_request: requestId, p_operation: operation, p_details: details,
     }), "operator_action");
   });
