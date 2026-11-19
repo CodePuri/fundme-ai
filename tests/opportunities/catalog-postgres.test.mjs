@@ -11,13 +11,16 @@ import test from "node:test";
 const socket = process.env.FUNDME_APPLICATION_TEST_SOCKET;
 const port = process.env.FUNDME_APPLICATION_TEST_PORT;
 const run = promisify(execFile);
+const neon = process.env.FUNDME_APPLICATION_TEST_NEON === "1";
+const neonUser = (role) => role === "service_role" ? "fundme_runtime"
+  : role === "NONE" ? "fundme_migrator" : "fundme_untrusted";
 
-const psql = () => ["-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
-  "-h", socket, "-p", port, "-d", "fundme_application_test"];
+const psql = (role) => ["-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
+  "-h", socket, "-p", port, "-d", neon ? "fundme_neon" : "fundme_application_test", ...(neon ? ["-U", neonUser(role)] : [])];
 
 async function sql(statement, role = "service_role", applicationName = "") {
   assert.ok(statSync(resolve(socket, `.s.PGSQL.${port}`)).isSocket());
-  const { stdout } = await run("psql", [...psql(), "-c", `SET ROLE ${role}; ${statement}`], {
+  const { stdout } = await run("psql", [...psql(role), "-c", neon ? statement : `SET ROLE ${role}; ${statement}`], {
     timeout: 9000, env: { ...process.env, PGAPPNAME: applicationName },
   });
   return stdout.trim();
@@ -120,7 +123,7 @@ test("the runtime role cannot create or approve against an unversioned destinati
 });
 
 async function holdTransaction(context, statement) {
-  const session = spawn("psql", psql());
+  const session = spawn("psql", psql("service_role"));
   const lines = createInterface({ input: session.stdout });
   context.after(() => { if (session.exitCode === null) session.kill(); });
   let diagnostic = "";
@@ -131,7 +134,7 @@ async function holdTransaction(context, statement) {
     void stopped.then((code) => reject(new Error(`Catalog transaction exited early (${code}): ${diagnostic}`)));
   });
   session.stdin.write(`BEGIN; SET LOCAL statement_timeout = '7s'; SET LOCAL idle_in_transaction_session_timeout = '8s';
-    SET LOCAL ROLE service_role; ${statement} SELECT 'catalog transaction ready';
+    ${neon ? "" : "SET LOCAL ROLE service_role;"} ${statement} SELECT 'catalog transaction ready';
 `);
   await ready;
   return async () => {

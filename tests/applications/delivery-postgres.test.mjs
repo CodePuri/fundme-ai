@@ -12,16 +12,20 @@ import { reopenPacketDraft, startPreparedPacket } from "../../lib/applications/p
 const execFileAsync = promisify(execFile);
 const socketDirectory = process.env.FUNDME_APPLICATION_TEST_SOCKET;
 const port = process.env.FUNDME_APPLICATION_TEST_PORT;
-const database = "fundme_application_test";
+const neon = process.env.FUNDME_APPLICATION_TEST_NEON === "1";
+const database = neon ? "fundme_neon" : "fundme_application_test";
 
-async function sql(statement) {
+async function sql(statement, role) {
+  const connection = neon ? ["-U", role === "service_role" ? "fundme_runtime"
+    : role ? "fundme_untrusted" : "fundme_migrator"] : [];
+  const query = role && !neon ? `SET ROLE ${role}; ${statement}` : statement;
   assert.ok(socketDirectory, "Use a dedicated local PostgreSQL Unix socket.");
   assert.match(port ?? "", /^[0-9]{4,5}$/);
   const socketPath = resolve(socketDirectory, `.s.PGSQL.${port}`);
   assert.ok(statSync(socketPath).isSocket());
   const { stdout } = await execFileAsync("psql", [
     "-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
-    "-h", socketDirectory, "-p", port, "-d", database, "-c", statement,
+    "-h", socketDirectory, "-p", port, "-d", database, ...connection, "-c", query,
   ]);
   return stdout.trim();
 }
@@ -35,7 +39,7 @@ const create = (owner, program, target = destination) =>
 const quote = (value) => value == null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
 const requestKey = (index) => `'00000000-0000-4000-8000-00000000000${index}'`;
 
-const call = (expression) => sql(`SET ROLE service_role; SELECT ${expression};`);
+const call = (expression) => sql(`SELECT ${expression};`, "service_role");
 
 async function publishTestCycle(program, target = destination) {
   const previous = await call(`item->>'catalogVersion' FROM jsonb_array_elements(public.read_fundme_opportunity_catalog()) item WHERE item->>'slug' = ${quote(program)}`);
@@ -71,9 +75,9 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   assert.equal(await call(`jsonb_array_length(public.list_funding_applications('${owner}')->'applications')`), "2");
   assert.equal(await call(`jsonb_array_length(public.list_funding_applications('${otherOwner}')->'applications')`), "0");
   assert.equal(await call(`public.get_funding_application('${otherOwner}', 'first-program') IS NULL`), "t");
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT public.list_funding_applications('${owner}');`), /42501/);
-  await assert.rejects(sql("SET ROLE anon; SELECT * FROM public.funding_applications;"), /42501/);
-  await assert.rejects(sql("SET ROLE service_role; SELECT * FROM public.application_packets;"), /42501/);
+  await assert.rejects(sql(`SELECT public.list_funding_applications('${owner}');`, "authenticated"), /42501/);
+  await assert.rejects(sql("SELECT * FROM public.funding_applications;", "anon"), /42501/);
+  await assert.rejects(sql("SELECT * FROM public.application_packets;", "service_role"), /42501/);
   await assert.rejects(call(create("missing-profile", "first-program")), /PT409/);
 
   const revision = await call(`${confirm(owner, profileFacts)}->>'revision'`);
@@ -112,7 +116,7 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   assert.equal(await call(`(public.list_funding_applications('${owner}')->'applications'->0) ? 'packet_body'`), "f");
 
   const verifyInternal = `public.verify_funding_application_receipt('operator', '${loser.application}', 1, 'independent-evidence')`;
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${verifyInternal};`), /42501/);
+  await assert.rejects(sql(`SELECT ${verifyInternal};`, "authenticated"), /42501/);
   await assert.rejects(call(verifyInternal), /42501/);
   const leaseId = randomUUID();
   const operator = (actor, request, action, fields) => `public.run_application_operator_action('${actor}', '${request}', '${action}', ${quote(JSON.stringify({
@@ -153,7 +157,7 @@ test("removed destinations leave saved packets readable and reportable, while a 
   assert.equal(await call(`${change(approved)}->>'packet_version'`), "1");
   assert.equal(await call(`${detail(archiveOwner)}->>'packet_profile_confirmed_at' IS NULL`), "t");
   assert.equal(await call(`${detail(archiveOwner)}->>'packet_profile_revision' IS NULL`), "t");
-  await assert.rejects(sql(`SET ROLE anon; SELECT ${detail(archiveOwner)};`), /42501/);
+  await assert.rejects(sql(`SELECT ${detail(archiveOwner)};`, "anon"), /42501/);
   assert.equal(await call(`${detail(unrelatedOwner)} IS NULL`), "t");
   assert.equal(await call(`${detail(archiveOwner)}->>'packet_destination_url'`), destination);
   const historical = { ...approved, program: null, target: null, action: "report", version: 1, content: "old confirmation" };
@@ -206,18 +210,18 @@ test("confirmed startup facts are private and survive assessment-driven profile 
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
     VALUES ('${profileOwner}', 'Initial Name'), ('${someoneElse}', 'Other');`);
   const originalId = await sql(`SELECT id FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`);
-  await sql(`SET ROLE service_role; UPDATE public.startup_profiles SET confirmed_application_profile = ${quote(confirmed)}::jsonb
-    WHERE clerk_user_id = '${profileOwner}';`);
-  await sql(`SET ROLE service_role; INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
+  await sql(`UPDATE public.startup_profiles SET confirmed_application_profile = ${quote(confirmed)}::jsonb
+    WHERE clerk_user_id = '${profileOwner}';`, neon ? undefined : "service_role");
+  await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
     VALUES ('${profileOwner}', 'Refreshed Name')
-    ON CONFLICT (clerk_user_id) DO UPDATE SET startup_name = EXCLUDED.startup_name;`);
+    ON CONFLICT (clerk_user_id) DO UPDATE SET startup_name = EXCLUDED.startup_name;`, neon ? undefined : "service_role");
   assert.equal(await sql(`SELECT id FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`), originalId);
   assert.equal(await sql(`SELECT confirmed_application_profile->>'name' FROM public.startup_profiles WHERE clerk_user_id = '${profileOwner}';`), "Confirmed Company");
   assert.equal(await sql(`SELECT confirmed_application_profile IS NULL FROM public.startup_profiles WHERE clerk_user_id = '${someoneElse}';`), "t");
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT confirmed_application_profile FROM public.startup_profiles;`), /42501/);
-  await assert.rejects(sql(`SET ROLE anon; UPDATE public.startup_profiles SET confirmed_application_profile = '{}'::jsonb;`), /42501/);
-  await assert.rejects(sql(`SET ROLE service_role; UPDATE public.startup_profiles SET confirmed_application_profile = 'false'::jsonb
-    WHERE clerk_user_id = '${profileOwner}';`), /23514/);
+  await assert.rejects(sql(`SELECT confirmed_application_profile FROM public.startup_profiles;`, "authenticated"), /42501/);
+  await assert.rejects(sql(`UPDATE public.startup_profiles SET confirmed_application_profile = '{}'::jsonb;`, "anon"), /42501/);
+  await assert.rejects(sql(`UPDATE public.startup_profiles SET confirmed_application_profile = 'false'::jsonb
+    WHERE clerk_user_id = '${profileOwner}';`, neon ? undefined : "service_role"), /23514/);
 });
 
 
@@ -259,7 +263,7 @@ test("approval atomically binds the confirmed venture revision and pinned assess
     ${assessment(otherOwnerAssessment, outsider, "Private to another account")};`);
   await assert.rejects(call(confirm(actor, profile, null, sourceId, false)), /PT409/);
   await assert.rejects(call(confirm(actor, profile, null, otherOwnerAssessment)), /PT404/);
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${confirm(actor, profile, null, sourceId)};`), /42501/);
+  await assert.rejects(sql(`SELECT ${confirm(actor, profile, null, sourceId)};`, "authenticated"), /42501/);
 
   const initial = JSON.parse(await call(confirm(actor, profile, null, sourceId)));
   assert.equal(initial.assessmentId, sourceId);
@@ -282,8 +286,8 @@ test("approval atomically binds the confirmed venture revision and pinned assess
 
   const renamed = { ...profile, name: "A correction to our startup name" };
   const readyLock = `hashtextextended(${quote(actor)}, 42)`;
-  const update = sql(`BEGIN; SET ROLE service_role; SELECT ${confirm(actor, renamed, initial.revision, sourceId)};
-    SELECT pg_advisory_xact_lock(${readyLock}); SELECT pg_sleep(1); COMMIT;`);
+  const update = sql(`BEGIN; SELECT ${confirm(actor, renamed, initial.revision, sourceId)};
+    SELECT pg_advisory_xact_lock(${readyLock}); SELECT pg_sleep(1); COMMIT;`, "service_role");
   for (let attempt = 0; attempt < 10; attempt += 1) {
     if (await sql(`SELECT NOT pg_try_advisory_lock(${readyLock});`) === "t") break;
     if (attempt === 9) assert.fail("The profile update did not acquire its transaction lock.");
@@ -351,12 +355,12 @@ test("Twenty concurrent approvals contend for one additional credit and refunds 
   const subscription = `sub_${suffix}`;
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${paidOwner}', 'Paid founder');`);
   const revision = await call(`${confirm(paidOwner, profileFacts)}->>'revision'`);
-  const reserve = async (program) => {
+  const prepareApproval = async (program) => {
     await publishTestCycle(program);
     const application = await call(`${create(paidOwner, program)}->>'id'`);
-    return call(change({ application, program, action: "approve", version: 0, actor: paidOwner, revision }));
+    return change({ application, program, action: "approve", version: 0, actor: paidOwner, revision });
   };
-  await reserve("free-test");
+  await call(await prepareApproval("free-test"));
   const intent = await call(`public.begin_fundme_subscription('${paidOwner}', 'acc_test', 'plan_test', 14900, 'INR', 1, 6, 'monthly', 1, 'Original terms', 'cycle_end', 'none', 0, 1999999999)->>'id'`);
   await call(`public.bind_fundme_subscription('${intent}', '${subscription}', NULL)`);
   const now = Math.floor(Date.now() / 1000);
@@ -377,7 +381,8 @@ test("Twenty concurrent approvals contend for one additional credit and refunds 
   const balance = () => call(`public.application_credit_balance('${paidOwner}')`).then(JSON.parse);
   assert.equal((await balance()).credits, 1);
   assert.equal((await balance()).subscription.status, "active");
-  const results = await Promise.allSettled(Array.from({ length: 20 }, (_, index) => reserve(`paid-program-${index}`)));
+  const approvals = await Promise.all(Array.from({ length: 20 }, (_, index) => prepareApproval(`paid-program-${index}`)));
+  const results = await Promise.allSettled(approvals.map(call));
   assert.equal(results.filter(({ status }) => status === "fulfilled").length, 1);
   for (const result of results.filter(({ status }) => status === "rejected")) assert.match(result.reason.message, /PT409/);
   assert.equal((await balance()).credits, 0);
@@ -397,7 +402,7 @@ test("Operator pause and failure resolution preserve the packet history and rele
   await publishTestCycle(program);
   const operation = (name, details, request = randomUUID()) =>
     `public.run_application_operator_action('operator', '${request}', '${name}', ${quote(JSON.stringify({ reason: "Test operation", ...details }))})`;
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${operation("pause", { slug: program, paused: true })};`), /42501/);
+  await assert.rejects(sql(`SELECT ${operation("pause", { slug: program, paused: true })};`, "authenticated"), /42501/);
   const application = await call(`${create(actor, program)}->>'id'`);
   await call(operation("pause", { slug: program, paused: true }));
   const approve = { application, program, action: "approve", version: 0, actor, revision };
@@ -833,7 +838,7 @@ test("Signed Razorpay handler settles a charge before activation and deduplicate
     assert.equal(next.rows[0].id, applications[100]);
     assert.equal(next.rows[0].review_state, "review");
     assert.ok(next.rows.every((row) => !applications.slice(0, 100).includes(row.id)));
-    await assert.rejects(sql("SET ROLE authenticated; SELECT public.list_application_operator_queue('fixture_operator', NULL, NULL);"), /42501/);
+    await assert.rejects(sql("SELECT public.list_application_operator_queue('fixture_operator', NULL, NULL);", "authenticated"), /42501/);
   });
 
 });

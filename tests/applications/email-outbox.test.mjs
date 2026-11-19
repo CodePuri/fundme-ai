@@ -57,25 +57,30 @@ const socket = process.env.FUNDME_APPLICATION_TEST_SOCKET;
 const port = process.env.FUNDME_APPLICATION_TEST_PORT;
 const execFileAsync = promisify(execFile);
 
-async function sql(statement) {
+const neon = process.env.FUNDME_APPLICATION_TEST_NEON === "1";
+
+async function sql(statement, role) {
+  const connection = neon ? ["-U", role === "service_role" ? "fundme_runtime"
+    : role ? "fundme_untrusted" : "fundme_migrator"] : [];
+  const query = role && !neon ? `SET ROLE ${role}; ${statement}` : statement;
   assert.ok(socket && statSync(resolve(socket, `.s.PGSQL.${port}`)).isSocket(), "Use a dedicated local PostgreSQL socket.");
   assert.match(port ?? "", /^[0-9]{4,5}$/);
   const { stdout } = await execFileAsync("psql", ["-XAtq", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose",
-    "-h", socket, "-p", port, "-d", "fundme_application_test", "-c", statement]);
+    "-h", socket, "-p", port, "-d", neon ? "fundme_neon" : "fundme_application_test", ...connection, "-c", query]);
   return stdout.trim();
 }
 const owner = `email_test_${randomUUID()}`;
 const other = `email_test_${randomUUID()}`;
-const call = (query) => sql(`SET ROLE service_role; SELECT ${query};`);
+const call = (query) => sql(`SELECT ${query};`, "service_role");
 const save = (actor, alerts, newsletter, mailbox = hash) => `public.save_fundme_email_preferences('${actor}', 'Bengaluru', 'hard_tech', 7, ${alerts}, ${newsletter}, '${mailbox}', (SELECT updated_at FROM public.fundme_email_preferences WHERE owner = '${actor}'))`;
 const hash = randomBytes(32).toString("hex");
 const state = (id) => call(`state FROM public.fundme_email_jobs WHERE id = '${id}'`);
 
 test("local PostgreSQL serializes jobs, rechecks recipient consent, and recovers lease and webhook outcomes", { skip: !socket }, async () => {
   assert.equal(await sql("SELECT coalesce(inet_server_addr()::text, 'local');"), "local");
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT ${save(owner, true, true)};`), /42501/);
-  await assert.rejects(sql("SET ROLE anon; SELECT * FROM public.fundme_email_jobs;"), /42501/);
-  await assert.rejects(sql(`SET ROLE authenticated; SELECT public.retry_fundme_email_job('operator', '${randomUUID()}', '${randomUUID()}');`), /42501/);
+  await assert.rejects(sql(`SELECT ${save(owner, true, true)};`, "authenticated"), /42501/);
+  await assert.rejects(sql("SELECT * FROM public.fundme_email_jobs;", "anon"), /42501/);
+  await assert.rejects(sql(`SELECT public.retry_fundme_email_job('operator', '${randomUUID()}', '${randomUUID()}');`, "authenticated"), /42501/);
 
   await call(save(owner, true, true));
   await call(save(other, true, true));
@@ -84,9 +89,9 @@ test("local PostgreSQL serializes jobs, rechecks recipient consent, and recovers
   const version = await call(`updated_at FROM public.fundme_email_preferences WHERE owner = '${owner}'`);
   assert.equal(await call(`public.unsubscribe_fundme_email('${consent}', 'alerts')`), "f");
 
-  const insert = `SET ROLE service_role; INSERT INTO public.fundme_email_jobs (owner,kind,event_key,consent,available_at)
+  const insert = `INSERT INTO public.fundme_email_jobs (owner,kind,event_key,consent,available_at)
     VALUES ('${owner}', 'newsletter', 'dedupe', '${consent}', '2000-01-01') ON CONFLICT DO NOTHING RETURNING id;`;
-  const inserts = await Promise.all(Array.from({ length: 10 }, () => sql(insert)));
+  const inserts = await Promise.all(Array.from({ length: 10 }, () => sql(insert, neon ? undefined : "service_role")));
   const [id] = inserts.filter(Boolean);
   assert.equal(inserts.filter(Boolean).length, 1);
   const claims = await Promise.all(Array.from({ length: 10 }, () => call(`id || ':' || lease FROM public.claim_fundme_email_jobs(1)`)));
@@ -117,7 +122,7 @@ test("local PostgreSQL serializes jobs, rechecks recipient consent, and recovers
   assert.equal(await call(`public.record_fundme_email_webhook('${welcome}', '${hash}', 'request', 'm-test')`), "t");
   assert.equal(await state(welcome), "sent");
   assert.equal(await call(`failure FROM public.fundme_email_jobs WHERE id = '${welcome}'`), "hard_bounce");
-  assert.equal(await call(`reason FROM public.fundme_email_suppression WHERE email_hash = '${hash}'`), "hard_bounce");
+  assert.equal(await sql(`SELECT reason FROM public.fundme_email_suppression WHERE email_hash = '${hash}'`, neon ? undefined : "service_role"), "hard_bounce");
 
   const retryId = await sql(`INSERT INTO public.fundme_email_jobs(owner,kind,event_key,available_at,attempts)
     VALUES ('${owner}','payment_failed','retry-test','2000-01-01',3) RETURNING id;`);
@@ -168,7 +173,7 @@ test("local PostgreSQL binds queued consent to the mailbox and requeues only uns
   const mailboxB = randomBytes(32).toString("hex");
   const prefs = async () => JSON.parse(await call(`to_jsonb(p) FROM public.fundme_email_preferences p WHERE owner = '${actor}'`));
   const queue = (version, keys) => call(`public.queue_fundme_email_updates('${actor}', '${version}', '${JSON.stringify(keys.map((key) => ({ kind: "newsletter", key })))}')`);
-  const job = async (key) => JSON.parse(await call(`to_jsonb(j) FROM public.fundme_email_jobs j WHERE owner = '${actor}' AND event_key = '${key}'`));
+  const job = async (key) => JSON.parse(await sql(`SELECT to_jsonb(j) FROM public.fundme_email_jobs j WHERE owner = '${actor}' AND event_key = '${key}'`, neon ? undefined : "service_role"));
 
   await call(save(actor, true, true, mailboxA));
   const original = await prefs();
