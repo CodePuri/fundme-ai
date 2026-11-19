@@ -1,4 +1,4 @@
-import { findOfficialOpportunity, getOpportunityAvailability, officialOpportunities, opportunityIdentity } from "./opportunities/inventory.ts";
+import { findOfficialOpportunity, getOpportunityAvailability, officialOpportunities, opportunityIdentity, type OfficialOpportunity } from "./opportunities/inventory.ts";
 
 export type StartupProgramStage =
   | "Idea or Patent"
@@ -2985,14 +2985,15 @@ function getStartupProgramAliases(program: Pick<StartupProgram, "slug">) {
   return startupProgramSearchAliases[program.slug] ?? [];
 }
 
-const programSuggestions: StartupProgramSuggestion[] = [
-  ...officialOpportunities.map((opportunity): StartupProgramSuggestion => ({
+function programSuggestions(catalog: readonly OfficialOpportunity[]): StartupProgramSuggestion[] {
+  return [
+  ...catalog.map((opportunity): StartupProgramSuggestion => ({
     id: `audited-${opportunity.slug}`,
     type: "Program names",
     label: opportunity.name,
     query: opportunity.name,
   })),
-  ...startupPrograms.filter((program) => !officialOpportunities.some((opportunity) => opportunityIdentity(opportunity).slug === program.slug))
+  ...startupPrograms.filter((program) => !catalog.some((opportunity) => opportunityIdentity(opportunity).slug === program.slug))
     .map((program): StartupProgramSuggestion => ({
       id: `program-${program.slug}`,
       type: "Program names",
@@ -3000,9 +3001,8 @@ const programSuggestions: StartupProgramSuggestion[] = [
       query: startupProgramSuggestionLabels[program.slug] ?? program.name,
       helperText: [`${program.program_type} · ${program.hq_country}`, ...getStartupProgramAliases(program)].join(" · "),
     })),
-];
-
-const allSuggestions = [...sectorSuggestions, ...programSuggestions, ...tagSuggestions];
+  ];
+}
 
 export const startupProgramsFilterOptions = {
   geography: ["All geographies", "India", "United States", "Europe", "Singapore", "Remote", "Latin America"],
@@ -3206,7 +3206,7 @@ function scoreProgram(program: StartupProgram, query: string) {
   return score;
 }
 
-export function filterStartupPrograms(filters: StartupProgramFilters, now = Date.now()) {
+export function filterStartupPrograms(filters: StartupProgramFilters, now = Date.now(), catalog: readonly OfficialOpportunity[] = officialOpportunities) {
   const query = normalize(filters.q);
   const queryTokens = getExpandedQueryTokens(filters.q);
 
@@ -3274,7 +3274,7 @@ export function filterStartupPrograms(filters: StartupProgramFilters, now = Date
       }
 
       if (filters.applicationsOpen === "true") {
-        const opportunity = findOfficialOpportunity(program.slug);
+        const opportunity = findOfficialOpportunity(program.slug, catalog);
         if (!opportunity || getOpportunityAvailability(opportunity, now) !== "open") return false;
       }
 
@@ -3287,17 +3287,17 @@ export function filterStartupPrograms(filters: StartupProgramFilters, now = Date
     .sort((left, right) => scoreProgram(right, filters.q) - scoreProgram(left, filters.q));
 }
 
-export function filterOpportunityDirectory(filters: StartupProgramFilters, now = Date.now()) {
-  const editorialResults = filterStartupPrograms(filters, now);
+export function filterOpportunityDirectory(filters: StartupProgramFilters, now = Date.now(), catalog: readonly OfficialOpportunity[] = officialOpportunities) {
+  const editorialResults = filterStartupPrograms(filters, now, catalog);
   const catalogFilters = { ...filters, geography: "" };
-  const eligibleByCatalogFilters = new Set(filterStartupPrograms({ ...catalogFilters, q: "" }, now).map((item) => item.slug));
-  const matchingCatalogQueries = new Set(filterStartupPrograms(catalogFilters, now).map((item) => item.slug));
-  const auditedSlugs = new Set(officialOpportunities.map((item) => opportunityIdentity(item).slug));
+  const eligibleByCatalogFilters = new Set(filterStartupPrograms({ ...catalogFilters, q: "" }, now, catalog).map((item) => item.slug));
+  const matchingCatalogQueries = new Set(filterStartupPrograms(catalogFilters, now, catalog).map((item) => item.slug));
+  const auditedSlugs = new Set(catalog.map((item) => opportunityIdentity(item).slug));
   const query = filters.q.toLowerCase().trim();
   const stageTerm = filters.stage === "Idea or Patent" ? "idea" : filters.stage.toLowerCase();
   const sectorTerm = filters.sector === "Deeptech" ? "deep tech" : filters.sector.toLowerCase();
 
-  const auditedResults = officialOpportunities.filter((opportunity) => {
+  const auditedResults = catalog.filter((opportunity) => {
     if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity, now) !== "open") return false;
 
     const { slug } = opportunityIdentity(opportunity);
@@ -3324,7 +3324,8 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
   return { auditedResults, results: editorialResults.filter((program) => !auditedSlugs.has(program.slug)) };
 }
 
-export function getStartupProgramSuggestions(query: string) {
+export function getStartupProgramSuggestions(query: string, catalog: readonly OfficialOpportunity[] = officialOpportunities) {
+  const allSuggestions = [...sectorSuggestions, ...programSuggestions(catalog), ...tagSuggestions];
   const normalized = normalize(query);
 
   const filtered = normalized

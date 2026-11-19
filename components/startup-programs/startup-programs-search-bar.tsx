@@ -1,5 +1,6 @@
 "use client";
 
+import type { OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +9,7 @@ import { useProgramSearchController } from "./use-program-search-controller";
 
 const LISTBOX_ID = "startup-programs-search-listbox";
 
-export function StartupProgramsSearchBar({ className }: { className?: string }) {
+export function StartupProgramsSearchBar({ className, catalog }: { className?: string; catalog?: OfficialOpportunity[] }) {
   const {
     activeIndex,
     flatSuggestions,
@@ -22,7 +23,7 @@ export function StartupProgramsSearchBar({ className }: { className?: string }) 
     visibleQuery,
     wrapperRef,
     commitQuery,
-  } = useProgramSearchController("/search");
+  } = useProgramSearchController("/search", catalog);
 
   return (
     <div className={cn("relative", className)} ref={wrapperRef}>

@@ -18,7 +18,7 @@ import {
   type ApplicationList,
 } from "@/lib/applications/contract";
 import { OpportunityEvidence } from "@/components/startup-programs/opportunity-evidence";
-import { findOfficialOpportunity, opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
+import { opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { reopenPacketDraft, startPreparedPacket, type PreparedPacket } from "@/lib/applications/packet-editor";
 import { fitLabels, type OpportunityFit } from "@/lib/opportunities/matching";
 import { postApplication, useApplicationLoad } from "./use-application-api";
@@ -27,6 +27,7 @@ import type { ApplicationDestination } from "@/lib/applications/destinations";
 type WorkspaceData = {
   hasStartup: boolean;
   application: Application | null;
+  opportunity?: OfficialOpportunity | null;
   destination?: ApplicationDestination | null;
   fit?: OpportunityFit;
   preparation?: PreparedPacket | null;
@@ -107,8 +108,8 @@ export function PersistedApplication({ opportunity: requested, applicationId }: 
   const requestPath = workflowSlug ? `?workflow=${workflowSlug}` : `/${applicationId}`;
   const { state, setState, retry } = useApplicationLoad<WorkspaceData>(requestPath);
   const application = state?.data?.application;
-  const opportunity = requested ?? (application ? findOfficialOpportunity(application.opportunity_slug) : null);
-  const programName = opportunity?.name ?? application?.opportunity_name ?? "Application";
+  const opportunity = state?.data ? state.data.opportunity : requested;
+  const programName = application?.opportunity_name ?? opportunity?.name ?? "Application";
   const programSlug = application?.opportunity_slug ?? (opportunity ? opportunityIdentity(opportunity).slug : null);
   const currentDestination = state?.data?.destination ?? null;
   const fit = state?.data?.fit;
@@ -174,7 +175,7 @@ export function PersistedApplication({ opportunity: requested, applicationId }: 
           application={application}
           destination={currentDestination}
           preparation={state.data.preparation ?? null}
-          key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}:${state.data.preparation?.profileRevision ?? ""}`}
+          key={`${application.id}:${application.packet_version}:${application.status}:${application.destination_url}:${state.data.preparation?.profileRevision ?? ""}:${currentDestination?.catalogVersion ?? ""}`}
           onUpdate={(application, action) => {
             if (action === "release" || action === "rebind") retry();
             else setState({ data: { ...state.data, application } });
@@ -226,6 +227,7 @@ function ApplicationEditor({
         eligibilityReviewed: action === "approve" ? eligibilityReviewed : undefined,
         profileRevision: action === "approve" ? draft?.profileRevision : undefined,
         version: application.packet_version,
+        catalogVersion: (action === "approve" || action === "rebind") ? destination?.catalogVersion : undefined,
         destinationUrl: (action === "approve" || action === "rebind") ? destination?.url : undefined,
       }), action);
     } catch (error) {

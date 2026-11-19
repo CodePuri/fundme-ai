@@ -1,5 +1,7 @@
 "use client";
 
+import type { OfficialOpportunity } from "@/lib/opportunities/inventory";
+
 import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -11,7 +13,7 @@ import {
   type StartupProgramSuggestion,
 } from "@/lib/startup-programs";
 
-export function useProgramSearchController(basePath: string) {
+export function useProgramSearchController(basePath: string, catalog?: readonly OfficialOpportunity[]) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -40,8 +42,8 @@ export function useProgramSearchController(basePath: string) {
   }, []);
 
   const suggestionGroups = useMemo(
-    () => getStartupProgramSuggestions(deferredQuery),
-    [deferredQuery],
+    () => getStartupProgramSuggestions(deferredQuery, catalog),
+    [deferredQuery, catalog],
   );
   const flatSuggestions = useMemo(
     () => suggestionGroups.flatMap((group) => group.items),

@@ -17,7 +17,9 @@ export function assessOpportunity(opportunity: OfficialOpportunity, profile: Con
   if (!profile) return { status: "confirm_profile", explanation: "Confirm your startup’s country, stage and sector to get a fit explanation." };
 
   const inIndia = ["india", "in", "bharat", "republic of india"].includes(profile.country.toLowerCase());
-  switch (opportunity.slug) {
+  // Reviewed edits can change terms that the checked-in seed rules describe.
+  const seedSlug = opportunity.catalogVersion && !opportunity.catalogSeed ? null : opportunity.slug;
+  switch (seedSlug) {
     case "y-combinator":
       return { status: "potential_fit", explanation: `YC accepts applications worldwide, including from ${profile.country}. Check the in-person and full-time participation terms.` };
     case "peak-xv-surge":

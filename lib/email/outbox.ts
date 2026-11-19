@@ -1,6 +1,8 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { readPublishedCatalog } from "@/lib/opportunities/catalog-server";
+import type { OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { readStartupProfile } from "@/lib/opportunities/server";
 import { sendTransactionalEmail } from "./brevo";
 import { digestOpportunities, digestTitle, emailSchedule, updateJobs, type UpdateKind } from "./digest";
@@ -51,14 +53,14 @@ export async function getEmailPreferences(db: SupabaseClient, owner: string) {
   return data;
 }
 
-export async function emailDigestPreview(db: SupabaseClient, owner: string, preferences: EmailPreferences, now: number) {
-  const { profile } = await readStartupProfile(db, owner);
-  return digestOpportunities(preferences, profile, now);
+export async function emailDigestPreview(db: SupabaseClient, owner: string, preferences: EmailPreferences, now: number, catalog?: readonly OfficialOpportunity[]) {
+  const [{ profile }, published] = await Promise.all([readStartupProfile(db, owner), catalog ?? readPublishedCatalog(db)]);
+  return digestOpportunities(preferences, profile, now, published);
 }
 
-async function writeUpdates(db: SupabaseClient, row: PreferenceRow, now: number, newsletterOnly: boolean) {
+async function writeUpdates(db: SupabaseClient, row: PreferenceRow, now: number, newsletterOnly: boolean, catalog: readonly OfficialOpportunity[]) {
   const preferences = readEmailPreferences(row);
-  const opportunities = await emailDigestPreview(db, row.owner, preferences, now);
+  const opportunities = await emailDigestPreview(db, row.owner, preferences, now, catalog);
   const jobs = updateJobs(preferences, opportunities, emailSchedule(now).week)
     .filter(({ kind }) => !newsletterOnly || kind === "newsletter");
   if (!jobs.length) return 0;
@@ -77,10 +79,11 @@ export async function queueDailyUpdates(db: SupabaseClient, now: number, newslet
     : query.or("alerts_consent.not.is.null,newsletter_consent.not.is.null").or(`scanned_on.is.null,scanned_on.lt.${day}`);
   const { data, error } = await query.returns<PreferenceRow[]>();
   if (error) throw new Error("Email preference scan failed.");
+  const catalog = data.length ? await readPublishedCatalog(db) : [];
   let queued = 0;
   for (let offset = 0; offset < data.length; offset += 5) {
     const counts = await Promise.all(data.slice(offset, offset + 5).map(async (row) => {
-      const count = await writeUpdates(db, row, now, newsletterOnly);
+      const count = await writeUpdates(db, row, now, newsletterOnly, catalog);
       if (!newsletterOnly) {
         const { error: scanError } = await db.from("fundme_email_preferences").update({ scanned_on: day })
           .eq("owner", row.owner).eq("updated_at", row.updated_at);

@@ -1,3 +1,5 @@
+import { fetchPublicSource } from "./public-source.ts";
+
 export type IngestedWebsite = {
   url: string;
   normalizedUrl: string;
@@ -56,21 +58,9 @@ export async function ingestWebsite(rawUrl: string): Promise<IngestedWebsite> {
   }
 
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const response = await fetchPublicSource(normalizedUrl, { allowHttp: true });
 
-    const response = await fetch(normalizedUrl, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "FundMeBot/1.0 (+https://tryfundme.in; funding-readiness assessment)",
-        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      },
-      redirect: "follow",
-    });
-
-    clearTimeout(timeout);
-
-    if (!response.ok) {
+    if (response.status < 200 || response.status >= 300) {
       return {
         url: rawUrl,
         normalizedUrl,
@@ -85,7 +75,7 @@ export async function ingestWebsite(rawUrl: string): Promise<IngestedWebsite> {
       };
     }
 
-    const contentType = response.headers.get("content-type") ?? "";
+    const contentType = response.contentType;
     if (!contentType.includes("text/html") && !contentType.includes("application/xhtml+xml")) {
       return {
         url: rawUrl,
@@ -101,8 +91,7 @@ export async function ingestWebsite(rawUrl: string): Promise<IngestedWebsite> {
       };
     }
 
-    const html = await response.text();
-    const truncatedHtml = html.slice(0, 1_000_000);
+    const truncatedHtml = response.body.toString("utf8");
 
     // Extract title
     const titleMatch = truncatedHtml.match(/<title[^>]*>([^<]+)<\/title>/i);

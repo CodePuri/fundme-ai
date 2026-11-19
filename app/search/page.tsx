@@ -7,12 +7,16 @@ export const metadata: Metadata = {
   description: "Search and filter top startup accelerators, grants, cloud credits, and fellowships. Review sourced application windows and prepare your application packet.",
 };
 
+import { loadPublicCatalog } from "@/lib/opportunities/catalog-server";
 import { PublicAuthController } from "@/components/public/public-auth-controller";
 import { SearchShell } from "@/components/startup-programs/search-shell";
 import { StartupProgramsPage } from "@/components/startup-programs/startup-programs-page";
 import { StartupProgramsSearchBar } from "@/components/startup-programs/startup-programs-search-bar";
 
-export default function SearchPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SearchPage() {
+  const { catalog, asOf } = await loadPublicCatalog();
   return (
     <>
       <SearchShell
@@ -22,7 +26,7 @@ export default function SearchPage() {
               <div className="mx-auto h-[58px] w-full max-w-[920px] rounded-full border border-black/8 bg-white shadow-[0_18px_40px_rgba(17,17,17,0.06)]" />
             }
           >
-            <StartupProgramsSearchBar className="mx-auto w-full max-w-[920px]" />
+            <StartupProgramsSearchBar catalog={catalog ?? []} className="mx-auto w-full max-w-[920px]" />
           </Suspense>
         }
       >
@@ -32,6 +36,7 @@ export default function SearchPage() {
           <p className="mt-2 text-sm text-[var(--text-secondary)]">Browse official sources below or use your confirmed startup details to review potential matches.</p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
             <Link href="/app/matches" className="inline-flex min-h-10 items-center rounded-full bg-[#171513] px-5 text-sm font-semibold text-white">Find my matches</Link>
+            <Link href="/search/calendar" className="text-sm font-semibold underline">Deadline calendar</Link>
             <Link href="/assessment" className="text-sm font-semibold underline">Start a free assessment</Link>
           </div>
         </section>
@@ -43,6 +48,8 @@ export default function SearchPage() {
           }
         >
           <StartupProgramsPage
+            asOf={asOf}
+            catalog={catalog}
             description="Explore accelerators, grants, fellowships, cloud credits, and founder programs."
             mode="public"
             title="Find startup programs worth applying to"

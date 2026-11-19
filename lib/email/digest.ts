@@ -1,3 +1,4 @@
+import { matchesOpportunityPreferences } from "../opportunities/calendar.ts";
 import { officialOpportunities, opportunityIdentity, type OfficialOpportunity } from "../opportunities/inventory.ts";
 import { canPrepareOpportunity } from "../opportunities/matching.ts";
 import { sectors, type ConfirmedStartup } from "../opportunities/profile.ts";
@@ -20,17 +21,12 @@ export function digestOpportunities(
   now = Date.now(),
   catalog: readonly OfficialOpportunity[] = officialOpportunities,
 ) {
-  const city = preferences.city.toLocaleLowerCase("en-IN");
-  const cityTerms = /^(bengaluru|bangalore)$/.test(city) ? ["bengaluru", "bangalore"] : [city];
   const today = Date.parse(emailSchedule(now).day);
   const niche = preferences.niche || profile?.sector;
   const results: DigestOpportunity[] = [];
   for (const opportunity of catalog) {
     if (!canPrepareOpportunity(opportunity, profile, now)) continue;
-    const location = opportunity.location.toLocaleLowerCase("en-IN");
-    if (city && !cityTerms.some((term) => location.includes(term)) && !/global|worldwide|remote/.test(location)) continue;
-    if ((opportunity.slug === "sosv-hax" && niche !== "hard_tech")
-      || (opportunity.slug === "sosv-indiebio" && niche !== "life_sciences")) continue;
+    if (!matchesOpportunityPreferences(opportunity, preferences.city, niche)) continue;
     const deadline = opportunity.intake.deadlineDate;
     const due = deadline ? Date.parse(deadline) - today : NaN;
     const age = now - Date.parse(opportunity.firstPublishedAt ?? "");

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import { opportunityIdentity } from "@/lib/opportunities/inventory";
+import { opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import {
   buildStartupProgramFiltersFromParams,
   buildStartupProgramSearchHref,
@@ -40,10 +40,14 @@ export function StartupProgramsPage({
   mode,
   title,
   description,
+  catalog,
+  asOf,
 }: {
   mode: ProgramsBrowserMode;
   title: string;
   description: string;
+  catalog: OfficialOpportunity[] | null;
+  asOf: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -54,7 +58,7 @@ export function StartupProgramsPage({
     [searchParams],
   );
   const basePath = mode === "public" ? "/search" : "/explore";
-  const { auditedResults, results } = useMemo(() => filterOpportunityDirectory(filters), [filters]);
+  const { auditedResults, results } = useMemo(() => filterOpportunityDirectory(filters, asOf, catalog ?? []), [filters, asOf, catalog]);
   const activeFiltersCount = useMemo(
     () =>
       Object.entries(filters).reduce((count, [key, value]) => {
@@ -66,6 +70,7 @@ export function StartupProgramsPage({
 
   return (
     <div className="space-y-8">
+      {catalog === null && <p role="status">Official opportunity updates are temporarily unavailable.</p>}
       <div>
         <h1
           className={cn(

@@ -1,3 +1,4 @@
+import { loadPublicCatalog } from "@/lib/opportunities/catalog-server";
 import Link from "next/link";
 
 import { PageShell } from "@/components/app/page-shell";
@@ -7,7 +8,7 @@ import { findOfficialOpportunity } from "@/lib/opportunities/inventory";
 
 export default async function WorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const opportunity = findOfficialOpportunity(slug);
+  const opportunity = findOfficialOpportunity(slug, (await loadPublicCatalog()).catalog ?? []);
 
   if (!opportunity) {
     return (

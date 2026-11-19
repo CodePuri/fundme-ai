@@ -2,6 +2,7 @@ import { isApplicationUuid, parseApplicationChange, type Application } from "@/l
 import { getApplicationDestinationForOpportunity } from "@/lib/applications/destinations";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 
+import { readPublishedCatalog } from "@/lib/opportunities/catalog-server";
 import { findOfficialOpportunity } from "@/lib/opportunities/inventory";
 import { assessOpportunity, canPrepareOpportunity, preparePacket } from "@/lib/opportunities/matching";
 import { readStartupProfile } from "@/lib/opportunities/server";
@@ -17,17 +18,20 @@ export function GET(_request: Request, context: Context) {
 
     const application: Application | null = record.data;
     if (!application) return applicationJson({ error: "Application not found." }, 404);
-    const opportunity = findOfficialOpportunity(application.opportunity_slug);
-    const destination = getApplicationDestinationForOpportunity(application.opportunity_slug);
-    if (!opportunity || !destination || application.status === "founder_reported" || application.status === "delivery_verified") {
-      return applicationJson({ hasStartup: true, application, destination: null });
+    if (application.status === "founder_reported" || application.status === "delivery_verified") {
+      return applicationJson({ hasStartup: true, application, destination: null, opportunity: null });
     }
+    const catalog = await readPublishedCatalog(db).catch(() => []);
+    const opportunity = findOfficialOpportunity(application.opportunity_slug, catalog);
+    const destination = getApplicationDestinationForOpportunity(application.opportunity_slug, Date.now(), catalog);
+    if (!opportunity || !destination) return applicationJson({ hasStartup: true, application, destination: null, opportunity });
 
     const { profile, evidence } = await readStartupProfile(db, owner);
     const canPrepare = canPrepareOpportunity(opportunity, profile);
     return applicationJson({
       hasStartup: true,
       application,
+      opportunity,
       destination: canPrepare ? destination : null,
       fit: assessOpportunity(opportunity, profile),
       preparation: canPrepare && profile
@@ -50,6 +54,7 @@ export function POST(request: Request, context: Context) {
 
     let opportunity: string | null = null;
     let url: string | null = null;
+    const catalogVersion = isApplicationUuid(body.catalogVersion) ? body.catalogVersion : null;
     if (change.action === "approve" || change.action === "rebind") {
       const record = await db.rpc("get_funding_application_by_id", { p_owner: owner, p_application_id: id });
       if (record.error) return applicationResult(record, "detail");
@@ -63,8 +68,9 @@ export function POST(request: Request, context: Context) {
         opportunity = application.opportunity_slug;
         url = change.destinationUrl;
       } else {
-        const destination = getApplicationDestinationForOpportunity(application.opportunity_slug);
-        const opportunityRecord = findOfficialOpportunity(application.opportunity_slug);
+        const catalog = await readPublishedCatalog(db);
+        const destination = getApplicationDestinationForOpportunity(application.opportunity_slug, Date.now(), catalog);
+        const opportunityRecord = findOfficialOpportunity(application.opportunity_slug, catalog);
         if (!destination || !opportunityRecord) return applicationJson({ error: "A current application destination is unavailable." }, 409);
         const { profile } = await readStartupProfile(db, owner);
         if (!canPrepareOpportunity(opportunityRecord, profile)) {
@@ -76,8 +82,8 @@ export function POST(request: Request, context: Context) {
         if (change.action === "approve" && body.profileRevision !== profile?.revision) {
           return applicationJson({ error: "Your startup profile changed. Reload the application and review the packet again." }, 409);
         }
-        if (destination.url !== change.destinationUrl) {
-          return applicationJson({ error: "The filing destination changed. Reload the application and review the current route." }, 409);
+        if (destination.url !== change.destinationUrl || !catalogVersion || destination.catalogVersion !== catalogVersion) {
+          return applicationJson({ error: "The published filing details changed. Reload the application and review the current source." }, 409);
         }
         opportunity = destination.slug;
         url = destination.url;
@@ -89,7 +95,7 @@ export function POST(request: Request, context: Context) {
         return applicationJson({ error: "Reload the application for the current startup profile." }, 400);
       }
 
-      return applicationResult(await db.rpc("approve_funding_application", {
+      return applicationResult(await db.rpc("approve_catalog_funding_application", {
         p_owner: owner,
         p_application_id: id,
         p_opportunity: opportunity,
@@ -98,7 +104,16 @@ export function POST(request: Request, context: Context) {
         p_request_id: change.requestId,
         p_content: change.content,
         p_profile_revision: body.profileRevision ?? null,
+        p_catalog_version: catalogVersion,
       }), "approve");
+    }
+
+    if (change.action === "rebind") {
+      return applicationResult(await db.rpc("rebind_catalog_funding_application", {
+        p_owner: owner, p_application_id: id, p_opportunity: opportunity, p_destination: url,
+        p_version: change.version, p_request_id: change.requestId, p_content: change.content,
+        p_catalog_version: catalogVersion,
+      }), "rebind");
     }
 
     return applicationResult(await db.rpc("change_funding_application", {

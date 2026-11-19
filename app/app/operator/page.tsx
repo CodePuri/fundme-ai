@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { PageShell } from "@/components/app/page-shell";
 import { isFundmeOperator } from "@/lib/applications/operator";
 
+import { CatalogOperatorConsole } from "./catalog";
 import { ApplicationOperatorConsole } from "./queue";
 import { EmailOperatorConsole } from "./email";
 
@@ -16,6 +17,7 @@ export default async function OperatorPage() {
       <h1 className="text-3xl font-semibold">Application operations</h1>
       <ApplicationOperatorConsole />
       <EmailOperatorConsole />
+      <CatalogOperatorConsole />
     </PageShell>
   );
 }

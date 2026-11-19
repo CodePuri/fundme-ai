@@ -46,7 +46,7 @@ import {
   proofWhyItems,
   storySteps,
 } from "./homepage-data";
-import { availabilityLabel, findOfficialOpportunity, getOpportunityAvailability } from "@/lib/opportunities/inventory";
+import { availabilityLabel, findOfficialOpportunity, getOpportunityAvailability, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { ProgramMark } from "./program-mark";
 
 /* ─── Local variants ─────────────────────────────────────────── */
@@ -862,8 +862,8 @@ function ProductProofSection() {
   );
 }
 
-function MatchedProgramsSection() {
-  const featured = ["y-combinator", "peak-xv-surge", "entrepreneur-first-bangalore"].flatMap((slug) => findOfficialOpportunity(slug) ?? []);
+function MatchedProgramsSection({ catalog }: { catalog: OfficialOpportunity[] }) {
+  const featured = ["y-combinator", "peak-xv-surge", "entrepreneur-first-bangalore"].flatMap((slug) => findOfficialOpportunity(slug, catalog) ?? []);
 
   return (
     <section className="scroll-mt-28 border-b border-[#e7ddd0] bg-[#fbf7f1] px-4 py-20 sm:px-6 xl:px-8" id="matched-programs">
@@ -1087,7 +1087,7 @@ function CinematicFooter() {
 
 /* ─── Assembled Homepage ────────────────────────────────────── */
 
-export function PublicHomepage() {
+export function PublicHomepage({ catalog }: { catalog: OfficialOpportunity[] }) {
   return (
     <main className="min-h-screen bg-[#eee3d6] text-[#171513]" data-theme="public">
       <Header />
@@ -1097,7 +1097,7 @@ export function PublicHomepage() {
         <StatsStrip />
         <HowItWorksSection />
         {/* <ProductProofSection /> temporarily disabled per UX conversion hierarchy pass */}
-        <MatchedProgramsSection />
+        <MatchedProgramsSection catalog={catalog} />
         <FAQSection />
       </div>
 

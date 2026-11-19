@@ -1,8 +1,17 @@
 import audit from "./official-inventory.json" with { type: "json" };
 
+export const opportunityKinds = ["accelerator", "grant", "fellowship", "cloud_credits", "incubator", "venture_fund", "challenge", "competition", "other"] as const;
+export const filingRoutes = ["web_portal", "web_form", "shared_web_form", "linked_form", "program_page", "account_portal", "call_portal", "call_guidelines", "partner_intake", "direct_outreach_or_referral", "unverified"] as const;
+
 export type Availability = "open" | "closed" | "unknown";
 export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
   firstPublishedAt?: string;
+  stale?: boolean;
+  cityTags?: string[];
+  nicheTags?: string[];
+  catalogVersion?: string;
+  catalogSeed?: boolean;
+  catalogProgramKey?: string;
   intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability; deadlineDate?: string };
 };
 
@@ -23,17 +32,21 @@ export function opportunityIdentity(opportunity: OfficialOpportunity) {
   return identifiers[opportunity.slug] ?? { slug: opportunity.slug, workflowSlug: opportunity.slug };
 }
 
-export function findOfficialOpportunity(slug: string) {
-  return officialOpportunities.find((opportunity) => {
+export function findOfficialOpportunity(slug: string, catalog: readonly OfficialOpportunity[] = officialOpportunities) {
+  return catalog.find((opportunity) => {
     const identity = opportunityIdentity(opportunity);
     return [opportunity.slug, identity.slug, identity.workflowSlug].includes(slug);
   }) ?? null;
 }
 
 export function getOpportunityAvailability(opportunity: OfficialOpportunity, now = Date.now()): Availability {
+  if (opportunity.stale) return "unknown";
   const checkedAt = Date.parse(opportunity.checkedAt);
   if (!Number.isFinite(checkedAt) || now < checkedAt) return "unknown";
   if (opportunity.intake.status !== "open") return opportunity.intake.status;
+
+  if (opportunity.intake.deadlineDate
+    && now >= Date.parse(`${opportunity.intake.deadlineDate}T00:00:00+05:30`) + 86_400_000) return "closed";
 
   // Expire even rolling windows after 30 days. A recorded recheck date can shorten that period.
   const freshnessLimit = checkedAt + 30 * 24 * 60 * 60 * 1000;

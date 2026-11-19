@@ -1,5 +1,6 @@
 import { isApplicationUuid } from "@/lib/applications/contract";
-import { getApplicationDestination } from "@/lib/applications/destinations";
+import { readPublishedCatalog } from "@/lib/opportunities/catalog-server";
+import { findOfficialOpportunity, opportunityIdentity } from "@/lib/opportunities/inventory";
 import { isFundmeOperator, parseOperatorAction } from "@/lib/applications/operator";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 
@@ -35,7 +36,13 @@ export function POST(request: Request) {
     const action = parseOperatorAction(await request.json().catch(() => null));
     if (!action) return applicationJson({ error: "Invalid operator action." }, 400);
     const { details, operation, requestId } = action;
-    if (operation === "pause" && (!("slug" in details) || typeof details.slug !== "string" || !getApplicationDestination(details.slug))) return applicationJson({ error: "Unknown destination." }, 404);
+    if (operation === "pause") {
+      const opportunity = "slug" in details && typeof details.slug === "string"
+        ? findOfficialOpportunity(details.slug, await readPublishedCatalog(db)) : null;
+      if (!opportunity || !("slug" in details) || opportunityIdentity(opportunity).slug !== details.slug) {
+        return applicationJson({ error: "Unknown destination." }, 404);
+      }
+    }
     return applicationResult(await db.rpc("run_application_operator_action", {
       p_actor: actor, p_request: requestId, p_operation: operation, p_details: details,
     }), "operator_action");

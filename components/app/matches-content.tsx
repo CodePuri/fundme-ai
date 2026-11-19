@@ -7,14 +7,14 @@ import { LoadingError, StartupRequired } from "@/components/application/persiste
 import { useApplicationLoad } from "@/components/application/use-application-api";
 import { OpportunityEvidence } from "@/components/startup-programs/opportunity-evidence";
 import { Panel, PanelDescription, PanelTitle } from "@/components/ui/panel";
-import { getOpportunityAvailability, officialOpportunities, opportunityIdentity } from "@/lib/opportunities/inventory";
+import { getOpportunityAvailability, opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { assessOpportunity, fitLabels } from "@/lib/opportunities/matching";
 import type { ProfileData } from "./startup-profile-content";
 
 export function MatchesContent() {
-  const { state, retry } = useApplicationLoad<ProfileData>("/profile");
+  const { state, retry } = useApplicationLoad<ProfileData & { catalog: OfficialOpportunity[] }>("/matches");
   const profile = state?.data?.profile;
-  const results = profile ? officialOpportunities.map((opportunity) => ({
+  const results = profile && state.data ? state.data.catalog.map((opportunity) => ({
     opportunity,
     fit: assessOpportunity(opportunity, profile),
     open: getOpportunityAvailability(opportunity) === "open",
