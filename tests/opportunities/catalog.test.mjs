@@ -43,22 +43,23 @@ test("calendar exposes upcoming sourced deadlines and excludes unverified window
   assert.equal(calendarOpportunities([record], "Chennai", "other", now).length, 0);
 });
 
+const publicationInput = {
+  slug: "reviewed-demo", name: "Reviewed Demo", kind: "grant", location: "India",
+  stage: "Prototype", eligibility: "India startup with a prototype",
+  sourceUrl: "https://example.org/official", destinationUrl: "https://example.org/apply",
+  checkedAt: "2026-11-19T12:00:00Z", deadlineDate: "2026-11-26", status: "open",
+  window: "The autumn round closes this month.", programKey: "reviewed-demo",
+  cycleKey: "autumn-round", excerpt: "The autumn round accepts applications from startups based in India.",
+  verified: true, niches: ["hard_tech"], cities: ["Bengaluru"],
+};
+
 test("publication requires explicit cycle evidence and a bounded dated window", async () => {
   const { parseCatalogPublication } = await import("../../lib/opportunities/publication.ts");
-  const entry = {
-    slug: "reviewed-demo", name: "Reviewed Demo", kind: "grant", location: "India",
-    stage: "Prototype", eligibility: "India startup with a prototype",
-    sourceUrl: "https://example.org/official", destinationUrl: "https://example.org/apply",
-    checkedAt: "2026-11-19T12:00:00Z", deadlineDate: "2026-11-26", status: "open",
-    window: "The autumn round closes this month.", programKey: "reviewed-demo",
-    cycleKey: "autumn-round", excerpt: "The autumn round accepts applications from startups based in India.",
-    verified: true, niches: ["hard_tech"], cities: ["Bengaluru"],
-  };
-  assert.equal(parseCatalogPublication(entry, now)?.record.intake.deadlineDate, "2026-11-26");
+  assert.equal(parseCatalogPublication(publicationInput, now)?.record.intake.deadlineDate, "2026-11-26");
   for (const patch of [
     { cycleKey: "" }, { verified: false }, { sourceUrl: "https://127.0.0.1/" }, { deadlineDate: "2026-11-31" },
     { checkedAt: "2026-10-01T12:00:00Z" }, { destinationUrl: "https://user:pass@example.org/apply" },
-  ]) assert.equal(parseCatalogPublication({ ...entry, ...patch }, now), null);
+  ]) assert.equal(parseCatalogPublication({ ...publicationInput, ...patch }, now), null);
 });
 
 
@@ -86,4 +87,37 @@ test("revised listings filter by published niche tags with prose fallback for un
   assert.deepEqual(search({ ...revised, nicheTags: ["deep_tech"] }, "Deeptech"), ["y-combinator"]);
   assert.deepEqual(search({ ...revised, nicheTags: ["deep_tech"], eligibility: "Applicants may collaborate with biotech labs." }, "Biotech"), []);
   assert.deepEqual(search({ ...revised, eligibility: "Open to biotech ventures." }, "Biotech"), ["y-combinator"]);
+});
+
+test("malformed deadline and recheck cutoffs cannot be cleared through JSON", async () => {
+  const { parseCatalogPublication } = await import("../../lib/opportunities/publication.ts");
+  for (const field of ["deadlineDate", "recheckBy"]) {
+    for (const value of [false, 0, null, [], {}]) {
+      assert.equal(parseCatalogPublication({ ...publicationInput, [field]: value }, now), null);
+    }
+    for (const value of ["", undefined]) {
+      const result = parseCatalogPublication({ ...publicationInput, [field]: value }, now);
+      assert.ok(result);
+      assert.equal(result.record.intake[field], undefined);
+    }
+  }
+});
+
+test("deadline-only edits keep the reaffirmed filing requirements and allow explicit withdrawal", async () => {
+  const { parseCatalogPublication } = await import("../../lib/opportunities/publication.ts");
+  const { delivery } = officialOpportunities.find(({ slug }) => slug === "karnataka-elevate-nxt");
+  const entry = { ...publicationInput, slug: "karnataka-elevate-nxt", deadlineDate: "2026-11-28" };
+  const editOptions = { requireDelivery: true };
+  const edited = parseCatalogPublication({ ...entry, delivery }, now, editOptions);
+  assert.equal(edited?.record.intake.deadlineDate, "2026-11-28");
+  assert.equal(edited?.record.delivery.signatoryRequirement, "application_affidavit_required");
+  assert.match(edited?.record.delivery.evidence ?? "", /Mandatory startup affidavit must be notarized/);
+  assert.equal(parseCatalogPublication(entry, now, editOptions), null);
+  assert.equal(parseCatalogPublication(entry, now)?.record.delivery.signatoryRequirement, "unknown");
+  const withdrawn = parseCatalogPublication({
+    ...entry,
+    delivery: { delegatedAutomation: "unknown", signatoryRequirement: "unknown", evidence: "" },
+  }, now, editOptions);
+  assert.equal(withdrawn?.record.delivery.signatoryRequirement, "unknown");
+  assert.doesNotMatch(withdrawn?.record.delivery.evidence ?? "", /affidavit/);
 });

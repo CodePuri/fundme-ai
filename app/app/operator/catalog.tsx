@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
-import { filingRoutes, opportunityIdentity, opportunityKinds, type OfficialOpportunity } from "@/lib/opportunities/inventory";
+import { filingRoutes, opportunityIdentity, opportunityKinds, signatoryRequirements, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { sectors } from "@/lib/opportunities/profile";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelTitle } from "@/components/ui/panel";
@@ -83,6 +83,11 @@ export function CatalogOperatorConsole() {
       niches: form.getAll("niches"),
       additionalSources: list("additionalSources"),
       applicantGeographies: list("applicantGeographies"),
+      delivery: {
+        delegatedAutomation: "unknown",
+        signatoryRequirement: form.get("signatoryRequirement"),
+        evidence: form.get("deliveryEvidence"),
+      },
     };
 
     await run(async () => {
@@ -192,10 +197,19 @@ export function CatalogOperatorConsole() {
               </select></label>
               <label className="grid gap-1 sm:col-span-2">Eligibility summary<textarea name="eligibility" className={inputClass} defaultValue={selected?.eligibility} required maxLength={3000} /></label>
               <label className="grid gap-1 sm:col-span-2">Application window summary<textarea name="window" className={inputClass} defaultValue={selected?.intake.window} required maxLength={1000} /></label>
+              <label className="grid gap-1">Official signing requirements
+                <select name="signatoryRequirement" className={inputClass} defaultValue={selected?.delivery.signatoryRequirement ?? "unknown"}>
+                  {Object.entries(signatoryRequirements).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 sm:col-span-2">Reviewed filing instructions and signing evidence
+                <textarea name="deliveryEvidence" className={inputClass} defaultValue={selected?.delivery.evidence} maxLength={3000} />
+                <span className="text-xs">To withdraw the signing requirement, select Unverified and clear the previous note.</span>
+              </label>
               <label className="grid gap-1 sm:col-span-2">Official evidence excerpt identifying the cycle and current terms<textarea name="excerpt" className={inputClass} required minLength={20} maxLength={4000} /></label>
               <label className="flex items-start gap-2 sm:col-span-2">
                 <input className="mt-1" name="verified" type="checkbox" required />
-                I reviewed the official source and confirmed this application cycle, filing route, eligibility and dates.
+                I reviewed the official source and confirmed this application cycle, filing route, eligibility, dates and signing requirements.
               </label>
               <Button type="submit" className="w-fit">Publish reviewed version</Button>
             </fieldset>

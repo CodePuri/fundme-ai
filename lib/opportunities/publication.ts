@@ -1,6 +1,6 @@
 import { isWorkflowSlug } from "../applications/contract.ts";
 import { isPublicWebsiteUrl } from "../ingestion/public-source.ts";
-import { filingRoutes, opportunityKinds, type OfficialOpportunity } from "./inventory.ts";
+import { filingRoutes, opportunityKinds, signatoryRequirements, type OfficialOpportunity } from "./inventory.ts";
 import { sectors } from "./profile.ts";
 
 function text(value: unknown, limit: number, minimum = 1): string | null {
@@ -19,7 +19,24 @@ function timestamp(value: unknown) {
   return Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 }
 
-export function parseCatalogPublication(value: unknown, now = Date.now()) {
+const unverifiedDelivery: OfficialOpportunity["delivery"] = {
+  delegatedAutomation: "unknown",
+  signatoryRequirement: "unknown",
+  evidence: "Preparation and founder-led filing. Delegated submission and signatory terms require separate verification.",
+};
+
+function parseDelivery(value: unknown, required: boolean): OfficialOpportunity["delivery"] | null {
+  if (value === undefined && !required) return unverifiedDelivery;
+  if (!value || typeof value !== "object") return null;
+  const { delegatedAutomation, signatoryRequirement, evidence } = value as Record<string, unknown>;
+  if (delegatedAutomation !== "unknown" || typeof signatoryRequirement !== "string"
+    || !Object.hasOwn(signatoryRequirements, signatoryRequirement)) return null;
+  const reviewedEvidence = text(evidence, 3000);
+  if (!reviewedEvidence && (evidence !== "" || signatoryRequirement !== "unknown")) return null;
+  return { delegatedAutomation, signatoryRequirement, evidence: reviewedEvidence ?? unverifiedDelivery.evidence };
+}
+
+export function parseCatalogPublication(value: unknown, now = Date.now(), { requireDelivery = false } = {}) {
   if (!value || typeof value !== "object") return null;
   const fields = value as Record<string, unknown>;
   const { slug, programKey, cycleKey, status, kind } = fields;
@@ -30,18 +47,19 @@ export function parseCatalogPublication(value: unknown, now = Date.now()) {
   const checkedAt = timestamp(fields.checkedAt);
   const sourceUrl = isPublicWebsiteUrl(fields.sourceUrl);
   const destination = fields.destinationUrl ? isPublicWebsiteUrl(fields.destinationUrl) : null;
-  const deadlineDate = fields.deadlineDate ? date(fields.deadlineDate) : undefined;
-  const recheckBy = fields.recheckBy ? timestamp(fields.recheckBy) : undefined;
+  const deadlineDate = fields.deadlineDate === undefined || fields.deadlineDate === "" ? undefined : date(fields.deadlineDate);
+  const recheckBy = fields.recheckBy === undefined || fields.recheckBy === "" ? undefined : timestamp(fields.recheckBy);
   const name = text(fields.name, 160);
   const location = text(fields.location, 300);
   const stage = text(fields.stage, 300);
   const eligibility = text(fields.eligibility, 3000);
   const window = text(fields.window, 1000);
   const excerpt = text(fields.excerpt, 4000, 20);
+  const delivery = parseDelivery(fields.delivery, requireDelivery);
   if (!checkedAt || Date.parse(checkedAt) > now || Date.parse(checkedAt) < now - 30 * 86_400_000
     || !sourceUrl || ((fields.destinationUrl || status === "open") && !destination)
     || deadlineDate === null || recheckBy === null || (recheckBy && Date.parse(recheckBy) <= Date.parse(checkedAt))
-    || !name || !location || !stage || !eligibility || !window || !excerpt) return null;
+    || !name || !location || !stage || !eligibility || !window || !excerpt || !delivery) return null;
 
   const cities = fields.cities;
   const niches = fields.niches;
@@ -67,10 +85,7 @@ export function parseCatalogPublication(value: unknown, now = Date.now()) {
       route: String(route), url: destination ?? "",
       status, window, deadlineDate, recheckBy,
     },
-    delivery: {
-      delegatedAutomation: "unknown", signatoryRequirement: "unknown",
-      evidence: "Preparation and founder-led filing. Delegated submission and signatory terms require separate verification.",
-    },
+    delivery,
   };
   return { record, evidence: { programKey, cycleKey, reviewedAt: checkedAt, excerpt, sourceUrl } };
 }

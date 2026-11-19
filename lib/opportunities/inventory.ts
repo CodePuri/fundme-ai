@@ -3,6 +3,12 @@ import audit from "./official-inventory.json" with { type: "json" };
 export const opportunityKinds = ["accelerator", "grant", "fellowship", "cloud_credits", "incubator", "venture_fund", "challenge", "competition", "other"] as const;
 export const filingRoutes = ["web_portal", "web_form", "shared_web_form", "linked_form", "program_page", "account_portal", "call_portal", "call_guidelines", "partner_intake", "direct_outreach_or_referral", "unverified"] as const;
 
+export const signatoryRequirements = {
+  unknown: "Unverified",
+  award_agreement_required: "Award agreement required",
+  application_affidavit_required: "Application affidavit required",
+} as const;
+
 export type Availability = "open" | "closed" | "unknown";
 export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
   firstPublishedAt?: string;

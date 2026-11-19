@@ -29,8 +29,8 @@ export function POST(request: Request) {
 
     const args = { p_actor: actor, p_request: body.requestId, p_slug: body.slug, p_expected: body.version };
     if (body.action === "publish") {
-      const publication = parseCatalogPublication(body.publication);
-      if (!publication) return applicationJson({ error: "Review the official evidence, cycle, dates and filing links before publishing." }, 400);
+      const publication = parseCatalogPublication(body.publication, Date.now(), { requireDelivery: body.version !== null });
+      if (!publication) return applicationJson({ error: "Review the official evidence, cycle, dates, filing links and signing requirements before publishing." }, 400);
       const { record, evidence } = publication;
       if (opportunityIdentity(record).slug !== body.slug) {
         return applicationJson({ error: "Use the canonical identifier of the reviewed cycle." }, 400);
