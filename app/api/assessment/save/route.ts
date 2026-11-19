@@ -58,6 +58,48 @@ async function sendFirstSaveEmail(params: {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isOptionalText(value: unknown): value is string | null | undefined {
+  return value == null || (typeof value === "string" && !value.includes("\0"));
+}
+
+function normalizeDirectAssessment(session: GrillSession, userName: string | null) {
+  const { input, report } = session;
+  if (!isRecord(input) || !isRecord(report)) return null;
+
+  const { founderName, startupName, websiteUrl } = input;
+  const { readinessScore, verdict } = report;
+  if (!isOptionalText(founderName) || !isOptionalText(startupName) || !isOptionalText(websiteUrl)
+    || !isOptionalText(verdict)
+    || (readinessScore != null && (!Number.isInteger(readinessScore)
+      || readinessScore < -2_147_483_648 || readinessScore > 2_147_483_647))) {
+    return null;
+  }
+
+  const plainText = (value?: string | null) => value?.replace(/[\r\n]+/g, " ").trim();
+  const normalizedInput = {
+    ...input,
+    founderName: plainText(founderName) || plainText(userName) || "Founder",
+    startupName: plainText(startupName) || "Your startup",
+  };
+  const normalizedReport = {
+    ...report,
+    readinessScore: readinessScore ?? 0,
+    verdict: plainText(verdict) || "Pending Assessment",
+  };
+
+  return {
+    founderName: normalizedInput.founderName,
+    startupName: normalizedInput.startupName,
+    websiteUrl: websiteUrl || null,
+    report: normalizedReport,
+    rawSession: { ...session, input: normalizedInput, report: normalizedReport },
+  };
+}
+
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
@@ -82,6 +124,13 @@ export async function POST(req: Request) {
     };
 
     const claimToken = body.claimToken?.trim();
+    const hasDirectReport = body.session?.report != null;
+    const directAssessment = body.session && hasDirectReport
+      ? normalizeDirectAssessment(body.session, userName)
+      : null;
+    if (hasDirectReport && !directAssessment) {
+      return NextResponse.json({ ok: false, error: "Invalid assessment report or startup details." }, { status: 400 });
+    }
 
     // If claimToken provided, link existing assessment
     if (claimToken) {
@@ -97,7 +146,7 @@ export async function POST(req: Request) {
         if (!(failure instanceof AssessmentClaimError)) {
           return NextResponse.json({ ok: false, error: "Assessment claim is temporarily unavailable." }, { status: 503 });
         }
-        if (!failure.tokenMissing || !body.session?.report) {
+        if (!failure.tokenMissing || !directAssessment) {
           return NextResponse.json({ ok: false, error: failure.message }, { status: 400 });
         }
       }
@@ -127,22 +176,13 @@ export async function POST(req: Request) {
       }
     }
 
-    // Direct save if session provided
-    if (body.session && body.session.report) {
-      const session = body.session;
-      const report = session.report;
-      if (!report) {
-        return NextResponse.json({ ok: false, error: "Missing assessment report." }, { status: 400 });
-      }
-      const effectiveToken = claimToken || session.claimToken || `claim-${userId}-${Date.now()}`;
+    if (directAssessment) {
+      const { founderName, startupName, report, rawSession } = directAssessment;
+      const effectiveToken = claimToken || rawSession.claimToken || `claim-${userId}-${Date.now()}`;
       const saved = await saveAssessmentToDatabase({
+        ...directAssessment,
         claimToken: effectiveToken,
         clerkUserId: userId,
-        founderName: session.input.founderName || userName || "Founder",
-        startupName: session.input.startupName || "Your startup",
-        websiteUrl: session.input.websiteUrl || null,
-        report,
-        rawSession: session,
       });
       if (body.referralCode || effectiveToken) {
         await recordReferralSignup({ referralCode: body.referralCode, clerkUserId: userId, claimToken: effectiveToken });
@@ -158,8 +198,8 @@ export async function POST(req: Request) {
           assessmentId: saved.id,
           clerkUserId: userId,
           userEmail,
-          founderName: session.input.founderName || userName || "Founder",
-          startupName: session.input.startupName || "Your startup",
+          founderName,
+          startupName,
           readinessScore: report.readinessScore,
           verdict: report.verdict,
         });

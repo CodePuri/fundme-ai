@@ -32,6 +32,8 @@ test("both assessment save paths email only the verified primary and link to the
   let assessmentId;
   let claimFailure;
   const savedTokens = [];
+  const savedAssessments = [];
+  const dispatches = [];
   let owner = "test-owner";
   const secondary = { emailAddress: "secondary@example.test", verification: { status: "verified" } };
   const primary = { emailAddress: "primary@example.test", verification: { status: "verified" } };
@@ -52,14 +54,17 @@ test("both assessment save paths email only the verified primary and link to the
       assessmentId = "claimed-assessment";
       return { assessmentId, assessment: { startup_name: "Fixture", readiness_score: 70 } };
     },
-    saveAssessmentToDatabase({ claimToken, clerkUserId }) {
+    saveAssessmentToDatabase(input) {
+      const { claimToken, clerkUserId } = input;
       assert.equal(clerkUserId, owner);
       savedTokens.push(claimToken);
+      savedAssessments.push(input);
       assessmentId = "direct-assessment";
       return { id: assessmentId, ok: true };
     },
     getDatabase: () => ({
       begin_fundme_assessment_email(args) {
+        dispatches.push(args);
         assert.equal(args.p_id, assessmentId);
         assert.equal(args.p_owner, owner);
         return { data: "synthetic-dispatch" };
@@ -146,4 +151,31 @@ test("both assessment save paths email only the verified primary and link to the
   assert.equal((await save(claim)).status, 400);
   assert.equal((await save({ ...direct, ...claim })).status, 200);
   assert.deepEqual(savedTokens.slice(previousSaves), [claim.claimToken]);
+
+  process.env.NEXT_PUBLIC_APP_URL = "https://fundme.example.test";
+  await t.test("incomplete direct saves persist and email the same defaults", async () => {
+    const incomplete = await save({ session: { input: {}, report: {} } });
+    assert.equal(incomplete.status, 200);
+    assert.equal(savedAssessments.at(-1).founderName, "Founder");
+    assert.equal(savedAssessments.at(-1).startupName, "Your startup");
+    assert.deepEqual(savedAssessments.at(-1).report, { readinessScore: 0, verdict: "Pending Assessment" });
+    assert.deepEqual(savedAssessments.at(-1).rawSession.report, savedAssessments.at(-1).report);
+    assert.equal(requests.at(-1).subject, "Your FundMe Funding Readiness Diagnosis (0/100) — Your startup");
+    assert.match(requests.at(-1).textContent, /^Hi Founder,[\s\S]+Readiness Score: 0\/100\nVerdict: Pending Assessment\n/);
+  });
+
+  await t.test("invalid email fields are rejected before any save, claim or dispatch", async () => {
+    const counts = [savedAssessments.length, claimed.length, dispatches.length, requests.length];
+    const invalidSessions = [
+      { input: {}, report: { verdict: { label: "Invalid" } } },
+      { input: {}, report: { readinessScore: "70" } },
+      { input: { startupName: [] }, report: {} },
+    ];
+    for (const session of invalidSessions) {
+      const invalid = { session };
+      assert.equal((await save(invalid)).status, 400);
+      assert.equal((await save({ ...invalid, ...claim })).status, 400);
+      assert.deepEqual([savedAssessments.length, claimed.length, dispatches.length, requests.length], counts);
+    }
+  });
 });
