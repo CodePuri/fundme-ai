@@ -5,10 +5,12 @@ CREATE TABLE public.fundme_email_preferences (
   city text NOT NULL DEFAULT '' CHECK (char_length(city) <= 80),
   niche text NOT NULL DEFAULT '' CHECK (char_length(niche) <= 40),
   deadline_days integer NOT NULL DEFAULT 7 CHECK (deadline_days IN (3, 7, 14, 30)),
+  recipient_hash text CHECK (recipient_hash ~ '^[a-f0-9]{64}$'),
   alerts_consent uuid,
   newsletter_consent uuid,
   scanned_on date,
-  updated_at timestamptz NOT NULL DEFAULT now()
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (recipient_hash IS NOT NULL OR (alerts_consent IS NULL AND newsletter_consent IS NULL))
 );
 CREATE INDEX fundme_email_preferences_scan ON public.fundme_email_preferences(scanned_on NULLS FIRST, owner)
   WHERE alerts_consent IS NOT NULL OR newsletter_consent IS NOT NULL;
@@ -64,16 +66,19 @@ GRANT SELECT, INSERT ON public.fundme_email_suppression TO service_role;
 GRANT INSERT ON public.fundme_email_operator_audit TO service_role;
 
 CREATE FUNCTION public.save_fundme_email_preferences(
-  p_owner text, p_city text, p_niche text, p_days int, p_alerts bool, p_newsletter bool
+  p_owner text, p_city text, p_niche text, p_days int, p_alerts bool, p_newsletter bool, p_recipient_hash text
 ) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
   INSERT INTO public.fundme_email_preferences AS prefs
-    (owner, city, niche, deadline_days, alerts_consent, newsletter_consent)
-  VALUES (p_owner, p_city, p_niche, p_days,
+    (owner, city, niche, deadline_days, recipient_hash, alerts_consent, newsletter_consent)
+  VALUES (p_owner, p_city, p_niche, p_days, p_recipient_hash,
     CASE WHEN p_alerts THEN gen_random_uuid() END,
     CASE WHEN p_newsletter THEN gen_random_uuid() END)
   ON CONFLICT (owner) DO UPDATE SET city = excluded.city, niche = excluded.niche, deadline_days = excluded.deadline_days,
-    alerts_consent = CASE WHEN p_alerts THEN coalesce(prefs.alerts_consent, excluded.alerts_consent) END,
-    newsletter_consent = CASE WHEN p_newsletter THEN coalesce(prefs.newsletter_consent, excluded.newsletter_consent) END,
+    alerts_consent = CASE WHEN prefs.recipient_hash = excluded.recipient_hash AND p_alerts
+      THEN coalesce(prefs.alerts_consent, excluded.alerts_consent) ELSE excluded.alerts_consent END,
+    newsletter_consent = CASE WHEN prefs.recipient_hash = excluded.recipient_hash AND p_newsletter
+      THEN coalesce(prefs.newsletter_consent, excluded.newsletter_consent) ELSE excluded.newsletter_consent END,
+    recipient_hash = excluded.recipient_hash,
     updated_at = clock_timestamp(), scanned_on = NULL
   RETURNING to_jsonb(prefs);
 $$;
@@ -93,6 +98,29 @@ END;
 $$;
 CREATE UNIQUE INDEX fundme_email_alert_consent ON public.fundme_email_preferences(alerts_consent) WHERE alerts_consent IS NOT NULL;
 CREATE UNIQUE INDEX fundme_email_newsletter_consent ON public.fundme_email_preferences(newsletter_consent) WHERE newsletter_consent IS NOT NULL;
+
+CREATE FUNCTION public.queue_fundme_email_updates(p_owner text, p_preferences_at timestamptz, p_jobs jsonb)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE prefs public.fundme_email_preferences%ROWTYPE; queued integer;
+BEGIN
+  SELECT * INTO prefs FROM public.fundme_email_preferences WHERE owner = p_owner FOR SHARE;
+  IF NOT FOUND OR prefs.updated_at IS DISTINCT FROM p_preferences_at OR prefs.recipient_hash IS NULL THEN RETURN 0; END IF;
+  INSERT INTO public.fundme_email_jobs AS existing (owner, kind, event_key, consent)
+    SELECT p_owner, jobs.kind, jobs.key,
+      CASE WHEN jobs.kind = 'newsletter' THEN prefs.newsletter_consent ELSE prefs.alerts_consent END
+    FROM (SELECT DISTINCT kind, key FROM jsonb_to_recordset(p_jobs) AS proposed(kind text, key text) LIMIT 64) jobs
+    WHERE (jobs.kind = 'newsletter' AND prefs.newsletter_consent IS NOT NULL)
+      OR (jobs.kind IN ('deadline', 'new_opportunity') AND prefs.alerts_consent IS NOT NULL)
+    ORDER BY jobs.kind, jobs.key
+  ON CONFLICT (owner, kind, event_key) DO UPDATE SET consent = excluded.consent,
+    state = 'queued', attempts = 0, lease = NULL, lease_until = NULL, available_at = now(),
+    provider_id = NULL, email_hash = NULL, failure = NULL
+    WHERE existing.consent IS DISTINCT FROM excluded.consent
+      AND existing.state IN ('queued', 'leased', 'skipped', 'dead');
+  GET DIAGNOSTICS queued = ROW_COUNT;
+  RETURN queued;
+END;
+$$;
 
 CREATE FUNCTION public.claim_fundme_email_jobs(p_limit int)
 RETURNS SETOF public.fundme_email_jobs LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
@@ -125,18 +153,21 @@ CREATE FUNCTION public.transition_fundme_email_job(
 ) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE j public.fundme_email_jobs%ROWTYPE; prefs public.fundme_email_preferences%ROWTYPE;
 BEGIN
+  -- Queueing and dispatch both lock preferences before the job.
+  IF p_state = 'dispatching' THEN
+    SELECT p.* INTO prefs FROM public.fundme_email_preferences p
+      JOIN public.fundme_email_jobs job ON job.owner = p.owner
+      WHERE job.id = p_id AND job.consent IS NOT NULL FOR SHARE OF p;
+  END IF;
   SELECT * INTO j FROM public.fundme_email_jobs WHERE id = p_id AND lease = p_lease
     AND lease_until > now() AND state IN ('leased', 'dispatching') FOR UPDATE;
   IF NOT FOUND THEN RETURN false; END IF;
   IF p_state = 'dispatching' THEN
     IF j.state <> 'leased' OR p_email_hash IS NULL THEN RETURN false; END IF;
-    IF j.consent IS NOT NULL THEN
-      SELECT * INTO prefs FROM public.fundme_email_preferences WHERE owner = j.owner FOR SHARE;
-    END IF;
     PERFORM pg_advisory_xact_lock(hashtextextended(p_email_hash, 817));
     IF EXISTS (SELECT 1 FROM public.fundme_email_suppression WHERE email_hash = p_email_hash)
-      OR (j.consent IS NOT NULL AND j.consent IS DISTINCT FROM
-        CASE WHEN j.kind = 'newsletter' THEN prefs.newsletter_consent ELSE prefs.alerts_consent END) THEN
+      OR (j.consent IS NOT NULL AND (prefs.recipient_hash IS DISTINCT FROM p_email_hash OR j.consent IS DISTINCT FROM
+        CASE WHEN j.kind = 'newsletter' THEN prefs.newsletter_consent ELSE prefs.alerts_consent END)) THEN
       UPDATE public.fundme_email_jobs SET state = 'skipped', failure = 'consent_or_suppression',
         lease = NULL, lease_until = NULL WHERE id = p_id;
       RETURN false;
@@ -315,7 +346,8 @@ CREATE TRIGGER fundme_email_subscription AFTER UPDATE OF status ON public.fundme
 CREATE TRIGGER fundme_email_low_credit AFTER UPDATE OF consumed_at ON public.application_credit_entitlements
   FOR EACH ROW EXECUTE FUNCTION public.capture_fundme_email_event();
 
-REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool),
+REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text),
+  public.queue_fundme_email_updates(text, timestamptz, jsonb),
   public.begin_fundme_assessment_email(uuid, text, text),
   public.finish_fundme_assessment_email(uuid, uuid, text, text),
   public.record_fundme_assessment_email_webhook(uuid, uuid, text, text, text),
@@ -323,7 +355,8 @@ REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, in
   public.record_fundme_email_webhook(uuid, text, text, text), public.retry_fundme_email_job(text, uuid, uuid),
   public.transition_fundme_email_job(uuid, uuid, text, text, text, text, timestamptz), public.capture_fundme_email_event()
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool),
+GRANT EXECUTE ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text),
+  public.queue_fundme_email_updates(text, timestamptz, jsonb),
   public.begin_fundme_assessment_email(uuid, text, text),
   public.finish_fundme_assessment_email(uuid, uuid, text, text),
   public.record_fundme_assessment_email_webhook(uuid, uuid, text, text, text),

@@ -1,5 +1,5 @@
 import { sendAssessmentSavedEmail } from "@/lib/email/brevo";
-import { recipientHash } from "@/lib/email/security";
+import { configuredEmailOrigin, recipientHash, verifiedPrimaryEmail } from "@/lib/email/security";
 import { recordReferralSignup } from "@/lib/analytics/referrals";
 import { logAnalyticsEvent } from "@/lib/analytics/events";
 import { auth, currentUser } from "@clerk/nextjs/server";
@@ -19,9 +19,9 @@ async function sendFirstSaveEmail(params: {
   startupName: string;
   readinessScore: number;
   verdict: string;
-  workspaceUrl: string;
 }) {
-  if (!params.userEmail) return;
+  const origin = configuredEmailOrigin();
+  if (!params.userEmail || !origin) return;
 
   try {
     const db = getSupabaseAdmin();
@@ -36,7 +36,7 @@ async function sendFirstSaveEmail(params: {
       startupName: params.startupName,
       readinessScore: params.readinessScore,
       verdict: params.verdict,
-      workspaceUrl: params.workspaceUrl,
+      workspaceUrl: new URL("/app/preview", origin).href,
     }, {
       assessmentId: params.assessmentId,
       correlation: `fundme-assessment:${params.assessmentId}:${claim.data}`,
@@ -68,9 +68,11 @@ export async function POST(req: Request) {
     let userName: string | null = null;
     try {
       const user = await currentUser();
-      userEmail = user?.emailAddresses?.[0]?.emailAddress ?? null;
+      userEmail = user?.id === userId ? verifiedPrimaryEmail(user)?.emailAddress ?? null : null;
       userName = [user?.firstName, user?.lastName].filter(Boolean).join(" ") || null;
-    } catch {}
+    } catch {
+      // The assessment still saves when Clerk cannot resolve an email address.
+    }
 
     const body = await req.json() as {
       claimToken?: string;
@@ -79,10 +81,6 @@ export async function POST(req: Request) {
     };
 
     const claimToken = body.claimToken?.trim();
-
-    const host = req.headers.get("host") || "";
-    const proto = req.headers.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
-    const baseUrl = proto && host ? `${proto}://${host}` : (process.env.NEXT_PUBLIC_APP_URL || "https://tryfundme.in");
 
     // If claimToken provided, link existing assessment
     if (claimToken) {
@@ -112,14 +110,13 @@ export async function POST(req: Request) {
             startupName: result.assessment?.startup_name || "Your startup",
             readinessScore: result.assessment?.readiness_score || 0,
             verdict: result.assessment?.verdict || "Funding Readiness Assessment Saved",
-            workspaceUrl: `${baseUrl}/app/preview?claim_token=${claimToken}`,
           });
         }
         return NextResponse.json({ ok: true, success: true, assessmentId: result.assessmentId });
-      } catch (claimErr: any) {
+      } catch (claimErr) {
         // If assessment wasn't found by claim token but session is supplied, create directly
         if (!body.session || !body.session.report) {
-          return NextResponse.json({ ok: false, error: claimErr?.message || "Failed to claim assessment." }, { status: 400 });
+          return NextResponse.json({ ok: false, error: claimErr instanceof Error ? claimErr.message : "Failed to claim assessment." }, { status: 400 });
         }
       }
     }
@@ -159,15 +156,14 @@ export async function POST(req: Request) {
           startupName: session.input.startupName || "Your startup",
           readinessScore: report.readinessScore,
           verdict: report.verdict,
-          workspaceUrl: `${baseUrl}/app/preview?claim_token=${effectiveToken}`,
         });
       }
       return NextResponse.json({ ok: true, success: true, assessmentId: saved.id });
     }
 
     return NextResponse.json({ ok: false, error: "Missing claimToken or session data." }, { status: 400 });
-  } catch (err: any) {
+  } catch (err) {
     console.error("Error in /api/assessment/save:", err);
-    return NextResponse.json({ ok: false, error: err?.message || "Failed to save assessment." }, { status: 500 });
+    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : "Failed to save assessment." }, { status: 500 });
   }
 }

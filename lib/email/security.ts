@@ -32,3 +32,15 @@ export function readEmailUnsubscribeToken(token: string, secret: string | undefi
     || !equal(token, emailUnsubscribeToken(consent, scope, secret))) return null;
   return { scope, consent };
 }
+
+export function configuredEmailOrigin() {
+  const origin = URL.parse(process.env.NEXT_PUBLIC_APP_URL ?? "");
+  return origin?.protocol === "https:" && origin.href === `${origin.origin}/` ? origin : null;
+}
+
+type PrimaryEmail = { emailAddress: string; verification?: { status: string | null } | null };
+
+export function verifiedPrimaryEmail<T extends PrimaryEmail>(user: { primaryEmailAddress?: T | null } | null): T | null {
+  const address = user?.primaryEmailAddress;
+  return address?.verification?.status === "verified" ? address : null;
+}

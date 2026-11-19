@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import test from "node:test";
 
 import { digestOpportunities, emailSchedule, updateJobs } from "../../lib/email/digest.ts";
+import { officialOpportunities } from "../../lib/opportunities/inventory.ts";
 import { defaultEmailPreferences, parseEmailPreferences } from "../../lib/email/preferences.ts";
 import { authorizedEmailRequest, emailUnsubscribeToken, readEmailUnsubscribeToken } from "../../lib/email/security.ts";
 
@@ -65,7 +66,7 @@ async function sql(statement) {
 const owner = `email_test_${randomUUID()}`;
 const other = `email_test_${randomUUID()}`;
 const call = (query) => sql(`SET ROLE service_role; SELECT ${query};`);
-const save = (actor, alerts, newsletter) => `public.save_fundme_email_preferences('${actor}', 'Bengaluru', 'hard_tech', 7, ${alerts}, ${newsletter})`;
+const save = (actor, alerts, newsletter, mailbox = hash) => `public.save_fundme_email_preferences('${actor}', 'Bengaluru', 'hard_tech', 7, ${alerts}, ${newsletter}, '${mailbox}')`;
 const hash = randomBytes(32).toString("hex");
 const state = (id) => call(`state FROM public.fundme_email_jobs WHERE id = '${id}'`);
 
@@ -143,4 +144,77 @@ test("first-save dispatch deduplicates concurrent sends without changing the del
   assert.equal(await call(`public.finish_fundme_assessment_email('${id}', '${attempt}', 'refused', NULL)`), "f");
   assert.equal(await call(`${begin} IS NULL`), "t");
   assert.equal(await sql(`SELECT first_save_email_provider_id FROM public.assessments WHERE id = '${id}';`), "test-id");
+});
+
+test("checking old evidence does not republish a listing", () => {
+  const listing = officialOpportunities.find((item) => item.slug === "entrepreneur-first-bangalore");
+  assert.ok(listing);
+  const reviewed = { ...listing, checkedAt: "2026-11-30T08:00:00Z" };
+  for (const [published, expected] of [
+    ["2026-11-01T08:00:00Z", false],
+    ["2026-11-29T08:00:00Z", true],
+    ["2026-12-02T08:00:00Z", false],
+    [undefined, false],
+  ]) {
+    const [item] = digestOpportunities(optedIn, profile, date, [{ ...reviewed, firstPublishedAt: published }]);
+    assert.equal(item?.isNew, expected);
+  }
+});
+
+test("local PostgreSQL binds queued consent to the mailbox and requeues only unsent obsolete generations", { skip: !socket }, async () => {
+  const actor = `email_consent_${randomUUID()}`;
+  const mailboxA = randomBytes(32).toString("hex");
+  const mailboxB = randomBytes(32).toString("hex");
+  const prefs = async () => JSON.parse(await call(`to_jsonb(p) FROM public.fundme_email_preferences p WHERE owner = '${actor}'`));
+  const queue = (version, keys) => call(`public.queue_fundme_email_updates('${actor}', '${version}', '${JSON.stringify(keys.map((key) => ({ kind: "newsletter", key })))}')`);
+  const job = async (key) => JSON.parse(await call(`to_jsonb(j) FROM public.fundme_email_jobs j WHERE owner = '${actor}' AND event_key = '${key}'`));
+
+  await call(save(actor, true, true, mailboxA));
+  const original = await prefs();
+  const keys = ["mailbox", "withdrawn", "sent", "unknown", "dispatching", "leased"];
+  assert.equal(await queue(original.updated_at, keys), "6");
+  assert.equal(await queue(original.updated_at, keys), "0");
+  const current = await job("mailbox");
+  const lease = randomUUID();
+  await sql(`UPDATE public.fundme_email_jobs SET state = 'leased', lease = '${lease}', lease_until = now() + interval '1 minute'
+    WHERE id = '${current.id}';`);
+  assert.equal(await call(`public.transition_fundme_email_job('${current.id}', '${lease}', 'dispatching', NULL, NULL, '${mailboxB}', '${original.updated_at}')`), "f");
+  assert.equal(await state(current.id), "skipped");
+  await sql(`UPDATE public.fundme_email_jobs SET state = event_key,
+    lease = CASE WHEN event_key IN ('dispatching','leased') THEN gen_random_uuid() END,
+    lease_until = CASE WHEN event_key IN ('dispatching','leased') THEN now() + interval '1 minute' END
+    WHERE owner = '${actor}' AND event_key IN ('sent','unknown','dispatching','leased');`);
+  const obsoleteLease = await job("leased");
+
+  await call(save(actor, true, false, mailboxA));
+  await call(save(actor, true, true, mailboxA));
+  const reopt = await prefs();
+  assert.equal(reopt.alerts_consent, original.alerts_consent);
+  assert.notEqual(reopt.newsletter_consent, original.newsletter_consent);
+  assert.equal(await queue(original.updated_at, keys), "0");
+  assert.equal(await queue(reopt.updated_at, keys), "3");
+  assert.equal(await call(`public.transition_fundme_email_job('${obsoleteLease.id}', '${obsoleteLease.lease}', 'dispatching', NULL, NULL, '${mailboxA}', '${reopt.updated_at}')`), "f");
+  for (const key of ["mailbox", "withdrawn", "leased"]) {
+    const requeued = await job(key);
+    assert.equal(requeued.consent, reopt.newsletter_consent);
+    assert.equal(requeued.state, "queued");
+    assert.equal(requeued.attempts, 0);
+  }
+  for (const key of ["sent", "unknown", "dispatching"]) {
+    const preserved = await job(key);
+    assert.equal(preserved.consent, original.newsletter_consent);
+    assert.equal(preserved.state, key);
+  }
+
+  await call(save(actor, true, true, mailboxB));
+  const changed = await prefs();
+  assert.equal(changed.recipient_hash, mailboxB);
+  assert.notEqual(changed.alerts_consent, reopt.alerts_consent);
+  assert.notEqual(changed.newsletter_consent, reopt.newsletter_consent);
+  assert.equal(await call(`public.unsubscribe_fundme_email('${reopt.newsletter_consent}', 'newsletter')`), "f");
+  assert.equal(await queue(changed.updated_at, keys), "3");
+  const rebound = await job("mailbox");
+  await sql(`UPDATE public.fundme_email_jobs SET state = 'leased', lease = '${lease}', lease_until = now() + interval '1 minute'
+    WHERE id = '${rebound.id}';`);
+  assert.equal(await call(`public.transition_fundme_email_job('${rebound.id}', '${lease}', 'dispatching', NULL, NULL, '${mailboxB}', '${changed.updated_at}')`), "t");
 });

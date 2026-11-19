@@ -2,10 +2,11 @@ import audit from "./official-inventory.json" with { type: "json" };
 
 export type Availability = "open" | "closed" | "unknown";
 export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
+  firstPublishedAt?: string;
   intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability; deadlineDate?: string };
 };
 
-export const officialOpportunities = audit.records as OfficialOpportunity[];
+export const officialOpportunities = audit.records.map((record) => ({ firstPublishedAt: audit.firstPublishedAt, ...record })) as OfficialOpportunity[];
 export const inventoryDate = audit.calendarDate;
 
 const identifiers: Record<string, { slug: string; workflowSlug: string }> = {

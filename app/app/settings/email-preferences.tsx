@@ -10,6 +10,7 @@ import { sectors } from "@/lib/opportunities/profile";
 
 export function EmailPreferencesSettings() {
   const [prefs, setPrefs] = useState<EmailPreferences | null>(null);
+  const [recipientRevision, setRecipientRevision] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -18,9 +19,11 @@ export function EmailPreferencesSettings() {
     async function load() {
       try {
         const response = await fetch("/api/email/preferences", { signal: controller.signal });
-        const current = parseEmailPreferences(await response.json());
+        const body = await response.json();
+        const current = parseEmailPreferences(body);
         if (!response.ok || !current) throw new Error("Preferences unavailable.");
         setPrefs(current);
+        setRecipientRevision(body.recipientRevision ?? null);
       } catch {
         if (!controller.signal.aborted) setMessage("Email preferences are temporarily unavailable.");
       }
@@ -35,11 +38,17 @@ export function EmailPreferencesSettings() {
     setMessage("");
     try {
       const response = await fetch("/api/email/preferences", {
-        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(prefs),
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...prefs, recipientRevision }),
       });
-      const saved = parseEmailPreferences(await response.json());
+      const body = await response.json();
+      if (response.status === 409) {
+        setMessage(body.error);
+        return;
+      }
+      const saved = parseEmailPreferences(body);
       if (!response.ok || !saved) throw new Error("Save failed.");
       setPrefs(saved);
+      setRecipientRevision(body.recipientRevision ?? null);
       setMessage("Preferences saved.");
     } catch {
       setMessage("Could not save your preferences. Try again.");
@@ -78,13 +87,14 @@ export function EmailPreferencesSettings() {
                 </select>
               </label>
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={prefs.alerts} onChange={(event) => setPrefs({ ...prefs, alerts: event.target.checked })} />
+                <input type="checkbox" disabled={!recipientRevision} checked={prefs.alerts} onChange={(event) => setPrefs({ ...prefs, alerts: event.target.checked })} />
                 Email me about new opportunities and upcoming deadlines.
               </label>
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" checked={prefs.newsletter} onChange={(event) => setPrefs({ ...prefs, newsletter: event.target.checked })} />
+                <input type="checkbox" disabled={!recipientRevision} checked={prefs.newsletter} onChange={(event) => setPrefs({ ...prefs, newsletter: event.target.checked })} />
                 I consent to receive FundMe’s weekly opportunity digest. I can unsubscribe anytime.
               </label>
+              {!recipientRevision && <p className="text-sm">Verify your primary email to receive updates.</p>}
               <Button type="submit" className="justify-self-start">{busy ? "Saving…" : "Save email preferences"}</Button>
             </fieldset>
           </form>

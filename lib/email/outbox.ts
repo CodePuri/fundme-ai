@@ -5,13 +5,14 @@ import { readStartupProfile } from "@/lib/opportunities/server";
 import { sendTransactionalEmail } from "./brevo";
 import { digestOpportunities, digestTitle, emailSchedule, updateJobs, type UpdateKind } from "./digest";
 import { defaultEmailPreferences, type EmailPreferences } from "./preferences";
-import { emailUnsubscribeToken, recipientHash, type UnsubscribeScope } from "./security";
+import { emailUnsubscribeToken, recipientHash, verifiedPrimaryEmail, type UnsubscribeScope } from "./security";
 
 type PreferenceRow = {
   owner: string;
   city: string;
   niche: string;
   deadline_days: number;
+  recipient_hash: string | null;
   alerts_consent: string | null;
   newsletter_consent: string | null;
   updated_at: string;
@@ -36,10 +37,11 @@ type Job = {
   lease: string;
 };
 
-export function readEmailPreferences(row: PreferenceRow | null): EmailPreferences {
+export function readEmailPreferences(row: PreferenceRow | null, emailHash = row?.recipient_hash): EmailPreferences {
   return row ? {
     city: row.city, niche: row.niche, deadlineDays: row.deadline_days,
-    alerts: Boolean(row.alerts_consent), newsletter: Boolean(row.newsletter_consent),
+    alerts: Boolean(emailHash && row.recipient_hash === emailHash && row.alerts_consent),
+    newsletter: Boolean(emailHash && row.recipient_hash === emailHash && row.newsletter_consent),
   } : defaultEmailPreferences;
 }
 
@@ -58,16 +60,13 @@ async function writeUpdates(db: SupabaseClient, row: PreferenceRow, now: number,
   const preferences = readEmailPreferences(row);
   const opportunities = await emailDigestPreview(db, row.owner, preferences, now);
   const jobs = updateJobs(preferences, opportunities, emailSchedule(now).week)
-    .filter(({ kind }) => !newsletterOnly || kind === "newsletter")
-    .map(({ kind, key }) => ({
-      owner: row.owner, kind, event_key: key,
-      consent: kind === "newsletter" ? row.newsletter_consent : row.alerts_consent,
-    }));
+    .filter(({ kind }) => !newsletterOnly || kind === "newsletter");
   if (!jobs.length) return 0;
-  const { error, count } = await db.from("fundme_email_jobs")
-    .upsert(jobs, { onConflict: "owner,kind,event_key", ignoreDuplicates: true, count: "exact" });
+  const { error, data } = await db.rpc("queue_fundme_email_updates", {
+    p_owner: row.owner, p_preferences_at: row.updated_at, p_jobs: jobs,
+  });
   if (error) throw new Error("Email jobs could not be queued.");
-  return count ?? 0;
+  return typeof data === "number" ? data : 0;
 }
 
 export async function queueDailyUpdates(db: SupabaseClient, now: number, newsletterOnly = false) {
@@ -157,7 +156,7 @@ export async function processEmailJobs(db: SupabaseClient, origin: URL, unsubscr
   const clerk = await clerkClient();
   const users = await clerk.users.getUserList({ userId: [...new Set(jobs.map(({ owner }) => owner))], limit: 25 });
   const recipients = new Map(users.data.map((user) => [
-    user.id, user.primaryEmailAddress?.verification?.status === "verified" ? user.primaryEmailAddress.emailAddress : null,
+    user.id, verifiedPrimaryEmail(user)?.emailAddress ?? null,
   ]));
   await Promise.all(jobs.map(async (job) => {
     async function transition(state: string, fields: Record<string, string | null> = {}) {
