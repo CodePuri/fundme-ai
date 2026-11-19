@@ -66,3 +66,9 @@ New entries may supersede earlier decisions but must not silently rewrite them.
 **Decision:** Supersede the mentor-first and inline-email portions of D-009 for the free assessment. Phase 1 is a compact commercial funnel: minimal founder/startup sources, truthful deterministic analysis, diagnosis and opportunity teaser, then configured Clerk Google authentication or an explicitly browser-local Preview-profile handoff. The free phase has no conversational mentor. A limited `/app/preview` workspace may expose only the saved local assessment, deterministic fixture matches, public Explore, and locked optimization actions.
 
 **Consequence:** `/assessment/review` and `/assessment/mentor` are compatibility recovery routes, not primary product steps. Fixture opportunities must remain labelled Preview data; no live matching, Production persistence, payment, or fake Google identity is permitted. The supplied SERA interaction reference is reserved for a later optimization workspace contract.
+
+## 2026-11-19 — D-011: Neon database provider
+
+**Decision:** Aakash explicitly replaced Supabase with Neon during the approved concierge launch execution. Preserve Clerk authentication and the reviewed application, credit, billing and email invariants. Use native server-side PostgreSQL access and a dedicated restricted runtime login, with a separate migration owner. The execution sequence is in `docs/superpowers/plans/2026-11-19-neon-cutover.md`.
+
+**Consequence:** Further Supabase dashboard/API changes and the production key cutover stop. Existing production is unchanged. The new Neon project and isolated staging branch are empty until reviewed migrations and acceptance complete. Historical Supabase-backed tests are evidence of prior behavior, not Neon acceptance. No existing data may be silently omitted, no paid upgrade is authorized, and the old exposed credential remains an unresolved retirement risk.
