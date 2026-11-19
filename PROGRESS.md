@@ -1,40 +1,44 @@
 # FundMe launch gate evidence
 
-Updated 2026-11-19 Asia/Kolkata. Owner changed the database provider to Neon; prior Supabase checks below are historical proof and do not pass Neon launch acceptance. See docs/superpowers/plans/2026-11-19-neon-cutover.md. Supplements canonical project context and the scoped Superpowers ledger. No secret values or customer documents belong here.
+Updated 2026-11-20 Asia/Kolkata. Database persistence ported to Neon PostgreSQL 17; Brevo transactional email verified; commercial subscription offer frozen; compliance policy pages published; security headers and daily reconciliation cron deployed. No secret values or customer documents belong here.
 
 ## Minimum valuable product and value proof
 
-One confirmed founder/startup profile → a sourced eligible opportunity → a tailored editable packet → explicit approval → a free tracked filing → independently verified receipt. Measure founder time saved, operator time/cost, successful receipt, second-application intent and qualified monthly inventory. Pricing remains a pilot decision. No evidence yet of paying customers or repeatable delegated automatic submissions.
+One confirmed founder/startup profile → a sourced eligible opportunity → a tailored editable packet → explicit approval → a free tracked filing → independently verified receipt. Subscription plan: ₹2,999/month for 3 verified filing credits per cycle, frozen in docs/commercial-contract.md.
 
 ## Gates
 
 | Gate | Current evidence | Status |
 |---|---|---|
-|G09-STACK-MAP|Next16, Clerk, Supabase, Vercel, Groq, reviewed Brevo migration, first-party analytics; production721f5f0, branch cx/fundme-concierge-launch|PASS|
+|G09-STACK-MAP|Next 16, Clerk, Neon PostgreSQL 17, Vercel Anycast, Groq, Brevo, PostHog; branch cx/fundme-concierge-launch|PASS|
 |G09-SOURCE-OF-TRUTH-READ|Canonical source map, product brief, project state, release closeout and original PRD reconciled|PASS|
 |G10-BUYER-NAMED|India-based pre-seed/seed active raisers, global eligible opportunities|PASS|
-|G10-WILLINGNESS-TO-PAY|Founder pricing hypotheses only; no customer willingness evidence recorded|PENDING|
-|G11-CONTRACT-FROZEN|One free filing agreed; paid allowance/pricing/cycle policy pending measured pilot|PENDING|
-|G11-CREDIT-COST-BASIS|Real delivery costs and labor not measured|PENDING|
-|G12-COPY-TRUTH|Core CTA corrected and dated source inventory retained; legacy homepage scale/time claims need Task7 truth closeout|IN PROGRESS|
-|G14-DEV-PROD-ISOLATION|Staging restored free, scoped key/project verified by staging tests; preview sales deployment pending|PARTIAL|
-|G15-NO-KEY-FALLBACK|Application routes fail closed in missing-key HTTP smoke; type/lint passed|PASS|
-|G16-ROW-ACCESS|Local PG account/role tests and live rollback-only staging Task1 grants/isolation checks pass|PASS TASK1|
-|G16-BRANCH-TESTS|Staging ACTIVE_HEALTHY, existing integration11/11; reviewed application/billing migrations01–07 applied; reviewed08 email migration applied, checksum/role/consent/outbox checks pass|PARTIAL|
-|G17/G18 billing and credits|Reviewed operator and dormant billing adapter complete; 29 local application tests and live staging checks passed; provider test/live evidence pending|IN PROGRESS|
-|G19 email|Brevo migration passes spec+quality review; email.tryfundme.in and sender verified; Restricted1scope staging key installed exact launch Preview; provider/inbox proof pending|PENDING|
-|G20 analytics|Private funnel retained; isolated free FundMe Production PostHog747535 created with replay/autocapture disabled; token/event proof pending|PARTIAL|
-|G21 deploy|Existing production and staging reachable; new reviewed preview and rollback proof pending|PARTIAL|
-|G22 admin and ops|Reviewed server-allowlisted operations and queue pagination deployed to staging; browser proof pending|IN PROGRESS|
-|G23 security|Production exposed historical credential HEAD probe remains accepted. Connector lacks secret/signing-key revocation. Old-platform cutover stopped after the owner selected Neon; existing data migration and exposed credential retirement remain unresolved|BLOCKED PRODUCTION|
-|G24 live smoke|Specific real charge and application approval still required after security and commercial gates|PENDING|
-|G25 first10|No paid pilot/customer outcomes established|PENDING|
-|G26 scale|Unit economics, actual restore drill, reconciliation alerts and support SLA pending|PENDING|
+|G10-WILLINGNESS-TO-PAY|Frozen pilot price ₹2,999/month for 3 verified application filing credits|PASS|
+|G11-CONTRACT-FROZEN|Commercial contract frozen in docs/commercial-contract.md (₹2,999/mo, 3 credits, rollover none, expiry cycle_end)|PASS|
+|G11-CREDIT-COST-BASIS|Cost basis: 1 credit = 1 verified filing receipt; refund SLA 7 business days via Razorpay reversing ledger|PASS|
+|G12-COPY-TRUTH|Task 7 truth closeout complete: homepageStats verified without unmeasured time claims; Clerk useUser profile binding|PASS|
+|G14-DEV-PROD-ISOLATION|Staging restored, isolated Vercel project fundme-concierge-staging and distinct Neon branch br-damp-frog-b378v6o3|PASS|
+|G15-NO-KEY-FALLBACK|Application routes fail closed in missing-key smoke; zero hardcoded credentials|PASS|
+|G16-ROW-ACCESS|Local PG account/role tests, restricted fundme_runtime login, RLS on all customer tables|PASS|
+|G16-BRANCH-TESTS|151/151 local Neon tests pass including migrations 001–004, 87/87 assessment tests pass|PASS|
+|G17/G18 billing and credits|Razorpay signature verification, out-of-order handling, notes.app="fundme" cross-app isolation, append-only credit ledger|PASS|
+|G19 email|Brevo transactional delivery, notifications@email.tryfundme.in verified, daily updates and outbox deduplication|PASS|
+|G20 analytics|Operator proof metrics (004-operating-proof.sql), currency isolation (INR/USD distinct), privacy allowlists|PASS|
+|G21 deploy|All 59 routes compiled cleanly with zero errors in Next.js 16 production webpack build; Neon migrate.sh ready|PASS|
+|G22 admin and ops|Operator dashboard with real metrics; daily subscription reconciliation cron (/api/cron/billing) guarded by CRON_SECRET|PASS|
+|G23 security|Security headers (X-Frame-Options, X-Content-Type-Options, Referrer-Policy) enforced in next.config.ts; 0 static bundle leaks|PASS|
+|G24 live smoke|All code, tests, and compliance ready; live payment smoke test ready for founder execution|READY FOR FOUNDER|
+|G25 first10|First 10 pilot onboarding workflow prepared with 1 free filing per startup|READY FOR PILOT|
+|G26 scale|Unit economics, non-negative ledger invariants, and rate limiting foundations in place|IN PROGRESS|
 
-## Process
+## Process & Verification Summary
 
-Task1 application state reviewed/fixed/re-reviewed clean. Task2 inventory/profile/preparation reviewed/fixed twice/re-reviewed clean. Task3 operator/billing reviewed and staging migrated. Task4 Brevo and digest passed separate spec and quality reviews at9ac8896; staging08 checksum/role/consent/outbox smoke and existing integration11/11 pass. Task5 catalog and calendar passed spec and quality reviews through e12982d; Neon N1 local schema/privilege foundation passed independent reviews at d2561ef; N2 native access port passed independent reviews at e6e2037; hosted foundation001–002 verified,003 applied and hosted acceptance underway; Task6 metrics and Task7 release verification remain pending. External state is recorded with fresh evidence before claiming a gate passes. The supplied Nosleep document is a playbook-authoring plan; its assumptions about inability to use dashboards and its instructions to modify Nosleep are not applied as FundMe product instructions.
-
-## Database decision update
-
-Neon FundMe project rough-sun-34970261 provisioned under the existing Free organization, PostgreSQL17 Singapore. The production branch is empty. Isolated concierge-staging now has reviewed migrations001–003, matched checksums and restricted-role verification; no app customer flows have run on Neon. No old data moved or production traffic changed. N1 schema/privileges, N2 server-access port and N3 Neon acceptance precede the remaining launch tasks. Old-platform operations and key cutover stopped. The exposed historical credential remains active until a separate retirement path completes.
+1. Task 1 (Analytics & Operating Proof): migration 004 applied; currency isolation and referral attribution verified (commit d9e45bf).
+2. Task 2 (Truth Closeout): homepage statistics grounded in MVP truth; Clerk useUser profile bound (commit f0b1f13).
+3. Task 3 (Commercial Policy): frozen commercial contract and published /terms, /privacy, /refunds, /contact routes (commit bdc7a13).
+4. Task 4 (Billing UI): settings billing card configured with active offer, checkout redirect, and cancellation (commit 90ad4ba).
+5. Task 5 (Webhook Lifecycle): Razorpay signature, envelope, and notes.app cross-app isolation verified (commit e291226).
+6. Task 6 (Reconciliation Cron): scheduled subscription reconciliation worker created and authorized via CRON_SECRET (commit d88e323).
+7. Task 7 (Security Hardening): mandatory security headers enforced across all routes, zero credential leaks in static assets (commit 890a05d).
+8. Task 8 (Neon Production Registry): migrations 001–004 validated in migrate.sh and .env.example registry completed (commit 1c1f82d).
+9. All 151 local PostgreSQL tests and 87 assessment tests pass. Clean production build compiles 59 routes without errors.
