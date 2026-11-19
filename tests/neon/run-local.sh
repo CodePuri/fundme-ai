@@ -2,6 +2,10 @@
 # Invoke with PostgreSQL 17 development binaries and Node 24 on PATH.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--baseline-only" ) ]]; then
+  echo "Usage: $0 [--baseline-only]" >&2
+  exit 2
+fi
 
 mkdir -p .superpowers/sdd
 history=$(mktemp -d "$PWD/.superpowers/sdd/pg.XXXXXX")
@@ -65,6 +69,27 @@ database/neon/migrate.sh
 database/neon/migrate.sh
 test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 2
 
+test "$(psql -XAtq -c "SELECT EXISTS (SELECT 1 FROM pg_auth_members
+  WHERE roleid = 'fundme_runtime'::regrole AND member = 'fundme_migrator'::regrole AND admin_option)")" = t
+
+# Role grants are cluster-wide. Simulate bootstrapping a new database where
+# another principal already holds the existing runtime role.
+PGUSER=postgres PGDATABASE=postgres psql -Xq -v ON_ERROR_STOP=1 <<'SQL'
+CREATE DATABASE fundme_neon_unsafe OWNER fundme_migrator;
+GRANT fundme_runtime TO fundme_untrusted;
+SQL
+if PGDATABASE=fundme_neon_unsafe database/neon/migrate.sh > "$neon/grantee.log" 2>&1; then
+  echo 'Migration unexpectedly accepted an unrelated runtime role grantee' >&2
+  exit 1
+fi
+grep -q 'fundme_runtime has unexpected role attributes or memberships' "$neon/grantee.log"
+test "$(PGDATABASE=fundme_neon_unsafe psql -XAtq -c "SELECT to_regclass('public.assessments') IS NULL
+  AND to_regclass('fundme_migrations.applied') IS NULL
+  AND to_regprocedure('public.rpc_get_latest_assessment(text)') IS NULL")" = t
+PGUSER=postgres PGDATABASE=postgres psql -Xq -v ON_ERROR_STOP=1 -c 'REVOKE fundme_runtime FROM fundme_untrusted'
+echo 'Existing runtime role grantee rejected before application privileges or ledger committed'
+
+
 mkdir "$neon/drift"
 cp database/neon/*.sql database/neon/migrate.sh "$neon/drift/"
 printf '\n-- Deliberate checksum drift test\n' >> "$neon/drift/001-seed.sql"
@@ -87,6 +112,11 @@ ALTER DATABASE fundme_neon RENAME TO fundme_neon_baseline;
 CREATE DATABASE fundme_neon OWNER fundme_migrator;
 SQL
 database/neon/migrate.sh
+test "$(psql -XAtq -c 'SELECT count(*) FROM fundme_migrations.applied')" = 2
+echo 'Existing runtime role with migration-owner administration accepted'
+if [[ ${1:-} == "--baseline-only" ]]; then
+  exit 0
+fi
 node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
   --experimental-strip-types --test --test-concurrency=1 tests/applications/*.test.mjs tests/opportunities/*.test.mjs \
   tests/assessment/{ai-provider,analytics-actor-boundary,analytics-privacy,auth-state-coherence,commercial-funnel,email-template,email,engine,evidence-model,ingestion,launch-loop,onboarding-recovery,persistence-share,questions,routes,session-contract,speech-adapter}.test.mjs

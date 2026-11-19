@@ -10,7 +10,13 @@ BEGIN
     SELECT 1 FROM pg_catalog.pg_roles
     WHERE rolname = 'fundme_runtime'
       AND (NOT rolcanlogin OR rolinherit OR rolsuper OR rolcreatedb OR rolcreaterole OR rolreplication OR rolbypassrls
-        OR EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member = pg_roles.oid))
+        OR EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member = pg_roles.oid)
+        OR EXISTS (
+          SELECT 1 FROM pg_catalog.pg_auth_members AS membership
+          WHERE membership.roleid = pg_roles.oid
+            -- PostgreSQL 17 records administration for the creating role.
+            AND NOT (membership.member = current_user::regrole AND membership.admin_option)
+        ))
   ) THEN
     RAISE EXCEPTION 'fundme_runtime has unexpected role attributes or memberships';
   END IF;

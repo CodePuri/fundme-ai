@@ -21,8 +21,8 @@
 
 | Asset | Digest |
 | --- | --- |
-| 001 ledger aggregate | `0a798b1904005e699fa0b77601ad5b5f444f89c6f8de943f073a5bdf51ad8eb8` |
-| 001-bootstrap.sql | `d024ffec00f7c8db6639def0c94b9fe201d3d71f03b7efa60aed23c3126b0f51` |
+| 001 ledger aggregate | `785842a41ed5716fa775b8c0ab833acf4cac138ef9912674d61ad7bf7ddf3960` |
+| 001-bootstrap.sql | `15c9290bd4775c77bc18c7f2e495a98324dbf26a94d4ecdb753ebd4ee3dc7d06` |
 | 001-schema.sql | `22cad8ca306c3e01fa9a86676f2bdd52a97271dd36d45b791802f188714ebbae` |
 | 001-seed.sql | `13af4e9d4c237cee2f12315e56d462439f2c9c201e39d3353da3b1beb290c87a` |
 | 001-privileges.sql | `e1b004a747ffea07d3e078c12fbdc0900d5a4f7afdae2be62a4d8ed63400fc14` |
@@ -34,3 +34,9 @@
 - The SQL grant file lists the exact direct-column permissions. Onboarding reads the ID with a Clerk owner predicate and upserts all existing fields by passing bound values into both INSERT and UPDATE, without reading `EXCLUDED` fields or updating the key. Assessment projections and markers use both owner and ID predicates as applicable. Profile reads use Clerk owner. Preference scans order by scanned day NULLS FIRST and owner, filter consent and date, limit 50, and compare-and-set `scanned_on` against the exact `updated_at`. Operator output reads the granted queue and dispatch status columns. Analytics and audit inserts use explicit column lists.
 - Runtime RLS permits its specified commands within the server trust boundary. User and operator authorization remains in the server and stored function predicates. A disclosed runtime credential would permit the server's operations and must be rotated. Use the pooled TLS runtime URL only in server deployment and the direct owner URL only in the migration job.
 - Fresh replay parity covers the historical repository migrations. Source data and any manually applied production schema are unverified. Reconcile IDs, seed collisions, duplicates and state on an authorized isolated import before a populated cutover.
+
+## Quality review fix · existing runtime role grants
+
+- Bootstrap still rejects roles held by `fundme_runtime`. It also checks grants of `fundme_runtime` and allows only the current migration owner's PostgreSQL 17 administrative membership. An unrelated grantee causes migration to abort before the application schema, grants or ledger commit.
+- RED. `PATH=/opt/homebrew/opt/postgresql@17/bin:$PATH tests/neon/run-local.sh --baseline-only` exited 1 with `Migration unexpectedly accepted an unrelated runtime role grantee` against the original bootstrap.
+- GREEN. The same command printed `Existing runtime role grantee rejected before application privileges or ledger committed` and `Existing runtime role with migration-owner administration accepted`. All 11 baseline and parity tests passed with zero failures or skips. The separate database for the rejected attempt had no committed application tables, RPC or migration ledger. The valid second database recorded both migrations. Bash syntax and staged whitespace checks passed. No cloud changes were made.
