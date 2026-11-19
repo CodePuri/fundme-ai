@@ -1,72 +1,43 @@
 import posthog from "posthog-js";
-import { sanitizeAnalyticsProperties, type AnalyticsEventName } from "./contracts";
+import { scrubPostHogCapture, type AnalyticsEventName } from "./contracts";
 
 export function initPostHog() {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined" || posthog.__loaded) return;
 
-  const key =
-    process.env.NEXT_PUBLIC_POSTHOG_KEY ||
-    process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+  const production = ["tryfundme.in", "www.tryfundme.in"].includes(window.location.hostname);
+  const mode = process.env.NEXT_PUBLIC_FUNDME_POSTHOG_MODE;
+  const productionKey = process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN;
+  const sandboxKey = process.env.NEXT_PUBLIC_FUNDME_SANDBOX_POSTHOG_KEY;
+  const key = production && mode === "production" ? productionKey
+    : !production && mode === "sandbox" && sandboxKey !== productionKey ? sandboxKey : null;
   const host = process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
-
-  if (!key) {
-    return;
-  }
+  if (!key || !["https://us.i.posthog.com", "https://eu.i.posthog.com", "https://app.posthog.com"].includes(host)) return;
 
   try {
+    const anonymousId = window.crypto.randomUUID();
     posthog.init(key, {
       api_host: host,
-      person_profiles: "identified_only",
+      person_profiles: "never",
+      disable_persistence: true,
       capture_pageview: false,
       capture_pageleave: false,
       autocapture: false,
+      capture_performance: false,
       disable_session_recording: true,
-      loaded: (ph) => {
-        if (process.env.NODE_ENV === "development") ph.debug();
-      },
+      advanced_disable_flags: true,
+      disable_external_dependency_loading: true,
+      before_send: (capture) => scrubPostHogCapture(capture, anonymousId),
     });
-  } catch (err) {
-    console.warn("PostHog initialization error:", err);
+  } catch {
+    console.warn("FundMe browser analytics unavailable");
   }
 }
 
-export function trackPostHogEvent(
-  eventName: AnalyticsEventName,
-  properties?: Record<string, unknown>
-) {
+export function trackPostHogEvent(eventName: AnalyticsEventName, properties: Record<string, unknown>) {
   if (typeof window === "undefined") return;
-
-  const sanitized = properties ? sanitizeAnalyticsProperties(properties) : {};
-
   try {
-    if (posthog.__loaded) {
-      posthog.capture(eventName, sanitized);
-    }
-  } catch (err) {
-    console.warn("PostHog track error:", err);
-  }
-}
-
-export function identifyPostHogUser(clerkUserId: string, traits?: Record<string, unknown>) {
-  if (typeof window === "undefined" || !clerkUserId) return;
-
-  try {
-    if (posthog.__loaded) {
-      posthog.identify(clerkUserId, traits ? sanitizeAnalyticsProperties(traits) : undefined);
-    }
-  } catch (err) {
-    console.warn("PostHog identify error:", err);
-  }
-}
-
-export function resetPostHogUser() {
-  if (typeof window === "undefined") return;
-
-  try {
-    if (posthog.__loaded) {
-      posthog.reset();
-    }
-  } catch (err) {
-    console.warn("PostHog reset error:", err);
+    if (posthog.__loaded) posthog.capture(eventName, properties);
+  } catch {
+    // Optional telemetry does not interrupt the product.
   }
 }

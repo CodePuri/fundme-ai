@@ -1,8 +1,7 @@
 "use client";
 
-import type { AnalyticsEventName } from "./contracts";
+import { sanitizeAnalyticsProperties, type AnalyticsEventName } from "./contracts";
 import { trackPostHogEvent } from "./posthog";
-import { trackGA4Event } from "./ga4";
 
 export function trackClientEvent(
   eventName: AnalyticsEventName,
@@ -11,20 +10,12 @@ export function trackClientEvent(
   if (typeof window === "undefined") return;
 
   try {
-    // 1. PostHog Event Tracking (Product Analytics)
-    trackPostHogEvent(eventName, properties);
+    const sanitized = sanitizeAnalyticsProperties(properties);
+    trackPostHogEvent(eventName, sanitized);
 
-    // 2. Google Analytics 4 (Acquisition / Conversion Events)
-    if (["assessment_started", "assessment_completed", "result_viewed", "signup_completed", "assessment_shared"].includes(eventName)) {
-      trackGA4Event(eventName, properties);
-    }
-
-    // 3. Internal Audit Stream
-    const sessionId = window.sessionStorage.getItem("fundme-session-id") || undefined;
     const body = JSON.stringify({
       eventName,
-      sessionId,
-      properties,
+      properties: sanitized,
     });
 
     if (navigator.sendBeacon) {

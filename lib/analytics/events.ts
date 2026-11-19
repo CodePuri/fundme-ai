@@ -4,7 +4,7 @@ import { sanitizeAnalyticsProperties, type AnalyticsPayload } from "./contracts.
 export async function logAnalyticsEvent(payload: AnalyticsPayload): Promise<boolean> {
   try {
     const { error } = await getDatabase().insertAnalytics(
-      payload.eventName, payload.sessionId || null, payload.clerkUserId || null,
+      payload.eventName, null, payload.clerkUserId || null,
       sanitizeAnalyticsProperties(payload.properties),
     );
     return !error;

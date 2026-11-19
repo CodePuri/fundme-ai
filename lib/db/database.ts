@@ -1,6 +1,7 @@
 import { billingRepository } from "./billing.ts";
 import { emailRepository } from "./email.ts";
 import { filingsRepository } from "./filings.ts";
+import { operationsRepository } from "./operations.ts";
 import { foundersRepository } from "./founders.ts";
 import { createDatabaseExecutor, runtimeDatabaseConfig, type DatabaseExecutor } from "./server.ts";
 
@@ -12,6 +13,7 @@ export function createDatabase(executor: DatabaseExecutor) {
     ...filingsRepository(executor),
     ...billingRepository(executor),
     ...emailRepository(executor),
+    ...operationsRepository(executor),
   };
 }
 

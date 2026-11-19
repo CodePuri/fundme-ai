@@ -22,3 +22,17 @@ test("referral stats derive the account from Clerk instead of a query parameter"
   assert.match(dashboard, /fetch\("\/api\/referrals\/stats"/);
   assert.doesNotMatch(dashboard, /referrals\/stats\?clerkUserId=/);
 });
+
+test("public event parser rejects billing, delivery and false referral conversions", async () => {
+  const analytics = await import("../../lib/analytics/contracts.ts");
+  assert.equal(typeof analytics.parsePublicAnalyticsEvent, "function");
+  for (const eventName of ["delivery_verified", "subscription_renewed", "refund_processed", "referral_attributed", "assessment_saved"]) {
+    assert.equal(analytics.parsePublicAnalyticsEvent({ eventName }), null);
+  }
+  assert.deepEqual(analytics.parsePublicAnalyticsEvent({
+    eventName: "assessment_started",
+    sessionId: "secret token",
+    clerkUserId: "forged",
+    properties: { fixture: true, hasReferral: true },
+  }), { eventName: "assessment_started", properties: { hasReferral: true } });
+});

@@ -104,7 +104,6 @@ export function IntakeGrid() {
         const key = browserKeyForViewer("fundme-referral-code", viewerId);
         window.sessionStorage.setItem(key, ref);
         window.localStorage.setItem(key, ref);
-        trackClientEvent("referral_attributed", { hasReferral: true });
       } catch {}
     }
     trackClientEvent("assessment_started", { hasReferral: Boolean(ref) });

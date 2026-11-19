@@ -1,55 +1,64 @@
-export type FunnelEventName =
-  | "assessment_started"
-  | "assessment_completed"
-  | "result_viewed"
-  | "save_cta_clicked"
-  | "assessment_saved"
-  | "assessment_shared"
-  | "shared_assessment_viewed"
-  | "referral_attributed"
-  | "signup_started"
-  | "signup_completed"
-  | "personalized_explore_viewed";
+const publicEventNames = [
+  "assessment_started", "result_viewed", "save_cta_clicked", "assessment_shared", "signup_started",
+] as const;
 
-export type AnalyticsEventName = FunnelEventName;
+export type PublicAnalyticsEventName = typeof publicEventNames[number];
+export type AnalyticsEventName = PublicAnalyticsEventName;
+type ServerAnalyticsEventName = "assessment_completed" | "assessment_saved" | "shared_assessment_viewed";
 
 export type AnalyticsPayload = {
-  eventName: FunnelEventName;
-  sessionId?: string;
+  eventName: PublicAnalyticsEventName | ServerAnalyticsEventName;
   clerkUserId?: string;
-  properties?: Record<string, string | number | boolean | null | undefined>;
+  properties?: Record<string, unknown>;
 };
 
-// Strict sanitizer ensuring no private text, tokens, or PII enter analytics
-export function sanitizeAnalyticsProperties(
-  properties?: Record<string, unknown>
-): Record<string, string | number | boolean | null> {
-  if (!properties) return {};
-  const sanitized: Record<string, string | number | boolean | null> = {};
+const propertyValues: Readonly<Record<string, ReadonlySet<string>>> = {
+  device: new Set(["desktop", "mobile", "tablet"]),
+  source: new Set(["hero", "bottom"]),
+  utm_source: new Set(["founder-community"]),
+  utm_medium: new Set(["email", "social", "referral", "organic"]),
+  scoreBucket: new Set(["low", "medium", "high"]),
+};
 
-  const ALLOWED_KEYS = new Set([
-    "device",
-    "source",
-    "utm_source",
-    "utm_medium",
-    "utm_campaign",
-    "hasreferral",
-    "scorebucket",
-  ]);
-
-  for (const [key, value] of Object.entries(properties)) {
-    const lowerKey = key.toLowerCase();
-    if (!ALLOWED_KEYS.has(lowerKey)) continue;
-
-    if (typeof value === "string") {
-      // Truncate long strings to prevent leaking raw text bodies
-      sanitized[key] = value.slice(0, 100);
-    } else if (typeof value === "number" || typeof value === "boolean") {
-      sanitized[key] = value;
-    } else if (value === null || value === undefined) {
-      sanitized[key] = null;
-    }
+export function sanitizeAnalyticsProperties(properties?: unknown): Record<string, string | boolean> {
+  if (!properties || typeof properties !== "object") return {};
+  const fields = properties as Record<string, unknown>;
+  const sanitized: Record<string, string | boolean> = {};
+  for (const [key, allowed] of Object.entries(propertyValues)) {
+    const value = fields[key];
+    if (typeof value === "string" && allowed.has(value)) sanitized[key] = value;
   }
-
+  if (typeof fields.hasReferral === "boolean") sanitized.hasReferral = fields.hasReferral;
   return sanitized;
+}
+
+export function isPublicAnalyticsEventName(name: unknown): name is PublicAnalyticsEventName {
+  return publicEventNames.some((event) => event === name);
+}
+
+export function parsePublicAnalyticsEvent(input: unknown) {
+  if (!input || typeof input !== "object") return null;
+  const { eventName, properties } = input as Record<string, unknown>;
+  if (!isPublicAnalyticsEventName(eventName)) return null;
+  return { eventName, properties: sanitizeAnalyticsProperties(properties) };
+}
+
+export function scrubPostHogCapture(capture: {
+  uuid: string;
+  event: string;
+  properties: Record<string, unknown>;
+  timestamp?: Date;
+} | null, anonymousId: string) {
+  if (!capture || !isPublicAnalyticsEventName(capture.event)) return null;
+  return {
+    uuid: capture.uuid,
+    event: capture.event,
+    ...(capture.timestamp ? { timestamp: capture.timestamp } : {}),
+    properties: {
+      ...sanitizeAnalyticsProperties(capture.properties),
+      distinct_id: anonymousId,
+      $process_person_profile: false,
+      $geoip_disable: true,
+    },
+  };
 }

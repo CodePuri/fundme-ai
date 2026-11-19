@@ -509,7 +509,7 @@ export function PreviewDashboard() {
           </div>
         </div>
 
-        {/* Waitlist Priority & Referral Card */}
+        {/* Historical Preview share activity */}
         <div className="premium-card flex flex-col justify-between p-5">
           <div>
             <div className="flex items-center justify-between">
@@ -517,28 +517,20 @@ export function PreviewDashboard() {
                 <span className="grid size-8 place-items-center rounded-lg bg-emerald-100 text-[#246b48]">
                   <Trophy className="size-4" />
                 </span>
-                <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Early Access Priority</h2>
+                <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Preview invites</h2>
               </div>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                {referralStats?.priorityTier || "Standard Waitlist"}
-              </span>
             </div>
-            <div className="mt-3 flex items-baseline gap-3">
-              <span className="text-2xl font-bold tracking-tight text-[var(--foreground)]">
-                #{referralStats?.priorityRank || 100}
-              </span>
-              <span className="text-xs text-[var(--text-secondary)]">
-                {referralStats?.referralCount || 0} founders referred
-              </span>
-            </div>
+            <p className="mt-3 text-sm font-medium text-[var(--foreground)]">
+              {referralStats?.referralCount == null ? "Recorded signups unavailable" : `${referralStats.referralCount} historically recorded signups`}
+            </p>
             <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-              Each founder who assesses their startup via your link moves your workspace forward on the waitlist.
+              Share the free assessment with another founder.
             </p>
           </div>
           <div className="mt-4 flex items-center gap-2">
             <Button size="sm" variant="outline" className="gap-1.5 text-xs font-medium" onClick={copyReferralLink} disabled={!referralStats?.referralLink}>
               {copiedRef ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
-              {copiedRef ? "Referral link copied!" : "Copy referral invite"}
+              {copiedRef ? "Referral link copied!" : "Copy Preview invite"}
             </Button>
           </div>
         </div>

@@ -13,7 +13,6 @@ test("both assessment save paths email only the verified primary and link to the
       export const saveAssessmentToDatabase = f.saveAssessmentToDatabase;
       export const getLatestAssessmentForUser = f.getLatestAssessmentForUser;
       export const getAssessmentByClaimToken = f.getAssessmentByClaimToken;`,
-    "@/lib/analytics/referrals": "export const recordReferralSignup = () => {};",
     "@/lib/analytics/events": "export const logAnalyticsEvent = () => {};",
   };
   const hooks = registerHooks({

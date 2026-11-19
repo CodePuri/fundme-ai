@@ -65,3 +65,40 @@ test("native runtime requires its own pooled Neon login and preserves certificat
   process.env.DATABASE_URL = "postgresql://fundme_runtime:synthetic@ep-test-pooler.ap-south-1.aws.neon.tech/fundme?sslmode=no-verify";
   assert.deepEqual(runtimeDatabaseConfig().ssl, { rejectUnauthorized: true });
 });
+
+test("allowlisted analytics fields cannot carry identifiers or fixture claims", async () => {
+  const { sanitizeAnalyticsProperties } = await import("../../lib/analytics/contracts.ts");
+  assert.deepEqual(sanitizeAnalyticsProperties({
+    source: "founder@example.invalid",
+    utm_source: "user_private_clerk_identifier",
+    utm_medium: "https://example.invalid/?token=private",
+    scoreBucket: "medium",
+    hasReferral: "opaque-private-referral",
+    fixture: true,
+  }), { scoreBucket: "medium" });
+});
+
+test("PostHog capture strips automatic URLs, identifiers and person properties", async () => {
+  const { scrubPostHogCapture } = await import("../../lib/analytics/contracts.ts");
+  const anonymous = "d922ed18-e7c8-44e9-ab99-ce69e5fe67b3";
+  const uuid = "fd459cee-45aa-41f8-9bfa-e1c094a6c2d0";
+  assert.equal(typeof scrubPostHogCapture, "function");
+  assert.deepEqual(scrubPostHogCapture({
+    uuid,
+    event: "result_viewed",
+    properties: {
+      $current_url: "https://tryfundme.in/app/preview?claim_token=private",
+      $pathname: "/share/private",
+      $referrer: "https://example.invalid/?email=founder@example.invalid",
+      distinct_id: "user_private_clerk_identifier",
+      scoreBucket: "medium",
+    },
+    $set: { email: "founder@example.invalid" },
+    $set_once: { referral: "private-opaque-link" },
+  }, anonymous), {
+    uuid, event: "result_viewed",
+    properties: { scoreBucket: "medium", distinct_id: anonymous, $process_person_profile: false, $geoip_disable: true },
+  });
+  assert.equal(scrubPostHogCapture({ uuid, event: "$pageview", properties: {} }, anonymous), null);
+  assert.equal(scrubPostHogCapture({ uuid, event: "delivery_verified", properties: {} }, anonymous), null);
+});

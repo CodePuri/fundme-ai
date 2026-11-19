@@ -19,7 +19,7 @@ export async function createOrGetShareToken(params: {
     throw new Error(`Failed to create or get share token: ${error?.message || "Not found"}`);
   }
 
-  const referralCode = createPreviewReferralCode(data.referralCode);
+  const referralCode = createPreviewReferralCode(data.shareToken);
 
   return {
     shareToken: data.shareToken,

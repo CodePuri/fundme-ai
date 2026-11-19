@@ -59,14 +59,9 @@ export function foundersRepository({ rows, first, scalar }: DatabaseExecutor) {
         [p.p_clerk_user_id]);
     },
     rpc_get_referral_stats(p: { p_clerk_user_id: string | null; p_origin?: string | null }) {
-      return scalar<{ referralCount: number; priorityRank: number; priorityTier: string }>("rpc_get_referral_stats",
+      return scalar<{ referralCount: number }>("rpc_get_referral_stats",
         "SELECT public.rpc_get_referral_stats($1::text, $2::text) AS value",
         [p.p_clerk_user_id, p.p_origin === undefined ? "https://tryfundme.in" : p.p_origin]);
-    },
-    rpc_record_referral_signup(p: { p_referral_code: string | null; p_referred_clerk_user_id: string | null; p_referred_claim_token?: string | null }) {
-      return scalar<unknown>("rpc_record_referral_signup",
-        "SELECT public.rpc_record_referral_signup($1::text, $2::text, $3::text) AS value",
-        [p.p_referral_code, p.p_referred_clerk_user_id, p.p_referred_claim_token]);
     },
     rpc_save_assessment(p: {
       p_claim_token: string | null; p_clerk_user_id: string | null; p_founder_name: string | null;
