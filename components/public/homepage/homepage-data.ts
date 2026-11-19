@@ -94,20 +94,20 @@ export const ecosystemPrograms: readonly EcosystemProgram[] = [
 
 export const homepageStats = [
   {
-    value: "1 upload",
-    label: "to build your application base — deck, notes, traction, and old answers extracted in one pass.",
+    value: "1st Filing Free",
+    label: "one complete, tailored, founder-approved application tracked to independently verified receipt.",
   },
   {
-    value: "50 applications",
-    label: "draftable from one startup story instead of rebuilding context from scratch every time.",
+    value: "30+ Programs",
+    label: "official India and international grant and accelerator programs with verified eligibility requirements.",
   },
   {
-    value: "1 place",
-    label: "to manage deadlines, drafts, and statuses instead of juggling tabs, docs, and spreadsheets.",
+    value: "100% Control",
+    label: "you inspect, edit, and approve the exact submission packet before any filing takes place.",
   },
   {
-    value: "100+ hrs",
-    label: "saved by not rewriting applications from scratch across an entire application cycle.",
+    value: "1 Place",
+    label: "to monitor deadlines, tailored packets, verified receipts, and ongoing opportunity alerts.",
   },
 ] as const;
 
