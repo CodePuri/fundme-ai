@@ -16,7 +16,7 @@ One confirmed founder/startup profile → a sourced eligible opportunity → a t
 |G10-WILLINGNESS-TO-PAY|Founder pricing hypotheses only; no customer willingness evidence recorded|PENDING|
 |G11-CONTRACT-FROZEN|One free filing agreed; paid allowance/pricing/cycle policy pending measured pilot|PENDING|
 |G11-CREDIT-COST-BASIS|Real delivery costs and labor not measured|PENDING|
-|G12-COPY-TRUTH|Unsupported AI-fill CTA corrected; no automatic application coverage claims; dated inventory30 records|REVIEWED|
+|G12-COPY-TRUTH|Core CTA corrected and dated source inventory retained; legacy homepage scale/time claims need Task7 truth closeout|IN PROGRESS|
 |G14-DEV-PROD-ISOLATION|Staging restored free, scoped key/project verified by staging tests; preview sales deployment pending|PARTIAL|
 |G15-NO-KEY-FALLBACK|Application routes fail closed in missing-key HTTP smoke; type/lint passed|PASS|
 |G16-ROW-ACCESS|Local PG account/role tests and live rollback-only staging Task1 grants/isolation checks pass|PASS TASK1|
@@ -33,8 +33,8 @@ One confirmed founder/startup profile → a sourced eligible opportunity → a t
 
 ## Process
 
-Task1 application state reviewed/fixed/re-reviewed clean. Task2 inventory/profile/preparation reviewed/fixed twice/re-reviewed clean. Task3 operator/billing reviewed and staging migrated. Task4 Brevo and digest passed separate spec and quality reviews at9ac8896; staging08 checksum/role/consent/outbox smoke and existing integration11/11 pass. Task5 catalog and calendar passed spec re-review at8c4476e and await separate quality review; Task6 metrics and Task7 release verification remain pending. External state is recorded with fresh evidence before claiming a gate passes. The supplied Nosleep document is a playbook-authoring plan; its assumptions about inability to use dashboards and its instructions to modify Nosleep are not applied as FundMe product instructions.
+Task1 application state reviewed/fixed/re-reviewed clean. Task2 inventory/profile/preparation reviewed/fixed twice/re-reviewed clean. Task3 operator/billing reviewed and staging migrated. Task4 Brevo and digest passed separate spec and quality reviews at9ac8896; staging08 checksum/role/consent/outbox smoke and existing integration11/11 pass. Task5 catalog and calendar passed spec and quality reviews through e12982d; Neon N1 local schema/privilege foundation passed independent reviews at d2561ef; N2 native access port passed independent reviews at e6e2037; hosted foundation001–002 verified,003 pending application; Task6 metrics and Task7 release verification remain pending. External state is recorded with fresh evidence before claiming a gate passes. The supplied Nosleep document is a playbook-authoring plan; its assumptions about inability to use dashboards and its instructions to modify Nosleep are not applied as FundMe product instructions.
 
 ## Database decision update
 
-Neon FundMe project rough-sun-34970261 provisioned under the existing Free organization, PostgreSQL17 Singapore. Production and isolated concierge-staging branches are empty. No old data moved or production traffic changed. N1 schema/privileges, N2 server-access port and N3 Neon acceptance precede the remaining launch tasks. Old-platform operations and key cutover stopped. The exposed historical credential remains active until a separate retirement path completes.
+Neon FundMe project rough-sun-34970261 provisioned under the existing Free organization, PostgreSQL17 Singapore. The production branch is empty. Isolated concierge-staging now has reviewed migrations001–002, matched checksums and restricted-role verification; no app customer flows have run on Neon. No old data moved or production traffic changed. N1 schema/privileges, N2 server-access port and N3 Neon acceptance precede the remaining launch tasks. Old-platform operations and key cutover stopped. The exposed historical credential remains active until a separate retirement path completes.
