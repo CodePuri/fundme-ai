@@ -158,7 +158,7 @@ export async function processEmailJobs(db: SupabaseClient, origin: URL, unsubscr
   const recipients = new Map(users.data.map((user) => [
     user.id, verifiedPrimaryEmail(user)?.emailAddress ?? null,
   ]));
-  await Promise.all(jobs.map(async (job) => {
+  const results = await Promise.allSettled(jobs.map(async (job) => {
     async function transition(state: string, fields: Record<string, string | null> = {}) {
       const result = await db.rpc("transition_fundme_email_job", { p_id: job.id, p_lease: job.lease, p_state: state, ...fields });
       if (result.error) throw new Error("Email job transition failed.");
@@ -181,5 +181,6 @@ export async function processEmailJobs(db: SupabaseClient, origin: URL, unsubscr
     if (outcome.ok) await transition("sent", { p_provider: outcome.messageId ?? null });
     else await transition(outcome.ambiguous ? "unknown" : outcome.retryable ? "retry" : "dead", { p_outcome: outcome.error });
   }));
+  if (results.some(({ status }) => status === "rejected")) throw new Error("Email job processing failed.");
   return jobs.length;
 }

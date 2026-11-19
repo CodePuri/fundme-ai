@@ -66,20 +66,23 @@ GRANT SELECT, INSERT ON public.fundme_email_suppression TO service_role;
 GRANT INSERT ON public.fundme_email_operator_audit TO service_role;
 
 CREATE FUNCTION public.save_fundme_email_preferences(
-  p_owner text, p_city text, p_niche text, p_days int, p_alerts bool, p_newsletter bool, p_recipient_hash text
+  p_owner text, p_city text, p_niche text, p_days int, p_alerts bool, p_newsletter bool, p_recipient_hash text, p_revision timestamptz
 ) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
   INSERT INTO public.fundme_email_preferences AS prefs
     (owner, city, niche, deadline_days, recipient_hash, alerts_consent, newsletter_consent)
-  VALUES (p_owner, p_city, p_niche, p_days, p_recipient_hash,
+  SELECT p_owner, p_city, p_niche, p_days, p_recipient_hash,
     CASE WHEN p_alerts THEN gen_random_uuid() END,
-    CASE WHEN p_newsletter THEN gen_random_uuid() END)
+    CASE WHEN p_newsletter THEN gen_random_uuid() END
+  -- A null revision expects to create the row. A non-null revision can only update it.
+  WHERE p_revision IS NULL OR EXISTS (SELECT 1 FROM public.fundme_email_preferences WHERE owner = p_owner)
   ON CONFLICT (owner) DO UPDATE SET city = excluded.city, niche = excluded.niche, deadline_days = excluded.deadline_days,
     alerts_consent = CASE WHEN prefs.recipient_hash = excluded.recipient_hash AND p_alerts
       THEN coalesce(prefs.alerts_consent, excluded.alerts_consent) ELSE excluded.alerts_consent END,
     newsletter_consent = CASE WHEN prefs.recipient_hash = excluded.recipient_hash AND p_newsletter
       THEN coalesce(prefs.newsletter_consent, excluded.newsletter_consent) ELSE excluded.newsletter_consent END,
     recipient_hash = excluded.recipient_hash,
-    updated_at = clock_timestamp(), scanned_on = NULL
+    updated_at = greatest(clock_timestamp(), prefs.updated_at + interval '1 microsecond'), scanned_on = NULL
+  WHERE prefs.updated_at = p_revision
   RETURNING to_jsonb(prefs);
 $$;
 
@@ -87,10 +90,10 @@ CREATE FUNCTION public.unsubscribe_fundme_email(p_consent uuid, p_scope text)
 RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 BEGIN
   IF p_scope = 'alerts' THEN
-    UPDATE public.fundme_email_preferences SET alerts_consent = NULL, updated_at = clock_timestamp()
+    UPDATE public.fundme_email_preferences SET alerts_consent = NULL, updated_at = greatest(clock_timestamp(), updated_at + interval '1 microsecond')
     WHERE alerts_consent = p_consent;
   ELSIF p_scope = 'newsletter' THEN
-    UPDATE public.fundme_email_preferences SET newsletter_consent = NULL, updated_at = clock_timestamp()
+    UPDATE public.fundme_email_preferences SET newsletter_consent = NULL, updated_at = greatest(clock_timestamp(), updated_at + interval '1 microsecond')
     WHERE newsletter_consent = p_consent;
   END IF;
   RETURN FOUND;
@@ -346,7 +349,7 @@ CREATE TRIGGER fundme_email_subscription AFTER UPDATE OF status ON public.fundme
 CREATE TRIGGER fundme_email_low_credit AFTER UPDATE OF consumed_at ON public.application_credit_entitlements
   FOR EACH ROW EXECUTE FUNCTION public.capture_fundme_email_event();
 
-REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text),
+REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text, timestamptz),
   public.queue_fundme_email_updates(text, timestamptz, jsonb),
   public.begin_fundme_assessment_email(uuid, text, text),
   public.finish_fundme_assessment_email(uuid, uuid, text, text),
@@ -355,7 +358,7 @@ REVOKE ALL ON FUNCTION public.save_fundme_email_preferences(text, text, text, in
   public.record_fundme_email_webhook(uuid, text, text, text), public.retry_fundme_email_job(text, uuid, uuid),
   public.transition_fundme_email_job(uuid, uuid, text, text, text, text, timestamptz), public.capture_fundme_email_event()
   FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text),
+GRANT EXECUTE ON FUNCTION public.save_fundme_email_preferences(text, text, text, int, bool, bool, text, timestamptz),
   public.queue_fundme_email_updates(text, timestamptz, jsonb),
   public.begin_fundme_assessment_email(uuid, text, text),
   public.finish_fundme_assessment_email(uuid, uuid, text, text),

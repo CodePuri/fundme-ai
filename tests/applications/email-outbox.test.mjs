@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
@@ -66,7 +67,7 @@ async function sql(statement) {
 const owner = `email_test_${randomUUID()}`;
 const other = `email_test_${randomUUID()}`;
 const call = (query) => sql(`SET ROLE service_role; SELECT ${query};`);
-const save = (actor, alerts, newsletter, mailbox = hash) => `public.save_fundme_email_preferences('${actor}', 'Bengaluru', 'hard_tech', 7, ${alerts}, ${newsletter}, '${mailbox}')`;
+const save = (actor, alerts, newsletter, mailbox = hash) => `public.save_fundme_email_preferences('${actor}', 'Bengaluru', 'hard_tech', 7, ${alerts}, ${newsletter}, '${mailbox}', (SELECT updated_at FROM public.fundme_email_preferences WHERE owner = '${actor}'))`;
 const hash = randomBytes(32).toString("hex");
 const state = (id) => call(`state FROM public.fundme_email_jobs WHERE id = '${id}'`);
 
@@ -217,4 +218,171 @@ test("local PostgreSQL binds queued consent to the mailbox and requeues only uns
   await sql(`UPDATE public.fundme_email_jobs SET state = 'leased', lease = '${lease}', lease_until = now() + interval '1 minute'
     WHERE id = '${rebound.id}';`);
   assert.equal(await call(`public.transition_fundme_email_job('${rebound.id}', '${lease}', 'dispatching', NULL, NULL, '${mailboxB}', '${changed.updated_at}')`), "t");
+});
+
+function emailRouteFixtures(context, fixture) {
+  const project = new URL("../../", import.meta.url);
+  const modules = {
+    "@clerk/nextjs/server": "export const auth = () => globalThis.fundmeEmailFixtures.auth(); export const clerkClient = () => globalThis.fundmeEmailFixtures.clerkClient(); export const currentUser = () => globalThis.fundmeEmailFixtures.currentUser();",
+    "@/lib/assessment/database": "export const getSupabaseAdmin = () => globalThis.fundmeEmailFixtures.getSupabaseAdmin();",
+    "@/lib/opportunities/server": "export const readStartupProfile = () => null;",
+  };
+  const hooks = registerHooks({
+    resolve(specifier, options, next) {
+      if (Object.hasOwn(modules, specifier)) {
+        return { url: `data:text/javascript,${encodeURIComponent(modules[specifier])}`, shortCircuit: true };
+      }
+      if (specifier === "next/server") return next("next/server.js", options);
+      if (specifier.startsWith("@/")) return next(new URL(`${specifier.slice(2)}.ts`, project).href, options);
+      if (specifier.startsWith(".") && options.parentURL?.startsWith(project.href) && !options.parentURL.includes("/node_modules/") && !/\.[a-z]+$/.test(specifier)) {
+        return next(`${specifier}.ts`, options);
+      }
+      return next(specifier, options);
+    },
+  });
+  globalThis.fundmeEmailFixtures = fixture;
+  context.after(() => { hooks.deregister(); delete globalThis.fundmeEmailFixtures; });
+  for (const [key, value] of Object.entries({
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "synthetic",
+    CLERK_SECRET_KEY: "synthetic",
+    FUNDME_EMAIL_UNSUBSCRIBE_SECRET: secret,
+    CRON_SECRET: secret,
+    BREVO_WEBHOOK_SECRET: secret,
+    BREVO_API_KEY: "synthetic",
+    BREVO_FROM_EMAIL: "notifications@email.tryfundme.in",
+    NEXT_PUBLIC_APP_URL: "https://fundme.example.test",
+  })) {
+    const previous = process.env[key];
+    process.env[key] = value;
+    context.after(() => previous === undefined ? delete process.env[key] : process.env[key] = previous);
+  }
+}
+
+test("preference and unsubscribe HTTP handlers reject stale snapshots against PostgreSQL", { skip: !socket }, async (context) => {
+  const user = {
+    id: `email_routes_${randomUUID()}`,
+    primaryEmailAddress: { id: "synthetic-primary", emailAddress: "preferences@example.test", verification: { status: "verified" } },
+  };
+  const preferencesRow = async () => {
+    const row = await call(`to_jsonb(p) FROM public.fundme_email_preferences p WHERE owner = '${user.id}'`);
+    return row ? JSON.parse(row) : null;
+  };
+  const db = {
+    from(name) {
+      assert.equal(name, "fundme_email_preferences");
+      return { select: () => ({ eq: () => ({ async maybeSingle() { return { data: await preferencesRow() }; } }) }) };
+    },
+    async rpc(name, args) {
+      assert.ok(["save_fundme_email_preferences", "unsubscribe_fundme_email"].includes(name));
+      const literal = (value) => typeof value === "string" ? `'${value.replaceAll("'", "''")}'` : String(value);
+      const entry = Object.entries(args).map(([key, value]) => `${key} => ${literal(value)}`).join(", ");
+      const result = await call(`public.${name}(${entry})`);
+      return { data: name === "unsubscribe_fundme_email" ? result === "t" : result ? JSON.parse(result) : null };
+    },
+  };
+  emailRouteFixtures(context, { auth: () => ({ userId: user.id }), currentUser: () => user, getSupabaseAdmin: () => db });
+
+  const preferences = await import("../../app/api/email/preferences/route.ts");
+  const unsubscribe = await import("../../app/email/unsubscribe/[token]/route.ts");
+  const save = (body) => preferences.PUT(new Request("https://fundme.example.test/api/email/preferences", {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  }));
+  const unsubscribeLink = (generation) => {
+    const token = emailUnsubscribeToken(generation, "newsletter", secret);
+    const url = `https://fundme.example.test/email/unsubscribe/${token}`;
+    const routeContext = { params: Promise.resolve({ token }) };
+    return {
+      get: () => unsubscribe.GET(new Request(url), routeContext),
+      post: () => unsubscribe.POST(new Request(url, { method: "POST" }), routeContext),
+    };
+  };
+  async function assertInactive(response) {
+    assert.equal(response.status, 410);
+    const page = await response.text();
+    assert.match(page, /Unsubscribe link is no longer active/);
+    assert.match(page, /href="\/app\/settings"/);
+  }
+
+  const empty = await (await preferences.GET()).json();
+  assert.equal(empty.revision, null);
+  assert.equal(empty.newsletter, false);
+  assert.equal((await save({ ...empty, revision: undefined })).status, 400);
+  const creates = await Promise.all([save({ ...empty, newsletter: true }), save({ ...empty, newsletter: true })]);
+  assert.deepEqual(creates.map(({ status }) => status).sort(), [200, 409]);
+  const cached = await creates.find(({ ok }) => ok).json();
+  const original = (await preferencesRow()).newsletter_consent;
+  const oldLink = unsubscribeLink(original);
+  assert.equal((await oldLink.get()).status, 200);
+  assert.equal((await preferencesRow()).newsletter_consent, original);
+  const success = await oldLink.post();
+  assert.equal(success.status, 200);
+  assert.match(await success.text(), /<h1>Unsubscribed<\/h1>/);
+  await assertInactive(await oldLink.post());
+  assert.equal((await save({ ...cached, city: "Pune" })).status, 409);
+
+  const current = await (await preferences.GET()).json();
+  assert.equal(current.newsletter, false);
+  assert.equal(current.city, cached.city);
+  assert.notEqual(current.revision, cached.revision);
+  assert.equal((await save({ ...current, city: "Pune", newsletter: true })).status, 200);
+  const optedBackIn = await preferencesRow();
+  assert.notEqual(optedBackIn.newsletter_consent, original);
+  assert.equal(optedBackIn.city, "Pune");
+  await assertInactive(await oldLink.post());
+  assert.equal((await preferencesRow()).newsletter_consent, optedBackIn.newsletter_consent);
+});
+
+test("cron waits for a sibling send and final transition before returning a batch failure", { timeout: 3000 }, async (context) => {
+  const providerRequested = Promise.withResolvers();
+  const providerResponse = Promise.withResolvers();
+  const finalTransition = Promise.withResolvers();
+  const finalAcknowledgement = Promise.withResolvers();
+  const jobs = ["failed", "sibling"].map((id) => ({ id, owner: id, kind: "welcome", lease: "synthetic-lease" }));
+  const db = {
+    from: () => {
+      const query = {
+        select: () => query, order: () => query, limit: () => query, or: () => query,
+        returns: async () => ({ data: [] }),
+      };
+      return query;
+    },
+    async rpc(name, args) {
+      if (name === "claim_fundme_email_jobs") return { data: jobs };
+      assert.equal(name, "transition_fundme_email_job");
+      if (args.p_id === "failed") throw new Error("Injected transition failure");
+      if (args.p_state === "dispatching") return { data: true };
+      assert.equal(args.p_state, "sent");
+      assert.equal(args.p_provider, "synthetic-provider-id");
+      finalTransition.resolve();
+      await finalAcknowledgement.promise;
+      return { data: true };
+    },
+  };
+  emailRouteFixtures(context, {
+    getSupabaseAdmin: () => db,
+    clerkClient: () => ({ users: { getUserList: () => ({ data: jobs.map(({ owner }) => ({
+      id: owner, primaryEmailAddress: { emailAddress: `${owner}@example.test`, verification: { status: "verified" } },
+    })) }) } }),
+  });
+  context.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://api.brevo.com/v3/smtp/email");
+    assert.deepEqual(JSON.parse(options.body).to, [{ email: "sibling@example.test" }]);
+    providerRequested.resolve();
+    return providerResponse.promise;
+  });
+  const { GET } = await import("../../app/api/cron/email/route.ts");
+  let returned = false;
+  const response = GET(new Request("https://fundme.example.test/api/cron/email", {
+    headers: { authorization: `Bearer ${secret}` },
+  })).then((result) => { returned = true; return result; });
+
+  await Promise.race([providerRequested.promise, response]);
+  await new Promise(setImmediate);
+  assert.equal(returned, false);
+  providerResponse.resolve(Response.json({ messageId: "synthetic-provider-id" }, { status: 201 }));
+  await Promise.race([finalTransition.promise, response]);
+  await new Promise(setImmediate);
+  assert.equal(returned, false);
+  finalAcknowledgement.resolve();
+  assert.equal((await response).status, 503);
 });
