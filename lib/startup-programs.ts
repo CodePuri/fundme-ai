@@ -3301,8 +3301,10 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
     if (filters.applicationsOpen === "true" && getOpportunityAvailability(opportunity, now) !== "open") return false;
 
     const { slug } = opportunityIdentity(opportunity);
+    const revised = Boolean(opportunity.catalogVersion && !opportunity.catalogSeed);
     const document = [opportunity.name, opportunity.kind, opportunity.location, opportunity.stage, opportunity.eligibility].join(" ").toLowerCase();
-    if (query && !matchingCatalogQueries.has(slug) && !query.split(/\s+/).every((part) => document.includes(part))) return false;
+    const matchesEditorialQuery = !revised && matchingCatalogQueries.has(slug);
+    if (query && !matchesEditorialQuery && !query.split(/\s+/).every((part) => document.includes(part))) return false;
 
     const location = opportunity.location.toLowerCase();
     const geography = filters.geography.toLowerCase();
@@ -3312,13 +3314,15 @@ export function filterOpportunityDirectory(filters: StartupProgramFilters, now =
       : auditedGeography ? auditedGeography.includes(geography) : worldwide || location.includes(geography);
     if (geography && !matchesGeography) return false;
 
-    // Existing listings supply structured stage, size and equity metadata.
-    if (getStartupProgramBySlug(slug)) return eligibleByCatalogFilters.has(slug);
+    // Editorial metadata keeps the seed filters and supplies size/equity, which the published schema does not edit.
+    const editorial = getStartupProgramBySlug(slug);
+    if (editorial && !revised) return eligibleByCatalogFilters.has(slug);
     if (filters.programType && opportunity.kind !== filters.programType.toLowerCase().replaceAll(" ", "_")) return false;
     if (filters.format && !location.includes(filters.format.toLowerCase())) return false;
     if (stageTerm && !opportunity.stage.toLowerCase().includes(stageTerm)) return false;
     if (sectorTerm && !document.includes(sectorTerm)) return false;
-    return !filters.checkSize && filters.equityFree !== "true";
+    if (filters.checkSize && (!editorial || getCheckBucket(editorial) !== filters.checkSize)) return false;
+    return filters.equityFree !== "true" || Boolean(editorial?.equity_free);
   });
 
   return { auditedResults, results: editorialResults.filter((program) => !auditedSlugs.has(program.slug)) };

@@ -68,3 +68,12 @@ test("updated eligibility is reviewed instead of inheriting hard-coded seed clai
   assert.equal(fit.status, "review_required");
   assert.match(fit.explanation, /published requirements/);
 });
+
+test("a revised seed listing uses the published stage and type in filtered search", () => {
+  const revised = { ...yc, catalogVersion: "version-two", stage: "Idea only", kind: "grant" };
+  const search = (patch) => filterOpportunityDirectory({ ...filters, q: "Y Combinator", ...patch }, now, [revised])
+    .auditedResults.map(({ slug }) => slug);
+  assert.deepEqual(search({ stage: "Idea or Patent", programType: "Grant" }), ["y-combinator"]);
+  assert.deepEqual(search({ stage: "Scaling" }), []);
+  assert.deepEqual(search({ programType: "Accelerator" }), []);
+});

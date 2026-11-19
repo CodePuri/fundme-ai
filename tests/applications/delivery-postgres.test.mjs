@@ -29,18 +29,34 @@ async function sql(statement) {
 const owner = `test_delivery_owner_${randomUUID()}`;
 const otherOwner = `test_delivery_other_${randomUUID()}`;
 const destination = "https://example.test/apply";
-const create = (owner, program) => `public.create_funding_application('${owner}', '${program}', '${program}', '${program}', '${destination}')`;
-const quote = (value) => value === null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
+const catalogVersions = new Map();
+const create = (owner, program, target = destination) =>
+  `public.create_catalog_funding_application(${quote(owner)}, ${quote(program)}, ${quote(program)}, ${quote(program)}, ${quote(target)}, ${quote(catalogVersions.get(program))})`;
+const quote = (value) => value == null ? 'NULL' : `'${value.replaceAll("'", "''")}'`;
 const requestKey = (index) => `'00000000-0000-4000-8000-00000000000${index}'`;
 
 const call = (expression) => sql(`SET ROLE service_role; SELECT ${expression};`);
+
+async function publishTestCycle(program, target = destination) {
+  const previous = await call(`item->>'catalogVersion' FROM jsonb_array_elements(public.read_fundme_opportunity_catalog()) item WHERE item->>'slug' = ${quote(program)}`);
+  const checkedAt = await sql(`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"');`);
+  const sourceUrl = "https://example.test/official";
+  const record = { slug: program, name: program, checkedAt, sourceUrl, intake: { status: "open", url: target } };
+  const evidence = { programKey: program, cycleKey: "fixture-cycle", reviewedAt: checkedAt, excerpt: "Published terms for the isolated test application cycle.", sourceUrl };
+  const version = await call(`public.publish_fundme_opportunity('fixture-operator', '${randomUUID()}', ${quote(program)},
+    ${quote(previous || null)}, ${quote(JSON.stringify(record))}, ${quote(JSON.stringify(evidence))})->>'version'`);
+  catalogVersions.set(program, version);
+}
+
 const profileFacts = { name: "Confirmed venture", description: "Confirmed description", country: "India", stage: "prototype", sector: "hard_tech" };
 const confirm = (actor, profile, revision = null, assessment = null, sameVenture = true) =>
   `public.confirm_application_startup(${quote(actor)}, ${quote(JSON.stringify(profile))}, ${quote(revision)}, ${quote(assessment)}, ${sameVenture})`;
 
 function change({ application, program, action, version, index = 1, content = "packet", actor = owner, target = destination, revision = null }) {
   const args = `${quote(actor)}, ${quote(application)}, ${quote(program)}, ${quote(target)}, ${version}`;
-  if (action === "approve") return `public.approve_funding_application(${args}, ${requestKey(index)}, ${quote(content)}, ${quote(revision)})`;
+  const catalogVersion = quote(catalogVersions.get(program));
+  if (action === "approve") return `public.approve_catalog_funding_application(${args}, ${requestKey(index)}, ${quote(content)}, ${quote(revision)}, ${catalogVersion})`;
+  if (action === "rebind") return `public.rebind_catalog_funding_application(${args}, ${requestKey(index)}, ${quote(content)}, ${catalogVersion})`;
   return `public.change_funding_application(${args}, ${quote(action)}, ${requestKey(index)}, ${quote(content)})`;
 }
 
@@ -48,6 +64,7 @@ test("PostgreSQL isolates tenants and settles one reservation only on verified d
   assert.equal(await sql("SELECT current_database() || ':' || COALESCE(inet_server_addr()::text, 'local');"), `${database}:local`);
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${owner}', 'Owner'), ('${otherOwner}', 'Other');`);
 
+  await Promise.all([publishTestCycle("first-program"), publishTestCycle("second-program")]);
   const first = await call(`${create(owner, "first-program")}->>'id'`);
   const second = await call(`${create(owner, "second-program")}->>'id'`);
   assert.equal(await call(`${create(owner, "first-program")}->>'id'`), first);
@@ -125,7 +142,7 @@ test("removed destinations leave saved packets readable and reportable, while a 
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name)
     VALUES ('${archiveOwner}', 'Archive'), ('${unrelatedOwner}', 'Other'), ('${rebindOwner}', 'Rebind'), ('${draftOwner}', 'Draft');`);
   const removed = "removed-program";
-  const archivedApp = await call(`${create(archiveOwner, removed)}->>'id'`);
+  const archivedApp = await sql(`SELECT public.create_funding_application('${archiveOwner}', '${removed}', '${removed}', '${removed}', '${destination}')->>'id';`);
   const detail = (owner) => `public.get_funding_application_by_id('${owner}', '${archivedApp}')`;
   const approved = { application: archivedApp, actor: archiveOwner, program: removed, action: "approve", version: 0 };
   await assert.rejects(call(change(approved)), /PT409/);
@@ -150,10 +167,13 @@ test("removed destinations leave saved packets readable and reportable, while a 
     ...approved, target: replacement, action: "rebind", version: 1,
   })), /PT409/);
   const program = "changed-program";
+  await publishTestCycle(program);
   const application = await call(`${create(rebindOwner, program)}->>'id'`);
   const revision = await call(`${confirm(rebindOwner, profileFacts)}->>'revision'`);
   const approve = { application, actor: rebindOwner, revision, program, action: "approve", version: 0 };
   await call(change(approve));
+  const draft = await call(`${create(draftOwner, program)}->>'id'`);
+  await publishTestCycle(program, replacement);
   const rebind = { ...approve, target: replacement, action: "rebind", version: 1 };
   await assert.rejects(call(change({ ...rebind, actor: unrelatedOwner })), /PT404/);
   await assert.rejects(call(change({ ...rebind, program: "wrong-program" })), /PT409/);
@@ -173,7 +193,6 @@ test("removed destinations leave saved packets readable and reportable, while a 
   assert.equal(await call(`${change({ ...historical, actor: rebindOwner, application, version: 2 })}->>'status'`), "founder_reported");
   assert.equal(await sql(`SELECT count(*) FROM public.application_audit_events WHERE application_id = '${application}' AND event = 'destination_rebound';`), "1");
 
-  const draft = await call(`${create(draftOwner, program)}->>'id'`);
   const draftRevision = await call(`${confirm(draftOwner, profileFacts)}->>'revision'`);
   const adoptForDraft = { ...rebind, application: draft, actor: draftOwner, version: 0, revision: draftRevision };
   assert.equal(await call(`${change(adoptForDraft)}->>'destination_url'`), replacement);
@@ -210,7 +229,8 @@ test("the same program alias creates one record while SOSV tracks sharing a port
   async function createFromWorkflow(workflow) {
     const route = getApplicationDestination(workflow, checkedAt);
     assert.ok(route);
-    return sql(`SET ROLE service_role; SELECT public.create_funding_application(
+    // Seed alias regression uses historical routing so a natural seed expiry cannot affect deduplication.
+    return sql(`SELECT public.create_funding_application(
       '${owner}', ${quote(route.slug)}, ${quote(route.name)}, ${quote(route.workflowSlug)}, ${quote(route.url)}
     )->>'id';`);
   }
@@ -253,11 +273,12 @@ test("approval atomically binds the confirmed venture revision and pinned assess
   assert.equal(await readStartupField("confirmed_assessment_evidence->>'traction'"), "Original traction evidence");
   assert.equal(await readStartupField("NOT (confirmed_assessment_evidence ? 'founderFit')"), "t");
 
+  await publishTestCycle("lineage-program");
   const application = await call(`${create(actor, "lineage-program")}->>'id'`);
   const approve = { actor, application, program: "lineage-program", action: "approve", version: 0, revision: initial.revision };
   const bypass = `public.change_funding_application(${quote(actor)}, ${quote(application)}, 'lineage-program',
     ${quote(destination)}, 0, 'approve', ${requestKey(1)}, 'packet')`;
-  await assert.rejects(call(bypass), /PT409/);
+  await assert.rejects(call(bypass), /42501/);
 
   const renamed = { ...profile, name: "A correction to our startup name" };
   const readyLock = `hashtextextended(${quote(actor)}, 42)`;
@@ -331,6 +352,7 @@ test("Twenty concurrent approvals contend for one additional credit and refunds 
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${paidOwner}', 'Paid founder');`);
   const revision = await call(`${confirm(paidOwner, profileFacts)}->>'revision'`);
   const reserve = async (program) => {
+    await publishTestCycle(program);
     const application = await call(`${create(paidOwner, program)}->>'id'`);
     return call(change({ application, program, action: "approve", version: 0, actor: paidOwner, revision }));
   };
@@ -372,6 +394,7 @@ test("Operator pause and failure resolution preserve the packet history and rele
   await sql(`INSERT INTO public.startup_profiles (clerk_user_id, startup_name) VALUES ('${actor}', 'Founder');`);
   const revision = await call(`${confirm(actor, profileFacts)}->>'revision'`);
   const program = "paused-workflow-test";
+  await publishTestCycle(program);
   const operation = (name, details, request = randomUUID()) =>
     `public.run_application_operator_action('operator', '${request}', '${name}', ${quote(JSON.stringify({ reason: "Test operation", ...details }))})`;
   await assert.rejects(sql(`SET ROLE authenticated; SELECT ${operation("pause", { slug: program, paused: true })};`), /42501/);
