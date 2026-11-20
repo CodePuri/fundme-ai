@@ -41,6 +41,8 @@ export const CLERK_PUBLIC_ROUTE_PATTERNS = [
   "/privacy",
   "/refunds",
   "/contact",
+  "/v2",
+  "/v2/(.*)",
   "/robots.txt",
   "/sitemap.xml",
 ];
@@ -52,6 +54,7 @@ export function isClerkIndependentPublicPath(pathname: string): boolean {
     || isRouteOrChild("/share")
     || isRouteOrChild("/search")
     || isRouteOrChild("/explore")
+    || isRouteOrChild("/v2")
     || pathname === "/app/preview"
     || pathname === "/terms"
     || pathname === "/privacy"
