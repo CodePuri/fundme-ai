@@ -58,6 +58,7 @@ const cardStagger = staggerContainer(0.1, 0);
 const navItems = [
   { label: "How it works", href: "#how-it-works" },
   { label: "Programs", href: "#matched-programs" },
+  { label: "Pricing", href: "#pricing" },
   { label: "For Founders", href: "#for-founders" },
   { label: "Explore", href: "/search" },
 ] as const;
@@ -899,6 +900,104 @@ function MatchedProgramsSection({ catalog }: { catalog: OfficialOpportunity[] })
   );
 }
 
+/* ─── 7.5. Launch Pack & Pricing ─────────────────────────────────── */
+
+function PricingPackSection() {
+  const categories = [
+    {
+      title: "Startup Directories",
+      description: "High-authority platforms (Product Hunt, BetaList, SaaSHub, Launching Next) for immediate traction, backlink authority, and early adopters.",
+      icon: "🚀",
+    },
+    {
+      title: "Top Accelerators",
+      description: "Tailored packets for tier-one programs (Y Combinator, Techstars, Antler, 500 Global) matched to your thesis and stage.",
+      icon: "⚡",
+    },
+    {
+      title: "Venture Capital Firms",
+      description: "Targeted outreach to curated pre-seed and seed venture funds actively deploying in your sector.",
+      icon: "💼",
+    },
+    {
+      title: "Government Grants",
+      description: "Non-dilutive funding applications (Startup India Seed Fund, MeitY TIDE 2.0, BIRAC BIG) prepared to official standards.",
+      icon: "🏛️",
+    },
+  ];
+
+  return (
+    <section className="scroll-mt-28 border-b border-[#e7ddd0] bg-[#faf5ee] px-4 py-20 sm:px-6 xl:px-8" id="pricing">
+      <SectionReveal className="mx-auto max-w-[1180px]">
+        <div className="mx-auto max-w-[760px] text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6b3d]/30 bg-[#ff6b3d]/10 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b15d37]">
+            Transparent Pricing • Zero Lock-in
+          </div>
+          <h2 className="mt-4 text-[38px] font-semibold leading-[1.05] tracking-[-0.04em] text-[#171513] sm:text-[46px]">
+            15 Verified Submissions. One Fair Price.
+          </h2>
+          <p className="mt-4 text-base leading-8 text-[#645d54]">
+            Directories, accelerators, VCs, and grants filed with proof. Benchmark: US concierge outreach like VC Boom costs $297–$697 (~₹25,000–₹58,000). FundMe delivers verified execution at less than 15% of that price.
+          </p>
+        </div>
+
+        <div className="mx-auto mt-12 max-w-[880px] rounded-[28px] border border-black/10 bg-white p-6 shadow-[0_20px_50px_rgba(18,15,11,0.06)] sm:p-10">
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center border-b border-black/8 pb-8">
+            <div>
+              <div className="inline-block rounded-full bg-[#eee3d6] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.14em] text-[#615a51]">
+                Launch Pack
+              </div>
+              <h3 className="mt-2 text-2xl font-bold tracking-tight text-[#171513]">15-Submission Concierge Pack</h3>
+              <p className="mt-1 text-sm text-[#645d54]">One-time payment • Credits never expire • 1st filing free to try</p>
+            </div>
+            <div className="text-left sm:text-right">
+              <div className="flex items-baseline gap-1 sm:justify-end">
+                <span className="text-4xl font-extrabold tracking-tight text-[#171513]">₹3,000</span>
+                <span className="text-sm font-medium text-[#645d54]">/ one-time</span>
+              </div>
+              <span className="mt-1 inline-block text-xs font-medium text-[#107e3e]">
+                100% Money-Back Guarantee
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-8 grid gap-5 sm:grid-cols-2">
+            {categories.map((cat) => (
+              <div key={cat.title} className="rounded-2xl border border-black/6 bg-[#fcf9f5] p-4">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg">{cat.icon}</span>
+                  <h4 className="text-sm font-semibold text-[#171513]">{cat.title}</h4>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-[#645d54]">{cat.description}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-[#ff6b3d]/20 bg-[#fff8f4] p-5">
+            <h4 className="text-sm font-semibold text-[#171513]">The FundMe Money-Back Promise</h4>
+            <p className="mt-1.5 text-xs leading-relaxed text-[#645d54]">
+              For every submission, we deliver verifiable delivery proof (confirmation emails, portal receipts, and tracking links). If an agreed directory or program is not submitted to with verified proof, you receive an immediate refund for those entries (pro-rata ₹200 per unsubmitted entry, or 100% full refund upon request).
+            </p>
+          </div>
+
+          <div className="mt-8 flex flex-col items-center justify-between gap-4 sm:flex-row">
+            <div className="text-xs text-[#615a51]">
+              Try your 1st filing completely free • Upgrade anytime
+            </div>
+            <Link
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-[#171513] px-7 py-3.5 text-sm font-medium text-white shadow-md transition-colors hover:bg-[#2a2622]"
+              href="/assessment"
+            >
+              Start Free Assessment & Get 15 Pack
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </div>
+      </SectionReveal>
+    </section>
+  );
+}
+
 /* ─── 8. Premium FAQ ────────────────────────────────────────────── */
 
 const faqs = [
@@ -907,24 +1006,28 @@ const faqs = [
     answer: "Fundme helps founders assess their startup profile, pitch direction, and funding readiness before applying to accelerators, grants, credits, and founder programs.",
   },
   {
-    question: "Is it free?",
-    answer: "Yes. The early-access assessment is free and does not require a credit card.",
+    question: "How does the ₹3,000 submission pack work?",
+    answer: "You get 15 verified submissions across 4 categories: startup directories, top accelerators, VC firms, and government grants. Every submission is tailored from your startup materials, reviewed for fit, and filed with verifiable proof. Credits never expire.",
+  },
+  {
+    question: "What is the 100% money-back guarantee?",
+    answer: "If an agreed directory or program is not submitted to, or if we cannot provide verifiable delivery proof (confirmation emails, portal receipts, tracking links), you receive an immediate refund for those entries (pro-rata ₹200 per unsubmitted entry, or a full refund).",
+  },
+  {
+    question: "How does FundMe compare to concierge outreach services like VC Boom?",
+    answer: "US concierge services like VC Boom charge $297–$697 (~₹25,000–₹58,000) for cold outreach lists. FundMe delivers tailored, founder-approved submissions with verified proof across directories, accelerators, VCs, and grants at ₹3,000 — less than 15% of that price.",
+  },
+  {
+    question: "Is there a free option?",
+    answer: "Yes. The early-access assessment is completely free, and your 1st complete filing is tracked free so you can verify our quality before purchasing.",
   },
   {
     question: "How does Fundme use my submission?",
-    answer: "We use your submitted startup context to prepare an early funding assessment and identify gaps in positioning, deck readiness, and application fit.",
+    answer: "We use your submitted startup context to prepare tailored application answers and identify gaps in positioning, deck readiness, and application fit.",
   },
   {
     question: "Who is this for?",
-    answer: "Early-stage founders, student founders, indie builders, and startup teams preparing to apply for funding programs.",
-  },
-  {
-    question: "What happens after I submit?",
-    answer: "Team Fundme reviews your profile and will contact you if you are selected for early access.",
-  },
-  {
-    question: "Is this only for accelerators?",
-    answer: "No. Fundme is being built for accelerators, grants, fellowships, cloud credits, incubators, and other founder programs.",
+    answer: "Early-stage founders, student founders, indie builders, and startup teams preparing to apply for funding programs and launch directories.",
   },
 ];
 
@@ -1067,12 +1170,20 @@ function CinematicFooter() {
               <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#b15d37]">Product</span>
               <Link href="#how-it-works" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">How it works</Link>
               <Link href="#matched-programs" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Programs</Link>
+              <Link href="#pricing" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Pricing</Link>
               <Link href="#faq" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">FAQ</Link>
             </div>
             <div className="flex flex-col gap-3">
               <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#b15d37]">Explore</span>
               <Link href="/search" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Program search</Link>
               <Link href="#for-founders" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">For founders</Link>
+            </div>
+            <div className="flex flex-col gap-3">
+              <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-[#b15d37]">Legal & Trust</span>
+              <Link href="/terms" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Terms of Service</Link>
+              <Link href="/privacy" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Privacy Policy</Link>
+              <Link href="/refunds" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Refund & Guarantee</Link>
+              <Link href="/contact" className="text-[14px] text-[#171513] hover:text-[#ff6b3d] transition-colors">Contact Support</Link>
             </div>
           </div>
 
@@ -1098,6 +1209,7 @@ export function PublicHomepage({ catalog }: { catalog: OfficialOpportunity[] }) 
         <HowItWorksSection />
         {/* <ProductProofSection /> temporarily disabled per UX conversion hierarchy pass */}
         <MatchedProgramsSection catalog={catalog} />
+        <PricingPackSection />
         <FAQSection />
       </div>
 

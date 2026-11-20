@@ -37,6 +37,10 @@ export const CLERK_PUBLIC_ROUTE_PATTERNS = [
   "/api/cron/email",
   "/api/email/brevo-webhook",
   "/email/unsubscribe/(.*)",
+  "/terms",
+  "/privacy",
+  "/refunds",
+  "/contact",
   "/robots.txt",
   "/sitemap.xml",
 ];
@@ -48,5 +52,9 @@ export function isClerkIndependentPublicPath(pathname: string): boolean {
     || isRouteOrChild("/share")
     || isRouteOrChild("/search")
     || isRouteOrChild("/explore")
-    || pathname === "/app/preview";
+    || pathname === "/app/preview"
+    || pathname === "/terms"
+    || pathname === "/privacy"
+    || pathname === "/refunds"
+    || pathname === "/contact";
 }
