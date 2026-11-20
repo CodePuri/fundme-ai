@@ -70,6 +70,7 @@ const FAQS = [
 
 export function HomepageV2() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [currency, setCurrency] = useState<"inr" | "usd">("inr");
 
   return (
     <div className="min-h-screen bg-[#fcfaf7] text-[#171513] selection:bg-[#ff6b3d]/20 selection:text-[#171513]">
@@ -99,7 +100,7 @@ export function HomepageV2() {
               Scoreboard
             </a>
             <a href="#pricing" className="hover:text-[#171513] transition-colors">
-              Pricing (₹3,000)
+              Pricing ({currency === "inr" ? "₹3,000" : "$35"})
             </a>
           </nav>
 
@@ -209,12 +210,12 @@ export function HomepageV2() {
 
       {/* Market Comparison Scoreboard */}
       <div id="scoreboard">
-        <ValueComparisonScoreboard />
+        <ValueComparisonScoreboard currency={currency} onCurrencyChange={setCurrency} />
       </div>
 
       {/* Pricing Pack Card */}
       <div id="pricing">
-        <PricingPackCard />
+        <PricingPackCard currency={currency} onCurrencyChange={setCurrency} />
       </div>
 
       {/* FAQ & Objections Section */}
@@ -344,7 +345,7 @@ export function HomepageV2() {
       {/* Floating Mobile Bottom Conversion Bar */}
       <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#171513]/95 backdrop-blur-md p-3.5 border-t border-white/[0.1] shadow-2xl flex items-center justify-between">
         <div>
-          <span className="block text-xs font-bold text-white">15 Filings for ₹3,000</span>
+          <span className="block text-xs font-bold text-white">15 Filings for {currency === "inr" ? "₹3,000" : "$35"}</span>
           <span className="block text-[10px] text-[#107e3e] font-semibold">100% Money-Back SLA</span>
         </div>
         <Link
