@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   ChevronRight,
 } from "lucide-react";
-import { SPRINGS, getSafeSpring } from "./motion-primitives";
+import { SPRINGS, getSafeSpring, calculateTilt } from "./motion-primitives";
 import { DIMENSIONS, type EvaluationDimension } from "./simulator-data";
 
 export { DIMENSIONS, type EvaluationDimension };
@@ -75,9 +75,29 @@ export function InteractiveHeroSimulator() {
   }, [stage]);
 
   const activeDimObj = DIMENSIONS.find((d) => d.id === selectedDimension) || DIMENSIONS[3];
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (cardRef.current && window.innerWidth >= 768) {
+      setTilt(calculateTilt(e, cardRef.current, 3));
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 0, rotateY: 0 });
+  };
 
   return (
-    <div className="w-full rounded-2xl bg-white p-5 sm:p-7 shadow-[0_12px_36px_-4px_rgba(18,15,11,0.07)] border border-[#171513]/[0.08]">
+    <motion.div
+      ref={cardRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      animate={{ rotateX: tilt.rotateX, rotateY: tilt.rotateY }}
+      transition={SPRINGS.micro}
+      style={{ transformStyle: "preserve-3d" }}
+      className="w-full rounded-2xl bg-white p-5 sm:p-7 shadow-[0_12px_36px_-4px_rgba(18,15,11,0.07)] border border-[#171513]/[0.08]"
+    >
       {/* Simulator Control Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#171513]/[0.06] pb-4">
         <div>
@@ -384,6 +404,6 @@ export function InteractiveHeroSimulator() {
           </div>
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }

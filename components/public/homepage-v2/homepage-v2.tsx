@@ -141,7 +141,7 @@ export function HomepageV2() {
             {/* Subtitle with Editorial Accent */}
             <p className="mt-4 text-lg sm:text-xl text-[#645d54] leading-relaxed">
               Curate target portals across top accelerators, high-DA directories, seed VCs, and government grants.{" "}
-              <span className="font-serif italic text-[#171513] font-normal">
+              <span className="font-[family-name:var(--font-instrument)] italic text-[#171513] font-normal text-[1.25em]">
                 Every single filing executed with verifiable portal receipts for ₹3,000.
               </span>
             </p>
@@ -177,18 +177,21 @@ export function HomepageV2() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a8276] whitespace-nowrap">
               Curated Across 4 Pillars:
             </span>
-            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 sm:gap-5">
-              {PROGRAM_LOGOS.map((p) => (
-                <div
-                  key={p.name}
-                  className="flex items-center gap-2 rounded-lg bg-[#fcfaf7] px-3 py-1.5 border border-[#171513]/[0.06] text-xs"
-                >
-                  <span className="font-mono font-bold text-[10px] bg-[#171513] text-white px-1.5 py-0.5 rounded">
-                    {p.mark}
-                  </span>
-                  <span className="font-bold text-[#171513]">{p.name}</span>
-                </div>
-              ))}
+            <div className="relative w-full sm:w-auto overflow-hidden [mask-image:linear-gradient(to_right,transparent,white_10%,white_90%,transparent)]">
+              <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-1">
+                {PROGRAM_LOGOS.map((p) => (
+                  <div
+                    key={p.name}
+                    className="flex shrink-0 items-center gap-2 rounded-lg bg-[#fcfaf7] px-3.5 py-1.5 border border-[#171513]/[0.06] text-xs hover:border-[#171513]/[0.2] transition-colors"
+                  >
+                    <span className="font-mono font-bold text-[10px] bg-[#171513] text-white px-1.5 py-0.5 rounded">
+                      {p.mark}
+                    </span>
+                    <span className="font-bold text-[#171513]">{p.name}</span>
+                    <span className="text-[10px] text-[#8a8276] hidden md:inline">{p.sub}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -337,6 +340,21 @@ export function HomepageV2() {
           </div>
         </div>
       </footer>
+
+      {/* Floating Mobile Bottom Conversion Bar */}
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#171513]/95 backdrop-blur-md p-3.5 border-t border-white/[0.1] shadow-2xl flex items-center justify-between">
+        <div>
+          <span className="block text-xs font-bold text-white">15 Filings for ₹3,000</span>
+          <span className="block text-[10px] text-[#107e3e] font-semibold">100% Money-Back SLA</span>
+        </div>
+        <Link
+          href="/assessment"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-[0.98] transition-all"
+        >
+          <span>Claim Free Filing</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      </div>
     </div>
   );
 }

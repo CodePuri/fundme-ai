@@ -76,10 +76,15 @@ export function VerifiedProofShowcase() {
                 {/* Simulated Portal Receipt Window */}
                 <div className="mt-4 rounded-xl bg-[#fcfaf7] p-4 border border-[#171513]/[0.07] font-mono text-xs">
                   <div className="flex items-center justify-between text-[#8a8276] text-[10px] pb-2 border-b border-[#171513]/[0.05]">
-                    <span className="flex items-center gap-1">
-                      <Lock className="h-3 w-3 text-[#107e3e]" />
-                      OFFICIAL CONFIRMATION
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-[#ff5f56]" />
+                      <span className="h-2 w-2 rounded-full bg-[#ffbd2e]" />
+                      <span className="h-2 w-2 rounded-full bg-[#27c93f]" />
+                      <span className="ml-1.5 flex items-center gap-1 font-sans font-semibold text-[#171513]">
+                        <Lock className="h-3 w-3 text-[#107e3e]" />
+                        OFFICIAL CONFIRMATION
+                      </span>
+                    </div>
                     <span>{item.timestamp}</span>
                   </div>
 
