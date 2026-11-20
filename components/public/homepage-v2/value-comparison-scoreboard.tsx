@@ -72,30 +72,25 @@ export function ValueComparisonScoreboard({
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#faf5ee] px-3 py-1 border border-[#b15d37]/[0.15] mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b15d37]">
-              Market Scoreboard & Benchmark
-            </span>
-          </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#171513]">
             {activeCurrency === "inr" ? (
               <>
-                Why Pay ₹25,000–₹58,000 <br />
+                Why pay ₹25,000–₹58,000 <br />
                 <span className="text-[#645d54] font-normal italic font-serif">
-                  just to email cold lists?
+                  just for a spreadsheet of emails?
                 </span>
               </>
             ) : (
               <>
-                Why Pay $297–$697 <br />
+                Why pay $297–$697 <br />
                 <span className="text-[#645d54] font-normal italic font-serif">
-                  just to email cold lists?
+                  just for a spreadsheet of emails?
                 </span>
               </>
             )}
           </h2>
           <p className="mt-3.5 text-sm sm:text-base text-[#645d54] leading-relaxed">
-            VC Boom charges {activeCurrency === "inr" ? "up to ₹58,000 ($697)" : "up to $697"} for an AI deck grade and a spreadsheet of investor emails you must send yourself. Submitator only blasts directories. FundMe executes all 4 categories with verifiable portal receipts.
+            VC Boom charges {activeCurrency === "inr" ? "up to ₹58,000 ($697)" : "up to $697"} for an AI deck grade and a list of email addresses you have to send yourself. Submitator only blasts basic directories. FundMe executes all 4 categories with verifiable portal receipts.
           </p>
 
           {/* Interactive Dual-Currency Switch */}
@@ -142,7 +137,7 @@ export function ValueComparisonScoreboard({
               <div className="flex items-center gap-2">
                 <Sliders className="h-4 w-4 text-[#ff6b3d]" />
                 <h3 className="text-base font-bold text-[#171513]">
-                  Interactive Founder Arbitrage Calculator
+                  Founder Time & Savings Calculator
                 </h3>
               </div>
               <p className="text-xs text-[#645d54] mt-0.5">
@@ -234,13 +229,13 @@ export function ValueComparisonScoreboard({
               </p>
             </div>
 
-            {/* VC Boom Arbitrage Delta */}
+            {/* VC Boom Savings Delta (vcBoomDelta) */}
             <div className="rounded-xl bg-[#faf5ee] p-4 border border-[#ff6b3d]/[0.2]">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#ff6b3d] mb-1">
                 <Coins className="h-4 w-4" />
-                <span>Direct VC Boom Arbitrage</span>
+                <span>Direct Savings vs VC Boom</span>
               </div>
-              <div className="text-2xl sm:text-3xl font-black text-[#171513] font-mono tracking-tight">
+              <div className="text-2xl sm:text-3xl font-black text-[#171513] font-mono tracking-tight" data-delta={savings.vcBoomDeltaInr}>
                 {activeCurrency === "inr" ? "₹22,500 saved" : "$262 saved"}
               </div>
               <p className="mt-1 text-[11px] text-[#645d54] leading-snug">
@@ -295,7 +290,7 @@ export function ValueComparisonScoreboard({
                         : MANUAL_DIY_BENCHMARK.priceUsd}
                     </span>
                     <span className="ml-2 text-xs text-[#8a8276]">
-                      — 0 leverage, founder copies and answers every form manually
+                      — Founder spends dozens of hours copying, pasting, and retyping every portal form by hand
                     </span>
                   </td>
                 </tr>

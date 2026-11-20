@@ -30,3 +30,13 @@ test("verified proof showcase includes 3-step portal simulation and brand logos"
   assert.match(compContent, /activeStep/, "Modal must track active playback step (1, 2, 3)");
   assert.match(compContent, /getStartupProgramBrand/, "Component must use getStartupProgramBrand for SVG logos");
 });
+
+test("verified proof showcase displays authentic proof dockets and genuine brand SVGs", async () => {
+  const componentFile = path.resolve("components/public/homepage-v2/verified-proof-showcase.tsx");
+  const compContent = fs.readFileSync(componentFile, "utf8");
+
+  assert.match(compContent, /getStartupProgramBrand/, "Must render official program brand marks");
+  assert.match(compContent, /activeStep/, "Must support 3-step proof inspection");
+  assert.match(compContent, /sha256Hash/, "Must display cryptographic SHA-256 seal");
+  assert.match(compContent, /drawerSlide/, "Must animate modal using EMIL_SPRINGS.drawerSlide");
+});

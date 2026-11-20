@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import path from "node:path";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -12,6 +13,7 @@ test("homepage-v2 contains all required motion sections and legal links", async 
   ]);
 
   assert.ok(content.includes("InteractiveHeroSimulator"));
+  assert.ok(content.includes("HeroSection"));
   assert.ok(content.includes("DirectoryMatrixPicker"));
   assert.ok(content.includes("VerifiedProofShowcase"));
   assert.ok(content.includes("ValueComparisonScoreboard"));
@@ -48,4 +50,17 @@ test("FreeFilingModal provides zero-friction inputs, simulation, and docket conf
   assert.match(modalContent, /Work Email|email/i, "Must capture founder work email");
   assert.match(modalContent, /100% Free|zero credit card required/i, "Must emphasize 100% free with zero credit card");
   assert.match(modalContent, /docket/i, "Must display docket confirmation reference on submission");
+});
+
+test("pricing card and free filing modal provide transparent terms and zero-friction trial", async () => {
+  const pricingFile = path.resolve("components/public/homepage-v2/pricing-pack-card.tsx");
+  const pricingContent = fs.readFileSync(pricingFile, "utf8");
+  assert.match(pricingContent, /3,000/, "Pricing card must display ₹3,000");
+  assert.match(pricingContent, /100% Money-Back/, "Must feature 100% money-back guarantee");
+
+  const modalFile = path.resolve("components/public/homepage-v2/free-filing-modal.tsx");
+  assert.ok(fs.existsSync(modalFile), "free-filing-modal.tsx must exist");
+  const modalContent = fs.readFileSync(modalFile, "utf8");
+  assert.match(modalContent, /drawerSlide/, "Modal must use EMIL_SPRINGS.drawerSlide");
+  assert.match(modalContent, /0 credit card|zero credit card|100% Free/i, "Must emphasize zero credit card required");
 });

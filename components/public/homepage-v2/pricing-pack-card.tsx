@@ -54,11 +54,6 @@ export function PricingPackCard({
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#faf5ee] px-3 py-1 border border-[#b15d37]/[0.15] mb-3">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b15d37]">
-              Simple, Transparent Pricing
-            </span>
-          </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#171513]">
             {priceAmount} One-Time. <br />
             <span className="text-[#645d54] font-normal italic font-serif">
@@ -104,11 +99,11 @@ export function PricingPackCard({
         </div>
 
         {/* Pricing Card */}
-        <div className="mt-12 max-w-3xl mx-auto rounded-3xl bg-white p-6 sm:p-10 shadow-[0_20px_50px_-6px_rgba(18,15,11,0.09)] border border-[#171513]/[0.1] relative">
-          {/* Top Cohort Urgency Pill */}
-          <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-[#ff6b3d] px-4 py-1 text-xs font-black uppercase tracking-wider text-white shadow-sm flex items-center gap-1.5 whitespace-nowrap">
-            <Flame className="h-3.5 w-3.5 text-white" />
-            <span>Cohort Capacity: 4/15 slots remaining</span>
+        <div className="mt-12 max-w-3xl mx-auto rounded-3xl bg-white p-6 sm:p-10 shadow-[0_20px_50px_-6px_rgba(18,15,11,0.09)] border border-black/[0.1] relative">
+          {/* Top Cohort Operational Intake Pill */}
+          <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-[#171513] px-4 py-1 text-xs font-bold tracking-wider text-white shadow-sm flex items-center gap-2 whitespace-nowrap border border-white/20">
+            <span className="h-2 w-2 rounded-full bg-[#107e3e]" />
+            <span>Intake Capacity: 4 of 15 slots open for this weekly batch</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">

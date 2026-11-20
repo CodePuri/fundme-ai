@@ -98,12 +98,6 @@ export function VerifiedProofShowcase() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 border border-[#171513]/[0.08] mb-3 shadow-2xs">
-            <ShieldCheck className="h-4 w-4 text-[#107e3e]" />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#107e3e]">
-              Verifiable Execution Proof
-            </span>
-          </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#171513]">
             Zero Ghosting. <br />
             <span className="text-[#645d54] font-normal italic font-serif">
@@ -111,7 +105,7 @@ export function VerifiedProofShowcase() {
             </span>
           </h2>
           <p className="mt-3.5 text-sm sm:text-base text-[#645d54] leading-relaxed">
-            Other services blast low-quality email spam and disappear. We log into real portals, submit complete tailored packets, and deliver timestamped proof screenshots and direct confirmation references.
+            Other services blast cold emails to spam folders. We log into real portals, tailor answers to specific partner rubrics, and deliver timestamped proof screenshots and confirmation references.
           </p>
         </div>
 
@@ -257,13 +251,20 @@ export function VerifiedProofShowcase() {
       {/* Interactive 3-Step Proof Portal Modal */}
       <AnimatePresence>
         {activeModalProof && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              transition={SPRINGS.snappy}
-              className="relative w-full max-w-2xl rounded-2xl bg-white p-6 sm:p-7 shadow-2xl border border-[#171513]/[0.1] max-h-[90vh] flex flex-col"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setActiveModalProof(null)}
+              className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 16 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 16 }}
+              transition={EMIL_SPRINGS.drawerSlide}
+              className="relative z-10 w-full max-w-2xl rounded-2xl bg-white p-6 sm:p-7 shadow-2xl border border-black/[0.1] max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between border-b border-[#171513]/[0.08] pb-4">

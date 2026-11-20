@@ -49,7 +49,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         label: "What is your company going to make?",
         response:
-          "FundMe is an autonomous concierge capital filing OS. We replace 120+ hours of founder manual data re-entry with precision-formatted, tailored applications submitted directly into institutional portals.",
+          "FundMe is a fundraising submission concierge. We replace 120+ hours of founder manual data re-entry with precision-formatted, tailored applications submitted directly into institutional portals.",
       },
       {
         label: "What is your unique competitive advantage / moat?",
@@ -101,7 +101,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         check: "Cryptographic Digest Hash Matching",
         passed: true,
-        detail: "Payload signature verified against YC portal submission API receipt.",
+        detail: "Payload and submission timestamp hashed (SHA-256) into FundMe's immutable audit log.",
       },
     ],
     verificationEvidence: [
@@ -205,7 +205,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         label: "Product solution & architecture",
         response:
-          "FundMe acts as an intelligent capital co-pilot, preparing tailored application packets with built-in compliance audits and proof receipts.",
+          "FundMe executes verified applications across accelerators, directories, VCs, and grants, preparing tailored application packets with built-in compliance audits and proof receipts.",
       },
       {
         label: "Defensible tech moat",
@@ -247,7 +247,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         check: "SHA-256 Digest Validation",
         passed: true,
-        detail: "Cryptographic hash verified by committee receipt endpoint.",
+        detail: "Payload and submission timestamp hashed (SHA-256) into FundMe's immutable audit log.",
       },
     ],
     verificationEvidence: [
@@ -268,7 +268,7 @@ export const PROOF_ITEMS: ProofItem[] = [
     statusText: "Under Incubator Panel Review",
     deliverableSummary:
       "Non-dilutive grant packet filed with selected partner incubator, detailed fund deployment milestones, and financial declarations.",
-    sha256Hash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    sha256Hash: "d85b1a37c4495e206013a7bcf1483f9829cf9427e04f057c2a74c7dbb1f4861a",
     formFields: [
       {
         label: "Project Title & Objective",

@@ -65,7 +65,7 @@ export const MANUAL_DIY_BENCHMARK = {
   priceUsd: "80+ Hours (est. $2,400+ founder time)",
   cadence: "Manual copy-paste sprint",
   destinations: "Fragmented (founder must research and write)",
-  executionMode: "Zero leverage (founder writes every portal from scratch)",
+  executionMode: "Manual effort (founder writes every portal from scratch)",
   proofType: "Inbox spam & portal bookmarks",
   guarantee: "None (wasted founder hours)",
   freeTier: "Costs your runway",

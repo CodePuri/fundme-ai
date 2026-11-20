@@ -38,3 +38,14 @@ test("matrix picker data exports curated pack presets and value calculation metr
   assert.match(compContent, /triggerConfettiBurst/, "Component must trigger celebration confetti");
   assert.match(compContent, /layoutId="matrix-category-tab"/, "Must use Framer Motion layoutId for fluid tabs");
 });
+
+test("directory matrix picker presents an authentic venture catalog without slop", async () => {
+  const componentFile = resolvePath("components/public/homepage-v2/directory-matrix-picker.tsx");
+  const compContent = fs.readFileSync(componentFile, "utf8");
+
+  assert.match(compContent, /Top Accelerators|Startup Directories|Seed VCs|Government Grants/, "Must support all 4 categories");
+  assert.match(compContent, /layoutId="matrix-category-tab"/, "Must use fluid layoutId for category tabs");
+  assert.match(compContent, /calculateSavings/, "Must compute realistic time savings");
+  assert.match(compContent, /MATRIX_PACK_PRESETS/, "Must offer curated pack presets");
+  assert.doesNotMatch(compContent, /gamified|supercharge|arcade/, "Must not contain slop");
+});

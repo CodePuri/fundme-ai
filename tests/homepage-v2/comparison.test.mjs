@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
@@ -75,4 +77,13 @@ test("comparison scoreboard and pricing card support interactive slider and curr
   assert.match(pricingContent, /capacity|slots remaining|urgency/i, "Pricing card must feature cohort urgency capacity indicator");
   assert.match(pricingContent, /Claim 1st Filing Free/, "Pricing card must include Claim 1st Filing Free CTA");
   assert.match(pricingContent, /Get 15 Filings for/, "Pricing card must include Get 15 Filings CTA");
+});
+
+test("value comparison scoreboard clearly contrasts FundMe against VC Boom and Manual DIY", async () => {
+  const componentFile = path.resolve("components/public/homepage-v2/value-comparison-scoreboard.tsx");
+  const compContent = fs.readFileSync(componentFile, "utf8");
+
+  assert.match(compContent, /VC Boom|Submitator/, "Must benchmark against VC Boom and Submitator");
+  assert.match(compContent, /calculateSavings/, "Must compute founder hours and capital saved");
+  assert.match(compContent, /currency/, "Must support dual-currency toggle");
 });

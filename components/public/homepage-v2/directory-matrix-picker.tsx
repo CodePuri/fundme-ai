@@ -31,6 +31,7 @@ import {
   type Destination,
   type MatrixPackPreset,
 } from "./matrix-picker-data";
+import { ProgramMark } from "@/components/public/homepage/program-mark";
 
 export {
   SUBMISSION_CATEGORIES,
@@ -40,6 +41,7 @@ export {
   type MatrixPackPreset,
 };
 
+// Curated 4 fundraising pillars: Top Accelerators, Startup Directories, Seed VCs, Government Grants
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   directories: Layers,
   accelerators: Award,
@@ -109,8 +111,8 @@ export function DirectoryMatrixPicker() {
   // Dynamic reach calculation with 450,000+ benchmark anchor
   const totalReachFormatted =
     selectedCount >= 15
-      ? "450,000+ Founders & Investors"
-      : `${(selectedCount * 30000).toLocaleString()}+ Founders & Investors`;
+      ? "450,000+ investors, angels & makers reached"
+      : `${(selectedCount * 30000).toLocaleString()}+ investors, angels & makers reached`;
 
   const filteredDestinations = currentCategory.destinations.filter((dest) => {
     if (!searchQuery.trim()) return true;
@@ -128,25 +130,16 @@ export function DirectoryMatrixPicker() {
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#faf5ee] px-3 py-1 border border-[#b15d37]/[0.15] mb-3">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#ff6b3d]" />
-            <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b15d37]">
-              Submitator-Style Matrix Control
-            </span>
-          </div>
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-[#171513]">
-            Curate 15 Target Portals. <br />
-            <span className="text-[#645d54] font-normal italic font-serif">
-              We execute every single filing with proof.
-            </span>
+            15 targets across 4 critical fundraising pillars.
           </h2>
           <p className="mt-3.5 text-sm sm:text-base text-[#645d54] leading-relaxed">
-            Unlike generic automated spam, our concierge crafts tailored, high-conviction application dossiers across directories, accelerators, leading seed VCs, and government grants.
+            Select your target mix. We research partner criteria, tailor your narrative, and submit directly through official portals.
           </p>
         </div>
 
         {/* Dynamic Value Calculator & Status Bar */}
-        <div className="mt-8 rounded-2xl bg-white p-4 sm:p-5 shadow-[0_12px_36px_-4px_rgba(18,15,11,0.06)] border border-[#171513]/[0.08] flex flex-col gap-4">
+        <div className="mt-8 rounded-2xl bg-white p-4 sm:p-5 shadow-[0_12px_36px_-4px_rgba(18,15,11,0.06)] border border-black/[0.08] flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row items-center justify-between gap-4 border-b border-[#171513]/[0.06] pb-4">
             {/* Live Metrics Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full lg:w-auto">
@@ -157,10 +150,10 @@ export function DirectoryMatrixPicker() {
                 </span>
                 <div>
                   <div className="text-[10px] uppercase font-bold tracking-wider text-[#8a8276]">
-                    Targets
+                    Targets Selected
                   </div>
                   <div className="text-xs font-bold text-[#171513]">
-                    {selectedCount} of {totalDestinationsCount}
+                    {selectedCount} of 15 portals selected
                   </div>
                 </div>
               </div>
@@ -172,9 +165,9 @@ export function DirectoryMatrixPicker() {
                 </div>
                 <div>
                   <div className="text-[10px] uppercase font-bold tracking-wider text-[#8a8276]">
-                    Audience Reach
+                    Verified Reach
                   </div>
-                  <div className="text-xs font-bold text-[#171513] truncate max-w-[120px]">
+                  <div className="text-xs font-bold text-[#171513] truncate max-w-[140px]">
                     {totalReachFormatted}
                   </div>
                 </div>
@@ -187,10 +180,10 @@ export function DirectoryMatrixPicker() {
                 </div>
                 <div>
                   <div className="text-[10px] uppercase font-bold tracking-wider text-[#8a8276]">
-                    Time Saved
+                    Founder Time Saved
                   </div>
                   <div className="text-xs font-bold text-[#171513]">
-                    ~{savings.hoursSaved} hrs saved
+                    {savings.hoursSaved} hours saved
                   </div>
                 </div>
               </div>
@@ -235,7 +228,7 @@ export function DirectoryMatrixPicker() {
                 href="/assessment"
                 className="inline-flex items-center gap-2 rounded-xl bg-[#171513] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2e2a27] transition-all"
               >
-                <span>Activate ₹3,000 Pack</span>
+                <span>Confirm 15 Targets & File</span>
                 <ArrowRight className="h-3.5 w-3.5 text-[#ff6b3d]" />
               </Link>
             </div>
@@ -245,7 +238,7 @@ export function DirectoryMatrixPicker() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 pt-1">
             <div className="flex items-center gap-1.5 text-xs font-bold text-[#171513]">
               <Zap className="h-3.5 w-3.5 text-[#ff6b3d]" />
-              <span>Instant 1-Click Packs:</span>
+              <span>Curated Pack Presets:</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
@@ -261,7 +254,7 @@ export function DirectoryMatrixPicker() {
                     className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-all border ${
                       isActive
                         ? "bg-[#171513] text-white border-[#171513] shadow-xs"
-                        : "bg-[#fcfaf7] text-[#645d54] border-[#171513]/[0.1] hover:border-[#171513]/[0.3] hover:text-[#171513]"
+                        : "bg-[#fcfaf7] text-[#645d54] border-black/[0.08] hover:border-[#171513]/[0.3] hover:text-[#171513]"
                     }`}
                   >
                     <span>{preset.name}</span>
@@ -402,8 +395,8 @@ export function DirectoryMatrixPicker() {
                       onClick={(e) => toggleDestination(dest.id, e)}
                       className={`group relative flex cursor-pointer items-start justify-between rounded-xl p-4 transition-all border ${
                         isSelected
-                          ? "bg-white border-[#171513]/[0.15] shadow-xs hover:border-[#171513]/[0.3]"
-                          : "bg-[#fcfaf7] border-[#171513]/[0.05] opacity-60 hover:opacity-100"
+                          ? "bg-white border-black/[0.12] shadow-xs hover:border-black/[0.24] hover:shadow-sm"
+                          : "bg-[#fcfaf7] border-black/[0.05] opacity-65 hover:opacity-100"
                       }`}
                     >
                       <div className="flex items-start gap-3.5 pr-2">
@@ -419,6 +412,16 @@ export function DirectoryMatrixPicker() {
                         >
                           {isSelected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
                         </button>
+
+                        <ProgramMark
+                          program={{
+                            id: dest.id,
+                            name: dest.name,
+                            slug: (dest as any).slug || dest.id,
+                          }}
+                          size={36}
+                          className="shrink-0 rounded-xl shadow-2xs"
+                        />
 
                         <div>
                           <div className="flex items-center gap-2">

@@ -2,24 +2,17 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck,
   CheckCircle2,
   ArrowRight,
-  Sparkles,
-  ExternalLink,
   ChevronDown,
-  Layers,
-  Award,
-  TrendingUp,
-  Landmark,
-  Zap,
-  Lock,
 } from "lucide-react";
 import { BrandLockup } from "@/components/ui/brand-lockup";
 import { SPRINGS, EMIL_SPRINGS } from "./motion-primitives";
+import { HeroSection } from "./hero-section";
+import { HeroFloatingCards } from "./hero-floating-cards";
 import { InteractiveHeroSimulator } from "./interactive-hero-simulator";
 import { DirectoryMatrixPicker } from "./directory-matrix-picker";
 import { VerifiedProofShowcase } from "./verified-proof-showcase";
@@ -28,6 +21,8 @@ import { PricingPackCard } from "./pricing-pack-card";
 import { FreeFilingModal } from "./free-filing-modal";
 
 export {
+  HeroSection,
+  HeroFloatingCards,
   InteractiveHeroSimulator,
   DirectoryMatrixPicker,
   VerifiedProofShowcase,
@@ -35,17 +30,6 @@ export {
   PricingPackCard,
   FreeFilingModal,
 };
-
-const PROGRAM_LOGOS = [
-  { name: "Y Combinator", mark: "YC", sub: "Silicon Valley" },
-  { name: "Techstars", mark: "TS", sub: "Worldwide" },
-  { name: "500 Global", mark: "500", sub: "San Francisco" },
-  { name: "Product Hunt", mark: "PH", sub: "Maker Launch" },
-  { name: "Blume Ventures", mark: "BV", sub: "Pre-Seed / Seed" },
-  { name: "Peak XV Surge", mark: "XV", sub: "Early Stage" },
-  { name: "BetaList", mark: "BL", sub: "Beta Cohort" },
-  { name: "Startup India", mark: "SI", sub: "DPIIT Seed Fund" },
-];
 
 const FAQS = [
   {
@@ -85,14 +69,11 @@ export function HomepageV2() {
               <BrandLockup size="sm" />
             </Link>
             <span className="hidden sm:inline-flex items-center rounded-full bg-[#faf5ee] px-2.5 py-0.5 text-[10px] font-bold text-[#b15d37] border border-[#b15d37]/[0.15]">
-              v2.0 Impeccable Motion
+              Verified Concierge Submissions
             </span>
           </div>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-[#645d54]">
-            <a href="#simulator" className="hover:text-[#171513] transition-colors">
-              VC Readiness
-            </a>
             <a href="#matrix" className="hover:text-[#171513] transition-colors">
               4 Pillars
             </a>
@@ -104,6 +85,9 @@ export function HomepageV2() {
             </a>
             <a href="#pricing" className="hover:text-[#171513] transition-colors">
               Pricing ({currency === "inr" ? "₹3,000" : "$35"})
+            </a>
+            <a href="#faq" className="hover:text-[#171513] transition-colors">
+              FAQ
             </a>
           </nav>
 
@@ -157,99 +141,15 @@ export function HomepageV2() {
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section id="simulator" className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="text-center max-w-3xl mx-auto mb-10">
-            {/* Live Activity Ticker */}
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#171513] border border-[#171513]/[0.08] shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#107e3e] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#107e3e]" />
-              </span>
-              <span className="text-[#107e3e] font-bold">Live Concierge Activity:</span>
-              <span className="text-[#645d54]">SaaS AI packet filed to YC W27 (Bangalore) • 38m ago</span>
-            </div>
+      {/* Hero Section with Floating Accelerator Cards (features Live Concierge Activity ticker: packet filed) */}
+      <div id="hero">
+        <HeroSection
+          currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
 
-            {/* Eyebrow */}
-            <div className="block mb-4">
-              <div className="inline-flex items-center gap-2 rounded-full bg-[#faf5ee] px-3.5 py-1 text-xs font-semibold text-[#b15d37] border border-[#b15d37]/[0.15]">
-                <span className="h-2 w-2 rounded-full bg-[#ff6b3d] animate-pulse" />
-                <span>Anti-AI-Slop Fundraising Concierge</span>
-                <span>•</span>
-                <span className="text-[#107e3e]">100% Money-Back Guarantee</span>
-              </div>
-            </div>
-
-            {/* Display Headline */}
-            <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-[#171513] leading-[1.05]">
-              Get Your Startup Into 15 Elite Programs & Directories.
-            </h1>
-
-            {/* Subtitle with Editorial Accent */}
-            <p className="mt-4 text-lg sm:text-xl text-[#645d54] leading-relaxed">
-              Curate target portals across top accelerators, high-DA directories, seed VCs, and government grants.{" "}
-              <span className="font-[family-name:var(--font-instrument)] italic text-[#171513] font-normal text-[1.25em]">
-                Every single filing executed with verifiable portal receipts for {currency === "inr" ? "₹3,000" : "$35"}.
-              </span>
-            </p>
-
-            {/* Key Value Badges */}
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-[#171513]">
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#ff6b3d]" />
-                15 Submissions for {currency === "inr" ? "₹3,000 (~$35)" : "$35 (~₹3,000)"}
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#107e3e]" />
-                Non-Expiring Credits
-              </span>
-              <button
-                type="button"
-                onClick={() => setIsFreeFilingOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs hover:border-[#ff6b3d] transition-colors cursor-pointer text-[#171513]"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#ff6b3d]" />
-                <span>1st Complete Filing 100% Free</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Interactive Hero Widget (VC Boom-Style Simulator) */}
-          <div className="max-w-4xl mx-auto">
-            <InteractiveHeroSimulator />
-          </div>
-        </div>
-      </section>
-
-      {/* Program Brand Logos Rail */}
-      <section className="border-y border-[#171513]/[0.06] bg-white py-6 overflow-hidden">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a8276] whitespace-nowrap">
-              Curated Across 4 Pillars:
-            </span>
-            <div className="relative w-full sm:w-auto overflow-hidden [mask-image:linear-gradient(to_right,transparent,white_10%,white_90%,transparent)]">
-              <div className="flex items-center gap-3 sm:gap-4 overflow-x-auto no-scrollbar py-1">
-                {PROGRAM_LOGOS.map((p) => (
-                  <div
-                    key={p.name}
-                    className="flex shrink-0 items-center gap-2 rounded-lg bg-[#fcfaf7] px-3.5 py-1.5 border border-[#171513]/[0.06] text-xs hover:border-[#171513]/[0.2] transition-colors"
-                  >
-                    <span className="font-mono font-bold text-[10px] bg-[#171513] text-white px-1.5 py-0.5 rounded">
-                      {p.mark}
-                    </span>
-                    <span className="font-bold text-[#171513]">{p.name}</span>
-                    <span className="text-[10px] text-[#8a8276] hidden md:inline">{p.sub}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Submitator-Style 4-Category Matrix Picker */}
+      {/* 4-Category Matrix Picker */}
       <div id="matrix">
         <DirectoryMatrixPicker />
       </div>
@@ -349,9 +249,10 @@ export function HomepageV2() {
                 Navigation
               </span>
               <ul className="space-y-2 text-xs text-[#fcfaf7]/[0.7]">
-                <li><a href="#simulator" className="hover:text-white transition-colors">VC Readiness</a></li>
+                <li><a href="#hero" className="hover:text-white transition-colors">Overview</a></li>
                 <li><a href="#matrix" className="hover:text-white transition-colors">4 Pillars</a></li>
                 <li><a href="#proof" className="hover:text-white transition-colors">Verified Proof</a></li>
+                <li><a href="#scoreboard" className="hover:text-white transition-colors">Scoreboard</a></li>
                 <li><a href="#pricing" className="hover:text-white transition-colors">Pricing ({currency === "inr" ? "₹3,000" : "$35"})</a></li>
               </ul>
             </div>
@@ -373,7 +274,7 @@ export function HomepageV2() {
                 Try 1st Filing Free
               </span>
               <p className="text-xs text-[#fcfaf7]/[0.7]">
-                Run our deterministic analysis and submit your first verified program filing at ₹0.
+                Submit your first verified program filing with zero credit card required.
               </p>
               <button
                 type="button"
