@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { useEffect, useState } from "react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader, PanelTitle } from "@/components/ui/panel";
 
@@ -47,37 +48,9 @@ type OrderCheckout = new (options: {
   modal: { ondismiss: () => void };
 }) => { open: () => void };
 
-const subscriptionStatuses: Record<string, string> = {
-  checkout_pending: "Checkout pending",
-  created: "Awaiting checkout",
-  authenticated: "Payment method authenticated",
-  active: "Active",
-  pending: "Payment pending",
-  halted: "Payment retries exhausted",
-  paused: "Paused",
-  resumed: "Resumed",
-  cancelled: "Cancelled",
-  completed: "Completed",
-  expired: "Expired",
-};
-
-const periodNames: Record<string, string> = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
-
 function displayAmount(amount: number, currency: string) {
-  const format = new Intl.NumberFormat("en-IN", { style: "currency", currency });
+  const format = new Intl.NumberFormat("en-IN", { style: "currency", currency, maximumFractionDigits: 0 });
   return format.format(amount / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
-}
-
-function SubscriptionTerms({ offer }: { offer: SubscriptionOffer }) {
-  return (
-    <>
-      <p>{displayAmount(offer.amount, offer.currency)} every {offer.interval} {periodNames[offer.period] ?? offer.period}{offer.interval === 1 ? "" : "s"} for up to {offer.cycles} billing cycles, with {offer.allowance} filing credits per paid cycle.</p>
-      {offer.expiry === "cycle_end" && <p>Unused credits expire at the end of each paid cycle.</p>}
-      {offer.rollover === "none" && <p>Credits do not roll over.</p>}
-      {offer.graceDays === 0 && <p>There is no grace period after expiry.</p>}
-      <p>{offer.terms}</p>
-    </>
-  );
 }
 
 export function BillingSettings() {
@@ -87,7 +60,6 @@ export function BillingSettings() {
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState("");
   const [topupIntent, setTopupIntent] = useState<string>();
-  const [confirmCancel, setConfirmCancel] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -104,27 +76,6 @@ export function BillingSettings() {
     void load();
     return () => controller.abort();
   }, []);
-
-  async function run(action: "checkout" | "reconcile" | "cancel") {
-    setBusy(true);
-    setError("");
-    try {
-      const response = await fetch("/api/billing", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, quoteId: billing?.offer?.quoteId }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not update your subscription.");
-      if (action === "checkout") window.location.assign(data.checkoutUrl);
-      else {
-        setBilling(data);
-        setConfirmCancel(false);
-      }
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Could not update your subscription.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function buyCredits() {
     const Checkout = (window as Window & { Razorpay?: OrderCheckout }).Razorpay;
@@ -154,7 +105,7 @@ export function BillingSettings() {
             const refreshed = await fetch("/api/billing");
             if (!refreshed.ok) throw new Error("Payment verified. Reload to check the latest credit balance.");
             setBilling(await refreshed.json());
-            setNotice("Payment verified. Your filing balance is up to date.");
+            setNotice("Payment verified! 15 submission credits have been added to your balance.");
           } catch (failure) {
             setError(failure instanceof Error ? failure.message : "Could not verify your payment yet.");
           } finally {
@@ -170,79 +121,93 @@ export function BillingSettings() {
   }
 
   const balance = billing?.balance;
-  const subscription = balance?.subscription;
-  const terminal = subscription && ["checkout_rejected", "cancelled", "completed", "expired"].includes(subscription.status);
   return (
     <Panel>
-      <PanelHeader><PanelTitle>Filing credits and subscription</PanelTitle></PanelHeader>
-      <PanelBody className="grid gap-3">
-        {error && <p role="alert">{error}</p>}
-        {notice && <p role="status">{notice}</p>}
-        {!billing && !error && <p role="status">Loading filing credits…</p>}
-        {billing && !balance && <p>Save a startup profile to see your filing credit balance.</p>}
+      <PanelHeader className="block">
+        <div className="flex items-center justify-between">
+          <PanelTitle>Submission Credits & Packages</PanelTitle>
+          <Badge tone="green">One-Time Pack</Badge>
+        </div>
+      </PanelHeader>
+
+      <PanelBody className="grid gap-5">
+        {error && <p className="text-sm text-red-500" role="alert">{error}</p>}
+        {notice && <p className="text-sm text-green-500 font-medium" role="status">{notice}</p>}
+        {!billing && !error && <p className="text-sm text-[var(--text-muted)]" role="status">Loading filing credits…</p>}
+        {billing && !balance && <p className="text-sm text-[var(--text-muted)]">Save a startup profile to see your filing credit balance.</p>}
+
         {balance && (
           <>
-            <p>Lifetime free filing {balance.free}.</p>
-            <p>{balance.credits} additional credits available · {balance.reserved} reserved · {balance.used} used</p>
-            {subscription && (
-              <>
-                {subscription.status === "checkout_rejected"
-                  ? <p>Razorpay declined the previous checkout.</p>
-                  : <p>Subscription {subscriptionStatuses[subscription.status] ?? subscription.status}. {subscription.allowance} credits per paid cycle.</p>}
-                {subscription.paidThrough && <p>Paid coverage through {new Date(subscription.paidThrough).toLocaleDateString()}.</p>}
-                {subscription.cancelScheduled && <p>Cancellation scheduled for the end of the billing cycle.</p>}
-                {subscription.cancelPending && subscription.cancelDispatch === "unknown" && (
-                  <p>Razorpay has yet to confirm cancellation. Check status or contact FundMe support with reference {subscription.cancelReference}.</p>
-                )}
-                {subscription.cancelPending && subscription.cancelDispatch === "leased" && <p>Submitting your cancellation request.</p>}
-                {subscription.cancelPending && (subscription.cancelDispatch === "ready" || subscription.cancelDispatch === "rejected") && (
-                  <>
-                    <p>{subscription.cancelDispatch === "ready" ? "Your cancellation is waiting to be sent." : "Razorpay declined the cancellation request."}</p>
-                    <Button variant="secondary" disabled={busy} onClick={() => void run("cancel")}>Retry cancellation</Button>
-                  </>
-                )}
-                {subscription.checkoutUrl && billing.checkoutEnabled && (
-                  <>
-                    <SubscriptionTerms offer={subscription.offer} />
-                    <p>Checkout expires {new Date(subscription.checkoutExpiresAt).toLocaleString()}.</p>
-                    <a className="underline" href={subscription.checkoutUrl}>Resume Razorpay checkout</a>
-                  </>
-                )}
-                {subscription.reconciliationPending && <p>Recent reconciliation was partial. Continue to check remaining payments and refunds.</p>}
-                {subscription.status !== "checkout_rejected" && (
-                  <Button variant="secondary" disabled={busy} onClick={() => void run("reconcile")}>
-                    {subscription.reconciliationPending ? "Continue payment reconciliation" : "Check payment and subscription status"}
-                  </Button>
-                )}
-                {subscription.canManage && !terminal && !subscription.cancelScheduled && !subscription.cancelPending && (
-                  confirmCancel
-                    ? <div className="flex flex-wrap gap-2">
-                        <Button disabled={busy} onClick={() => void run("cancel")}>Confirm cancellation at cycle end</Button>
-                        <Button variant="ghost" onClick={() => setConfirmCancel(false)}>Keep subscription</Button>
-                      </div>
-                    : <Button variant="secondary" disabled={busy} onClick={() => setConfirmCancel(true)}>Cancel at cycle end</Button>
-                )}
-              </>
-            )}
-            {billing.checkoutEnabled && (!subscription || terminal) && billing.offer && (
-              <>
-                <SubscriptionTerms offer={billing.offer} />
-                <Button disabled={busy} onClick={() => void run("checkout")}>Continue to Razorpay</Button>
-              </>
-            )}
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--surface-subtle)] p-4">
+              <div className="text-xs uppercase tracking-wider text-[var(--text-faint)] font-semibold">Current Balance</div>
+              <div className="mt-2 flex items-baseline gap-3">
+                <span className="text-3xl font-bold text-[var(--text-primary)]">{balance.credits}</span>
+                <span className="text-sm text-[var(--text-muted)]">credits available</span>
+              </div>
+              <div className="mt-2 flex gap-4 text-xs text-[var(--text-muted)]">
+                <span>{balance.reserved} in progress</span>
+                <span>•</span>
+                <span>{balance.used} verified submissions</span>
+                <span>•</span>
+                <span className="text-[var(--text-primary)] font-medium">1st filing {balance.free}</span>
+              </div>
+            </div>
+
             {billing.topup && (
-              <>
+              <div className="rounded-[16px] border-2 border-[var(--primary, #3b82f6)] bg-[var(--surface)] p-5 shadow-sm">
                 <Script src="https://checkout.razorpay.com/v1/checkout.js" onReady={() => setReady(true)}
                   onError={() => setError("Razorpay checkout could not load.")} />
-                <p>{billing.topup.credits} filing credits for {displayAmount(billing.topup.amount, billing.topup.currency)}.</p>
-                {billing.topup.expiry === "none" && <p>Purchased top-up credits do not expire.</p>}
-                <p>{billing.topup.terms}</p>
-                <Button variant="secondary" disabled={busy || !ready} onClick={() => void buyCredits()}>Buy filing credits</Button>
-              </>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[var(--text-primary)]">Launch Submission Pack</h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-0.5">One-time purchase • Credits never expire • 100% Money-back guarantee</p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-2xl font-bold text-[var(--text-primary)]">
+                      {displayAmount(billing.topup.amount, billing.topup.currency)}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)] block">for {billing.topup.credits} submissions</span>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-[var(--text-muted)]">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-green-500 font-bold">✓</span> Startup Directories
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-green-500 font-bold">✓</span> Top Accelerators (YC, Antler, etc.)
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-green-500 font-bold">✓</span> Pre-Seed / Seed VC Funds
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-green-500 font-bold">✓</span> Government Grants & Schemes
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-[8px] bg-[var(--surface-subtle)] p-3 text-xs leading-relaxed text-[var(--text-muted)]">
+                  <strong className="text-[var(--text-primary)]">Proof & Money-Back Guarantee:</strong> Every submission includes verifiable delivery proof (screenshots, portal receipts, confirmation emails). If any chosen directory or program is not submitted to with proof, you receive an immediate money-back refund.
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-4">
+                  <span className="text-xs text-[var(--text-faint)]">Non-recurring • No lock-in</span>
+                  <Button
+                    disabled={busy || !ready}
+                    onClick={() => void buyCredits()}
+                    className="w-full sm:w-auto"
+                  >
+                    {busy ? "Processing..." : `Get ${billing.topup.credits} Submissions (${displayAmount(billing.topup.amount, billing.topup.currency)})`}
+                  </Button>
+                </div>
+              </div>
             )}
           </>
         )}
-        {billing && !billing.checkoutEnabled && <p>New subscription checkout is currently unavailable.</p>}
+
+        {billing && !billing.topup && (
+          <p className="text-sm text-[var(--text-muted)]">Submission packages are currently being configured.</p>
+        )}
       </PanelBody>
     </Panel>
   );

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { getMerchantPolicyData } from "@/lib/compliance/policies";
 
 export const metadata = {
-  title: "Refund & Cancellation Policy | FundMe",
-  description: "Policy on refunds, cancellations, and billing disputes for FundMe subscriptions.",
+  title: "Refund & Money-Back Policy | FundMe",
+  description: "Verified submission proof and money-back guarantee for FundMe credit packages.",
 };
 
 export default function RefundsPage() {
@@ -18,41 +18,41 @@ export default function RefundsPage() {
           </Link>
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">Refund & Cancellation Policy</h1>
+        <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">Refund & Money-Back Guarantee</h1>
         <p className="mt-2 text-sm text-[var(--text-muted)]">Last updated: November 20, 2026</p>
 
         <div className="mt-8 space-y-6 text-[15px] leading-relaxed text-[var(--text-muted)]">
-          <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">1. Subscription Cancellation</h2>
+          <section className="rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">1. Submission Proof & 100% Money-Back Guarantee</h2>
             <p className="mt-2">
-              You can cancel your FundMe subscription at any time with a single click from your <strong>Account Settings &gt; Billing</strong> page.
+              For every submission in your package across <strong>startup directories, top accelerators, venture capital firms, and government grants</strong>, FundMe delivers verifiable proof (submission screenshot, official receipt, or portal tracking reference).
             </p>
-            <p className="mt-2">
-              {policy.cancellationWindow} Once cancelled, your card or UPI auto-debit mandate will not be renewed in subsequent billing cycles.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">2. Refund Eligibility & SLA</h2>
-            <p className="mt-2">
-              If you experience technical failure preventing the preparation or filing of an approved application packet, or if an erroneous charge was processed, you are entitled to a full refund for that billing cycle.
-            </p>
-            <p className="mt-2">
-              <strong>Turnaround Time:</strong> Approved refund requests are processed within <strong>{policy.refundSlaDays} business days</strong>. Funds will be credited back to your original payment method (bank account, card, or UPI) via Razorpay.
+            <p className="mt-2 font-medium text-[var(--text-primary)]">
+              <strong>The Money-Back Promise:</strong> If an application or directory entry does not get submitted, or if verified submission proof cannot be produced, you receive an immediate money-back refund for those unsubmitted entries (pro-rata ₹200 per unsubmitted entry, or full refund).
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">3. Credit Reversal Policy</h2>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">2. Refund Eligibility & Turnaround Time</h2>
             <p className="mt-2">
-              When a refund is processed, the filing credits granted for that payment cycle are deducted from your balance via an append-only reversing ledger transaction. Your balance will never drop below zero. Credits already consumed for verified filings with delivered receipts cannot be refunded.
+              Refund requests can be initiated at any time through your dashboard or by emailing support.
+            </p>
+            <p className="mt-2">
+              <strong>Turnaround Time:</strong> Approved refund requests are processed within <strong>{policy.refundSlaDays} business days</strong>. Funds will be credited directly back to your original payment method (bank account, card, or UPI) via Razorpay.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">4. Dispute Resolution</h2>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">3. Non-Expiring Credits</h2>
             <p className="mt-2">
-              To request a refund or resolve billing discrepancies, email us at{" "}
+              Purchased submission credits do not expire. You can utilize your credits at your own pace across funding rounds and application cycles.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">4. Dispute Resolution & Contact</h2>
+            <p className="mt-2">
+              To request a refund or inquire about submission proof, email us at{" "}
               <a href={`mailto:${policy.supportEmail}`} className="underline text-[var(--text-primary)]">
                 {policy.supportEmail}
               </a>{" "}

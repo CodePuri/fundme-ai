@@ -1,38 +1,37 @@
-# FundMe Commercial Contract & Launch Terms
+# FundMe Commercial Contract & Value Model
 
-Status: Frozen for Launch · 2026-11-20 Asia/Kolkata.
+Status: Frozen · 2026-11-20 Asia/Kolkata (Revised to Credit-Based Submission Model).
 
-## 1. Customer & Product Promise
+## 1. Business Model & Value Proposition (VC Boom Model at Fraction of Price)
 
-- **Target Buyer:** India-based pre-seed and seed founders actively raising capital, targeting official accelerators, government schemes, and grant programs.
-- **Unit of Value:** One completed, founder-approved application packet delivered to an official destination and confirmed with an independently verified filing receipt.
-- **Founder Control:** The founder inspects and approves the exact frozen packet. No automatic external submission occurs without explicit digital review.
+- **One-Time Credit Pack (No Subscriptions):** Founders pay a flat, one-time fee for a campaign batch of submissions rather than being locked into recurring SaaS subscriptions.
+- **Pricing:** **₹3,000 (one-time)** for **15 submission credits**.
+- **Competitive Benchmark:** Global platforms like VC Boom charge $297–$697 (₹25,000–₹58,000) for investor matching and deck scoring. FundMe delivers full application preparation and verified submissions across 4 destination types at ₹3,000 (less than 15% of foreign alternatives).
 
-## 2. Entitlement & Free Tier
+## 2. Multi-Category Submission Scope (15 Destined Submissions)
 
-- Every verified startup profile receives **one (1) free tracked application filing** with verified receipt tracking.
-- The free tier never expires and does not require credit card entry.
+Founders use their 15 credits across four curated destination categories:
+1. **Startup Directories:** High-authority discovery sites and platforms (Product Hunt, BetaList, SaaSHub, StartupBase, etc.) to drive initial traction and backlinks.
+2. **Top Accelerators:** Global and regional programs (Y Combinator, Techstars, Antler, 500 Global, etc.).
+3. **Venture Capital Firms:** Targeted pre-seed and seed venture funds actively deploying in the founder's sector.
+4. **Government Grants & Schemes:** Non-dilutive capital (Startup India Seed Fund Scheme, MeitY TIDE 2.0, BIRAC BIG, etc.).
 
-## 3. Launch Subscription Offer
+## 3. Transparent Proof of Submission & Money-Back Guarantee
 
-| Term | Value |
-|---|---|
-| Plan Name | FundMe Concierge Monthly |
-| Price | ₹2,999 / month |
-| Currency | INR |
-| Allowance | 3 verified application filing credits per monthly cycle |
-| Billing Cadence | Monthly (`period: "monthly"`, `interval: 1`) |
-| Max Billing Cycles | 12 |
-| Rollover Policy | `none` (credits reset at cycle renewal) |
-| Expiry Policy | `cycle_end` |
-| Grace Period | `0` days (immediate fail-closed access on payment failure) |
-| Top-Up Pack | Optional ₹1,499 for 1 additional credit (`expiry: "none"`) |
-| Cancellation | Anytime via Settings; credit access persists through cycle-end |
-| Refund SLA | 7 business days via Razorpay; reversing ledger transaction |
+- **Proof of Submission:** Every completed submission provides verifiable proof:
+  - Timestamped submission confirmation screenshot
+  - Official confirmation receipt or acknowledgment email
+  - Application portal link and tracking status
+- **Money-Back Guarantee:** If any destination in the founder's selected list cannot be submitted to, or if FundMe fails to deliver verified submission proof, the founder receives a prompt money-back refund (pro-rata ₹200 per unsubmitted entry, or full refund if overall package SLA is missed).
 
-## 4. Merchant Compliance
+## 4. Free Entitlement
 
-- **Merchant Entity:** Totem Technologies / FundMe
-- **Support & Billing Contact:** `notifications@email.tryfundme.in`
-- **Mandatory Policy Routes:** `/terms`, `/privacy`, `/refunds`, `/contact` live on `https://tryfundme.in`
-- **Payment Gateway:** Razorpay Subscriptions (e-mandate / recurring cards & UPI)
+- Every verified startup profile receives **one (1) free tracked submission** to test the platform and verify the proof mechanism before purchasing the 15-pack.
+- Credits do not expire (`expiry: "none"`).
+
+## 5. Technical & Payment Invariants
+
+- Payment processed via **Razorpay One-Time Orders** (`order.paid`).
+- Immediate credit allocation into the append-only ledger `application_credit_grants`.
+- Non-negative balance constraint: `CHECK (balance >= 0)`.
+- Refund reversals are append-only ledger entries.

@@ -25,34 +25,34 @@ export default function TermsPage() {
           <section>
             <h2 className="text-lg font-medium text-[var(--text-primary)]">1. Services & Scope</h2>
             <p className="mt-2">
-              FundMe, operated by {policy.merchantEntity}, provides a fundraising application preparation and tracking concierge service for startups. We assist founders in discovering eligible accelerator and grant programs, preparing destination-specific draft packets, and tracking filing progress.
+              FundMe, operated by {policy.merchantEntity}, provides application preparation, submission, and verification services for startup founders. Services cover four primary destinations: <strong>startup directories, top-tier accelerators, venture capital firms, and government grants</strong>.
             </p>
             <p className="mt-2">
-              <strong>No Guarantee of Funding:</strong> FundMe is a filing and preparation assistance tool. We do not guarantee admission, interview invitations, grant awards, or investment from any third-party program.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">2. Filing Credits & Free Entitlement</h2>
-            <p className="mt-2">
-              Every verified startup profile receives one (1) free tracked application filing to a supported program. Additional filings require an active monthly subscription or pre-purchased top-up credit pack.
-            </p>
-            <p className="mt-2">
-              One credit corresponds to one approved application filing delivered and tracked to an independently verified receipt. Unused monthly subscription credits expire at the end of each billing cycle unless otherwise agreed in writing.
+              <strong>No Guarantee of Funding:</strong> FundMe guarantees submission execution and verifiable proof of delivery, with a money-back refund on unsubmitted destinations. FundMe cannot guarantee third-party admission, interview selections, grant awards, or venture investment.
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">3. Founder Review & Authorization</h2>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">2. Submission Packages & Non-Expiring Credits</h2>
             <p className="mt-2">
-              You retain 100% control over all submissions. FundMe will never submit an application without your explicit written or digital review and approval of the exact frozen packet. You are responsible for ensuring that all data submitted is truthful and accurate.
+              Every verified startup profile receives one (1) free tracked submission. Founders can purchase the <strong>Launch Submission Pack (15 submissions for ₹3,000)</strong> via one-time payment.
+            </p>
+            <p className="mt-2">
+              Purchased credits do not expire. Each credit grants one prepared and submitted application packet verified with timestamped proof (screenshot, portal link, or official confirmation receipt).
             </p>
           </section>
 
           <section>
-            <h2 className="text-lg font-medium text-[var(--text-primary)]">4. Cancellation & Termination</h2>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">3. Founder Review & Digital Sign-off</h2>
             <p className="mt-2">
-              {policy.cancellationWindow} You may cancel your subscription at any time through your Account Settings. Upon cancellation, your service remains active through the end of your current paid billing period.
+              You retain complete control over your materials. Before any packet is submitted to an accelerator, grant, VC, or directory, you can review and edit all details.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-lg font-medium text-[var(--text-primary)]">4. Money-Back Guarantee</h2>
+            <p className="mt-2">
+              If an application or directory entry does not get submitted, or if verified submission proof cannot be provided, you receive a full money-back refund for those unsubmitted destinations.
             </p>
           </section>
 
