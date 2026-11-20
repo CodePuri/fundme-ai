@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
@@ -21,4 +22,30 @@ test("homepage-v2 contains all required motion sections and legal links", async 
   assert.ok(content.includes('href="/contact"'));
 
   assert.ok(pageContent.includes("HomepageV2"));
+});
+
+test("homepage-v2 integrates FreeFilingModal and global conversion hooks", async () => {
+  const modalPath = new URL("components/public/homepage-v2/free-filing-modal.tsx", root);
+  assert.ok(fs.existsSync(modalPath), "FreeFilingModal component must exist");
+
+  const homeFile = new URL("components/public/homepage-v2/homepage-v2.tsx", root);
+  const homeContent = fs.readFileSync(homeFile, "utf8");
+
+  assert.match(homeContent, /FreeFilingModal/, "Root homepage must import and render FreeFilingModal");
+  assert.match(homeContent, /isFreeFilingOpen/, "Root homepage must control free filing modal state");
+  assert.match(homeContent, /currency/, "Root homepage must manage global currency state");
+  assert.match(homeContent, /Live Concierge Activity|packet filed/i, "Root homepage must feature live activity ticker");
+});
+
+test("FreeFilingModal provides zero-friction inputs, simulation, and docket confirmation", async () => {
+  const modalPath = new URL("components/public/homepage-v2/free-filing-modal.tsx", root);
+  assert.ok(fs.existsSync(modalPath), "FreeFilingModal component must exist");
+
+  const modalContent = fs.readFileSync(modalPath, "utf8");
+  assert.match(modalContent, /EMIL_SPRINGS\.drawerSlide/, "FreeFilingModal must use EMIL_SPRINGS.drawerSlide");
+  assert.match(modalContent, /Startup Name|startupName/i, "Must capture startup name");
+  assert.match(modalContent, /Website URL|websiteUrl/i, "Must capture website URL");
+  assert.match(modalContent, /Work Email|email/i, "Must capture founder work email");
+  assert.match(modalContent, /100% Free|zero credit card required/i, "Must emphasize 100% free with zero credit card");
+  assert.match(modalContent, /docket/i, "Must display docket confirmation reference on submission");
 });

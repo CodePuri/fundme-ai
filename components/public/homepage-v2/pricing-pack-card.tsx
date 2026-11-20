@@ -22,11 +22,13 @@ import { EMIL_SPRINGS } from "./motion-primitives";
 export interface PricingPackCardProps {
   currency?: "inr" | "usd";
   onCurrencyChange?: (currency: "inr" | "usd") => void;
+  onClaimFreeFiling?: () => void;
 }
 
 export function PricingPackCard({
   currency: propsCurrency,
   onCurrencyChange,
+  onClaimFreeFiling,
 }: PricingPackCardProps) {
   const [internalCurrency, setInternalCurrency] = useState<"inr" | "usd">("inr");
   const activeCurrency = propsCurrency ?? internalCurrency;
@@ -160,13 +162,24 @@ export function PricingPackCard({
 
               {/* High-Converting Action Buttons */}
               <div className="mt-6 space-y-2.5">
-                <Link
-                  href="/assessment"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e85b2e] active:scale-[0.98] transition-all text-center"
-                >
-                  <span>Claim 1st Filing Free</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
+                {onClaimFreeFiling ? (
+                  <button
+                    type="button"
+                    onClick={onClaimFreeFiling}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e85b2e] active:scale-[0.98] transition-all text-center"
+                  >
+                    <span>Claim 1st Filing Free</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <Link
+                    href="/assessment"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#e85b2e] active:scale-[0.98] transition-all text-center"
+                  >
+                    <span>Claim 1st Filing Free</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
                 <Link
                   href="/assessment"
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#171513] px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:bg-[#2b2724] active:scale-[0.98] transition-all text-center"

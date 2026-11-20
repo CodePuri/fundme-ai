@@ -19,12 +19,13 @@ import {
   Lock,
 } from "lucide-react";
 import { BrandLockup } from "@/components/ui/brand-lockup";
-import { SPRINGS } from "./motion-primitives";
+import { SPRINGS, EMIL_SPRINGS } from "./motion-primitives";
 import { InteractiveHeroSimulator } from "./interactive-hero-simulator";
 import { DirectoryMatrixPicker } from "./directory-matrix-picker";
 import { VerifiedProofShowcase } from "./verified-proof-showcase";
 import { ValueComparisonScoreboard } from "./value-comparison-scoreboard";
 import { PricingPackCard } from "./pricing-pack-card";
+import { FreeFilingModal } from "./free-filing-modal";
 
 export {
   InteractiveHeroSimulator,
@@ -32,6 +33,7 @@ export {
   VerifiedProofShowcase,
   ValueComparisonScoreboard,
   PricingPackCard,
+  FreeFilingModal,
 };
 
 const PROGRAM_LOGOS = [
@@ -71,6 +73,7 @@ const FAQS = [
 export function HomepageV2() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [currency, setCurrency] = useState<"inr" | "usd">("inr");
+  const [isFreeFilingOpen, setIsFreeFilingOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-[#fcfaf7] text-[#171513] selection:bg-[#ff6b3d]/20 selection:text-[#171513]">
@@ -105,19 +108,51 @@ export function HomepageV2() {
           </nav>
 
           <div className="flex items-center gap-3">
+            {/* Currency Selector Pill */}
+            <div className="relative inline-flex items-center rounded-xl bg-white p-0.5 border border-[#171513]/[0.1] shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setCurrency("inr")}
+                className={`relative z-10 px-2 py-1 text-[11px] font-bold transition-colors ${
+                  currency === "inr" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
+                }`}
+              >
+                ₹ INR
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrency("usd")}
+                className={`relative z-10 px-2 py-1 text-[11px] font-bold transition-colors ${
+                  currency === "usd" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
+                }`}
+              >
+                $ USD
+              </button>
+              <motion.div
+                layout
+                className="absolute top-0.5 bottom-0.5 rounded-lg bg-[#171513] shadow-xs"
+                style={{
+                  left: currency === "inr" ? "2px" : "calc(50% + 1px)",
+                  width: "calc(50% - 3px)",
+                }}
+                transition={EMIL_SPRINGS.pillSnap}
+              />
+            </div>
+
             <Link
               href="/sign-in"
               className="text-xs font-semibold text-[#645d54] hover:text-[#171513] transition-colors hidden sm:inline-block"
             >
               Sign In
             </Link>
-            <Link
-              href="/assessment"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all"
+            <button
+              type="button"
+              onClick={() => setIsFreeFilingOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
             >
               <span>1st Filing Free</span>
               <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            </button>
           </div>
         </div>
       </header>
@@ -126,12 +161,24 @@ export function HomepageV2() {
       <section id="simulator" className="relative pt-12 pb-16 sm:pt-20 sm:pb-24 overflow-hidden">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="text-center max-w-3xl mx-auto mb-10">
+            {/* Live Activity Ticker */}
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-semibold text-[#171513] border border-[#171513]/[0.08] shadow-2xs">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#107e3e] opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-[#107e3e]" />
+              </span>
+              <span className="text-[#107e3e] font-bold">Live Concierge Activity:</span>
+              <span className="text-[#645d54]">SaaS AI packet filed to YC W27 (Bangalore) • 38m ago</span>
+            </div>
+
             {/* Eyebrow */}
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#faf5ee] px-3.5 py-1 text-xs font-semibold text-[#b15d37] border border-[#b15d37]/[0.15] mb-4">
-              <span className="h-2 w-2 rounded-full bg-[#ff6b3d] animate-pulse" />
-              <span>Anti-AI-Slop Fundraising Concierge</span>
-              <span>•</span>
-              <span className="text-[#107e3e]">100% Money-Back Guarantee</span>
+            <div className="block mb-4">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#faf5ee] px-3.5 py-1 text-xs font-semibold text-[#b15d37] border border-[#b15d37]/[0.15]">
+                <span className="h-2 w-2 rounded-full bg-[#ff6b3d] animate-pulse" />
+                <span>Anti-AI-Slop Fundraising Concierge</span>
+                <span>•</span>
+                <span className="text-[#107e3e]">100% Money-Back Guarantee</span>
+              </div>
             </div>
 
             {/* Display Headline */}
@@ -143,7 +190,7 @@ export function HomepageV2() {
             <p className="mt-4 text-lg sm:text-xl text-[#645d54] leading-relaxed">
               Curate target portals across top accelerators, high-DA directories, seed VCs, and government grants.{" "}
               <span className="font-[family-name:var(--font-instrument)] italic text-[#171513] font-normal text-[1.25em]">
-                Every single filing executed with verifiable portal receipts for ₹3,000.
+                Every single filing executed with verifiable portal receipts for {currency === "inr" ? "₹3,000" : "$35"}.
               </span>
             </p>
 
@@ -151,16 +198,20 @@ export function HomepageV2() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-[#171513]">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs">
                 <Sparkles className="h-3.5 w-3.5 text-[#ff6b3d]" />
-                15 Submissions for ₹3,000 (~$35)
+                15 Submissions for {currency === "inr" ? "₹3,000 (~$35)" : "$35 (~₹3,000)"}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#107e3e]" />
                 Non-Expiring Credits
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setIsFreeFilingOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 border border-[#171513]/[0.08] shadow-2xs hover:border-[#ff6b3d] transition-colors cursor-pointer text-[#171513]"
+              >
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#ff6b3d]" />
-                1st Complete Filing 100% Free
-              </span>
+                <span>1st Complete Filing 100% Free</span>
+              </button>
             </div>
           </div>
 
@@ -215,7 +266,11 @@ export function HomepageV2() {
 
       {/* Pricing Pack Card */}
       <div id="pricing">
-        <PricingPackCard currency={currency} onCurrencyChange={setCurrency} />
+        <PricingPackCard
+          currency={currency}
+          onCurrencyChange={setCurrency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
       </div>
 
       {/* FAQ & Objections Section */}
@@ -297,7 +352,7 @@ export function HomepageV2() {
                 <li><a href="#simulator" className="hover:text-white transition-colors">VC Readiness</a></li>
                 <li><a href="#matrix" className="hover:text-white transition-colors">4 Pillars</a></li>
                 <li><a href="#proof" className="hover:text-white transition-colors">Verified Proof</a></li>
-                <li><a href="#pricing" className="hover:text-white transition-colors">Pricing (₹3,000)</a></li>
+                <li><a href="#pricing" className="hover:text-white transition-colors">Pricing ({currency === "inr" ? "₹3,000" : "$35"})</a></li>
               </ul>
             </div>
 
@@ -320,13 +375,14 @@ export function HomepageV2() {
               <p className="text-xs text-[#fcfaf7]/[0.7]">
                 Run our deterministic analysis and submit your first verified program filing at ₹0.
               </p>
-              <Link
-                href="/assessment"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all w-full text-center"
+              <button
+                type="button"
+                onClick={() => setIsFreeFilingOpen(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all w-full text-center cursor-pointer"
               >
-                <span>Start Free Assessment</span>
+                <span>Start Free Assessment & Filing</span>
                 <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              </button>
             </div>
           </div>
 
@@ -343,19 +399,26 @@ export function HomepageV2() {
       </footer>
 
       {/* Floating Mobile Bottom Conversion Bar */}
-      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#171513]/95 backdrop-blur-md p-3.5 border-t border-white/[0.1] shadow-2xl flex items-center justify-between">
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#171513]/95 backdrop-blur-md p-3.5 border-t border-white/[0.1] shadow-2xl flex items-center justify-between">
         <div>
           <span className="block text-xs font-bold text-white">15 Filings for {currency === "inr" ? "₹3,000" : "$35"}</span>
           <span className="block text-[10px] text-[#107e3e] font-semibold">100% Money-Back SLA</span>
         </div>
-        <Link
-          href="/assessment"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-[0.98] transition-all"
+        <button
+          type="button"
+          onClick={() => setIsFreeFilingOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-[0.98] transition-all cursor-pointer"
         >
           <span>Claim Free Filing</span>
           <ArrowRight className="h-3.5 w-3.5" />
-        </Link>
+        </button>
       </div>
+
+      {/* Zero-Friction 1st Filing Free Modal */}
+      <FreeFilingModal
+        isOpen={isFreeFilingOpen}
+        onClose={() => setIsFreeFilingOpen(false)}
+      />
     </div>
   );
 }
