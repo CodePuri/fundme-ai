@@ -73,13 +73,7 @@ export function InteractiveHeroSimulator() {
     return Math.round(weightedSum / (totalWeight || 100));
   }, [dimensions]);
 
-  const [displayScore, setDisplayScore] = useState<number>(computedScore);
-
-  useEffect(() => {
-    if (stage === "diagnosed") {
-      setDisplayScore(computedScore);
-    }
-  }, [computedScore, stage]);
+  const displayScore = stage === "analyzing" ? 0 : computedScore;
 
   const handleSlideSelect = (slideId: number) => {
     setActiveSlide(slideId);
@@ -112,14 +106,12 @@ export function InteractiveHeroSimulator() {
     }
     setStage("analyzing");
     setAnalysisProgress(15);
-    setDisplayScore(0);
 
     const step1 = setTimeout(() => setAnalysisProgress(45), 250);
     const step2 = setTimeout(() => setAnalysisProgress(80), 550);
     const step3 = setTimeout(() => {
       setAnalysisProgress(100);
       setStage("diagnosed");
-      setDisplayScore(computedScore);
     }, 850);
 
     return () => {

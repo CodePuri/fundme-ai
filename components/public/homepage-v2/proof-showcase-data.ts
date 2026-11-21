@@ -273,7 +273,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         label: "Project Title & Objective",
         response:
-          "FundMe: Scalable Autonomous Capital Filing Infrastructure for Indian Early-Stage Startups.",
+          "FundMe: Fundraising Application Submission & Pitch Deck Verification System for Early-Stage Startups.",
       },
       {
         label: "Innovation & Problem Solving",

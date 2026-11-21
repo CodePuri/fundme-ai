@@ -42,39 +42,68 @@ export function FreeFilingModal({
   onClose,
   initialTarget,
 }: FreeFilingModalProps) {
-  const [startupName, setStartupName] = useState("");
-  const [websiteUrl, setWebsiteUrl] = useState("");
-  const [email, setEmail] = useState("");
-  const [targetFocus, setTargetFocus] = useState(initialTarget ?? "pre-seed");
-  const [status, setStatus] = useState<"form" | "roasting" | "result">("form");
-  const [simStep, setSimStep] = useState(0);
-  const [roastResult, setRoastResult] = useState<StagedRoast | null>(null);
-  const [copied, setCopied] = useState(false);
-
-  // Restore draft from localStorage
-  useEffect(() => {
-    if (typeof window === "undefined") return;
+  const [startupName, setStartupName] = useState(() => {
+    if (typeof window === "undefined") return "";
     try {
-      const savedDraft = window.localStorage.getItem(STORAGE_DRAFT_KEY);
-      if (savedDraft) {
-        const parsed = JSON.parse(savedDraft);
-        if (parsed.startupName && !startupName) setStartupName(parsed.startupName);
-        if (parsed.websiteUrl && !websiteUrl) setWebsiteUrl(parsed.websiteUrl);
-        if (parsed.email && !email) setEmail(parsed.email);
-      }
+      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
+      return saved ? JSON.parse(saved).startupName || "" : "";
+    } catch {
+      return "";
+    }
+  });
 
-      const savedResult = window.localStorage.getItem(STORAGE_ROAST_KEY);
-      if (savedResult) {
-        const parsedResult: StagedRoast = JSON.parse(savedResult);
-        if (parsedResult?.id && parsedResult?.score) {
-          setRoastResult(parsedResult);
-          setStatus("result");
-        }
+  const [websiteUrl, setWebsiteUrl] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
+      return saved ? JSON.parse(saved).websiteUrl || "" : "";
+    } catch {
+      return "";
+    }
+  });
+
+  const [email, setEmail] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
+      return saved ? JSON.parse(saved).email || "" : "";
+    } catch {
+      return "";
+    }
+  });
+
+  const [targetFocus, setTargetFocus] = useState(initialTarget ?? "pre-seed");
+  const [simStep, setSimStep] = useState(0);
+
+  const [roastResult, setRoastResult] = useState<StagedRoast | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
+      if (saved) {
+        const parsed: StagedRoast = JSON.parse(saved);
+        if (parsed?.id && parsed?.score) return parsed;
       }
     } catch {
       // Ignore
     }
-  }, [isOpen]);
+    return null;
+  });
+
+  const [status, setStatus] = useState<"form" | "roasting" | "result">(() => {
+    if (typeof window === "undefined") return "form";
+    try {
+      const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
+      if (saved) {
+        const parsed: StagedRoast = JSON.parse(saved);
+        if (parsed?.id && parsed?.score) return "result";
+      }
+    } catch {
+      // Ignore
+    }
+    return "form";
+  });
+
+  const [copied, setCopied] = useState(false);
 
   // Persist draft changes to localStorage
   useEffect(() => {

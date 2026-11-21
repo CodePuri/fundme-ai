@@ -103,7 +103,7 @@ export const PITCH_DECK_SLIDES: PitchDeckSlide[] = [
     headline: "Founders Waste 2.5 Weeks Copy-Pasting Across Siloed VCs",
     keyMetric: "78% Dropoff",
     metricLabel: "Before Completion",
-    snippet: "Each accelerator and VC uses disparate portals (Airtable, Typeform, internal ERPs) with bespoke essay prompts.",
+    snippet: "Each accelerator and VC uses disparate portals (Airtable, Typeform, internal ERPs) with custom essay prompts.",
     investorSignal: "High",
   },
   {

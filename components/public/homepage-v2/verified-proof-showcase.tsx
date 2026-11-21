@@ -51,6 +51,7 @@ function BrandLogo({
         className={`flex items-center justify-center rounded-xl border border-[#171513]/[0.08] p-1 shrink-0 overflow-hidden ${className}`}
         style={{ backgroundColor: brand.background || "#ffffff" }}
       >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={brand.assetPath}
           alt={name}
