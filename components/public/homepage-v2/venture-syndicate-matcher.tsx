@@ -20,6 +20,7 @@ import {
   SYNDICATE_SECTORS,
   SYNDICATE_FUNDS,
 } from "./venture-syndicate-data";
+import { InvestorMatchModal } from "./investor-match-modal";
 
 export {
   type StageId,
@@ -28,11 +29,13 @@ export {
   SYNDICATE_STAGES,
   SYNDICATE_SECTORS,
   SYNDICATE_FUNDS,
+  InvestorMatchModal,
 };
 
 interface VentureSyndicateMatcherProps {
   currency?: "inr" | "usd";
   onClaimFreeFiling?: () => void;
+  onCheckMatch?: (fund: SyndicateFund) => void;
 }
 
 /**
@@ -161,10 +164,12 @@ export function FundBrandMark({ fundId, size = 44 }: { fundId: string; size?: nu
 export function VentureSyndicateMatcher({
   currency = "inr",
   onClaimFreeFiling,
+  onCheckMatch,
 }: VentureSyndicateMatcherProps) {
   const shouldReduceMotion = useSafeReducedMotion();
   const [selectedStage, setSelectedStage] = useState<StageId>("pre-seed");
   const [selectedSector, setSelectedSector] = useState<SectorId>("ai-infra");
+  const [selectedModalFund, setSelectedModalFund] = useState<SyndicateFund | null>(null);
 
   // Filter funds by stage or sector
   const filteredFunds = SYNDICATE_FUNDS.filter((fund) => {
@@ -173,11 +178,9 @@ export function VentureSyndicateMatcher({
     return matchesStage || matchesSector;
   });
 
-  const handleMatchClick = (fundName: string) => {
-    toast.success(`Checking deck alignment for ${fundName}...`, {
-      description: "Match requires an 80+ partner readiness score.",
-    });
-    if (onClaimFreeFiling) onClaimFreeFiling();
+  const handleMatchClick = (fund: SyndicateFund) => {
+    setSelectedModalFund(fund);
+    if (onCheckMatch) onCheckMatch(fund);
   };
 
   return (
@@ -314,7 +317,7 @@ export function VentureSyndicateMatcher({
                     </span>
                     <button
                       type="button"
-                      onClick={() => handleMatchClick(fund.name)}
+                      onClick={() => handleMatchClick(fund)}
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ff6b3d] hover:text-[#e85b2e] transition-colors cursor-pointer"
                     >
                       <span>Check Match</span>
@@ -342,6 +345,19 @@ export function VentureSyndicateMatcher({
           </button>
         </div>
       </div>
+
+      {/* Interactive Investor Thesis Drill-Down Modal */}
+      <InvestorMatchModal
+        isOpen={Boolean(selectedModalFund)}
+        fund={selectedModalFund}
+        onClose={() => setSelectedModalFund(null)}
+        onRoastForFund={(fund) => {
+          setSelectedModalFund(null);
+          toast.success(`Opening free deck roast calibrated for ${fund.name}...`);
+          if (onClaimFreeFiling) onClaimFreeFiling();
+        }}
+        currency={currency}
+      />
     </section>
   );
 }
