@@ -100,6 +100,36 @@ const curatedBrands: Record<string, StartupProgramBrand> = {
     background: "#FFF7FA",
     padding: "9px",
   },
+  "blume-ventures": {
+    fallbackText: "BV",
+    fallbackColor: "#2563EB",
+    background: "#EFF6FF",
+    padding: "9px",
+  },
+  "100x-vc": {
+    fallbackText: "100X",
+    fallbackColor: "#EA580C",
+    background: "#FFF7ED",
+    padding: "9px",
+  },
+  "accel-atoms": {
+    fallbackText: "AA",
+    fallbackColor: "#7C3AED",
+    background: "#F5F3FF",
+    padding: "9px",
+  },
+  "speciale-invest": {
+    fallbackText: "SI",
+    fallbackColor: "#0F766E",
+    background: "#F0FDFA",
+    padding: "9px",
+  },
+  "startup-india-seed-fund": {
+    fallbackText: "SISFS",
+    fallbackColor: "#D97706",
+    background: "#FEF3C7",
+    padding: "9px",
+  },
 };
 
 const fallbackPalette = [

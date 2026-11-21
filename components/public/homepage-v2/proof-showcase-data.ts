@@ -267,7 +267,7 @@ export const PROOF_ITEMS: ProofItem[] = [
     timestamp: "Nov 17, 2026, 11:45:10 IST",
     statusText: "Under Incubator Panel Review",
     deliverableSummary:
-      "Non-dilutive grant packet filed with selected partner incubator, detailed fund deployment milestones, and financial declarations.",
+      "Statutory grant docket (₹20L PoC grant / ₹50L debt) filed with selected partner incubator, detailed allowable R&D deployment milestones, and DPIIT declarations.",
     sha256Hash: "d85b1a37c4495e206013a7bcf1483f9829cf9427e04f057c2a74c7dbb1f4861a",
     formFields: [
       {
@@ -281,9 +281,9 @@ export const PROOF_ITEMS: ProofItem[] = [
           "Democratizes access to non-dilutive capital by automating complex statutory compliance forms for Tier-2 and Tier-3 entrepreneurs.",
       },
       {
-        label: "Milestone-Based Fund Utilization (₹50 Lakhs)",
+        label: "Milestone-Based Fund Utilization (₹20 Lakhs PoC Grant)",
         response:
-          "Milestone 1: Multi-portal connector API expansion (₹15L); Milestone 2: Regional language AI translation models (₹20L); Milestone 3: Nationwide founder onboarding (₹15L).",
+          "R&D Manpower & Technical Staff (₹6.0L); Cloud Compute, API & Consumables (₹4.5L); Prototyping & Fabrication Tooling (₹4.5L); Testing, Certification & Validation Trials (₹3.0L); IP Filing & Patent Prosecution (₹2.0L). Total: ₹20.0 Lakhs strictly aligned with DPIIT allowable heads.",
       },
       {
         label: "DPIIT Certificate of Recognition",
@@ -305,7 +305,7 @@ export const PROOF_ITEMS: ProofItem[] = [
       {
         check: "Milestone Financial Projections",
         passed: true,
-        detail: "Projections match ₹50 Lakh statutory ceiling guidelines with zero unallocated funds.",
+        detail: "Projections match ₹20 Lakh statutory PoC grant ceiling across approved R&D heads with zero unallowable operational expenses.",
       },
       {
         check: "GSTIN & Corporate Filing Check",
@@ -325,7 +325,7 @@ export const PROOF_ITEMS: ProofItem[] = [
     ],
     verificationEvidence: [
       { label: "DPIIT Ack Number", value: "DPIIT/SISFS/2026/882194" },
-      { label: "Grant Scale", value: "Up to ₹50 Lakhs (Non-dilutive)" },
+      { label: "Statutory Grant Cap", value: "₹20L PoC Grant / ₹50L Seed Debt" },
       { label: "Verification File", value: "Signed Acknowledgement PDF" },
     ],
   },

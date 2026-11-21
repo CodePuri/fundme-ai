@@ -15,7 +15,9 @@ test("homepage-v2 contains all required motion sections and legal links", async 
   assert.ok(content.includes("InteractiveHeroSimulator"));
   assert.ok(content.includes("HeroSection"));
   assert.ok(content.includes("DirectoryMatrixPicker"));
+  assert.ok(content.includes("VentureSyndicateMatcher"));
   assert.ok(content.includes("VerifiedProofShowcase"));
+  assert.ok(content.includes("IpSecurityCard"));
   assert.ok(content.includes("ValueComparisonScoreboard"));
   assert.ok(content.includes("PricingPackCard"));
   assert.ok(content.includes('href="/terms"'));

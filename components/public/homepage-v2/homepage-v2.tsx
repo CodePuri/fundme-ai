@@ -15,7 +15,9 @@ import { HeroSection } from "./hero-section";
 import { HeroFloatingCards } from "./hero-floating-cards";
 import { InteractiveHeroSimulator } from "./interactive-hero-simulator";
 import { DirectoryMatrixPicker } from "./directory-matrix-picker";
+import { VentureSyndicateMatcher } from "./venture-syndicate-matcher";
 import { VerifiedProofShowcase } from "./verified-proof-showcase";
+import { IpSecurityCard } from "./ip-security-card";
 import { ValueComparisonScoreboard } from "./value-comparison-scoreboard";
 import { PricingPackCard } from "./pricing-pack-card";
 import { FreeFilingModal } from "./free-filing-modal";
@@ -25,7 +27,9 @@ export {
   HeroFloatingCards,
   InteractiveHeroSimulator,
   DirectoryMatrixPicker,
+  VentureSyndicateMatcher,
   VerifiedProofShowcase,
+  IpSecurityCard,
   ValueComparisonScoreboard,
   PricingPackCard,
   FreeFilingModal,
@@ -73,12 +77,18 @@ export function HomepageV2() {
             </span>
           </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-[#645d54]">
+          <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-[#645d54]">
             <a href="#matrix" className="hover:text-[#171513] transition-colors">
               4 Pillars
             </a>
+            <a href="#syndicate" className="hover:text-[#171513] transition-colors">
+              Venture Syndicate
+            </a>
             <a href="#proof" className="hover:text-[#171513] transition-colors">
               Verified Proof
+            </a>
+            <a href="#security" className="hover:text-[#171513] transition-colors">
+              IP Security
             </a>
             <a href="#scoreboard" className="hover:text-[#171513] transition-colors">
               Scoreboard
@@ -154,9 +164,22 @@ export function HomepageV2() {
         <DirectoryMatrixPicker />
       </div>
 
+      {/* Venture Syndicate & Readiness Matcher */}
+      <div id="syndicate">
+        <VentureSyndicateMatcher
+          currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
+
       {/* Verified Delivery Proof Showcase */}
       <div id="proof">
         <VerifiedProofShowcase />
+      </div>
+
+      {/* Enterprise IP & Trade Secret Security */}
+      <div id="security">
+        <IpSecurityCard onClaimFreeFiling={() => setIsFreeFilingOpen(true)} />
       </div>
 
       {/* Market Comparison Scoreboard */}
