@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ChevronDown,
 } from "lucide-react";
+import { toast } from "sonner";
 import { BrandLockup } from "@/components/ui/brand-lockup";
 import { SPRINGS, EMIL_SPRINGS } from "./motion-primitives";
 import { HeroSection } from "./hero-section";
@@ -65,33 +66,22 @@ export function HomepageV2() {
 
   return (
     <div className="min-h-screen bg-[#fcfaf7] text-[#171513] selection:bg-[#ff6b3d]/20 selection:text-[#171513]">
-      {/* Sticky Top Header */}
+      {/* Streamlined, high-status header with zero clutter */}
       <header className="sticky top-0 z-40 w-full border-b border-[#171513]/[0.08] bg-[#fcfaf7]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <Link href="/v2" className="flex items-center gap-2">
-              <BrandLockup size="sm" />
-            </Link>
-            <span className="hidden sm:inline-flex items-center rounded-full bg-[#faf5ee] px-2.5 py-0.5 text-[10px] font-bold text-[#b15d37] border border-[#b15d37]/[0.15]">
-              Verified Concierge Submissions
-            </span>
-          </div>
+          <Link href="/v2" className="flex items-center gap-2">
+            <BrandLockup size="sm" />
+          </Link>
 
-          <nav className="hidden md:flex items-center gap-5 text-xs font-semibold text-[#645d54]">
-            <a href="#matrix" className="hover:text-[#171513] transition-colors">
-              4 Pillars
+          <nav className="hidden md:flex items-center gap-7 text-xs font-bold text-[#645d54]">
+            <a href="#roast" className="hover:text-[#ff6b3d] transition-colors">
+              The Roast
             </a>
-            <a href="#syndicate" className="hover:text-[#171513] transition-colors">
-              Venture Syndicate
+            <a href="#how-it-works" className="hover:text-[#171513] transition-colors">
+              How It Works
             </a>
-            <a href="#proof" className="hover:text-[#171513] transition-colors">
-              Verified Proof
-            </a>
-            <a href="#security" className="hover:text-[#171513] transition-colors">
-              IP Security
-            </a>
-            <a href="#scoreboard" className="hover:text-[#171513] transition-colors">
-              Scoreboard
+            <a href="#investors" className="hover:text-[#171513] transition-colors">
+              Investors
             </a>
             <a href="#pricing" className="hover:text-[#171513] transition-colors">
               Pricing ({currency === "inr" ? "₹3,000" : "$35"})
@@ -106,7 +96,10 @@ export function HomepageV2() {
             <div className="relative inline-flex items-center rounded-xl bg-white p-0.5 border border-[#171513]/[0.1] shadow-2xs">
               <button
                 type="button"
-                onClick={() => setCurrency("inr")}
+                onClick={() => {
+                  setCurrency("inr");
+                  toast("Currency set to Indian Rupee (₹ INR)");
+                }}
                 className={`relative z-10 px-2 py-1 text-[11px] font-bold transition-colors ${
                   currency === "inr" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
                 }`}
@@ -115,7 +108,10 @@ export function HomepageV2() {
               </button>
               <button
                 type="button"
-                onClick={() => setCurrency("usd")}
+                onClick={() => {
+                  setCurrency("usd");
+                  toast("Currency set to US Dollars ($ USD)");
+                }}
                 className={`relative z-10 px-2 py-1 text-[11px] font-bold transition-colors ${
                   currency === "usd" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
                 }`}
@@ -144,7 +140,7 @@ export function HomepageV2() {
               onClick={() => setIsFreeFilingOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
             >
-              <span>1st Filing Free</span>
+              <span>Roast My Deck Free</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -272,11 +268,11 @@ export function HomepageV2() {
                 Navigation
               </span>
               <ul className="space-y-2 text-xs text-[#fcfaf7]/[0.7]">
-                <li><a href="#hero" className="hover:text-white transition-colors">Overview</a></li>
-                <li><a href="#matrix" className="hover:text-white transition-colors">4 Pillars</a></li>
-                <li><a href="#proof" className="hover:text-white transition-colors">Verified Proof</a></li>
-                <li><a href="#scoreboard" className="hover:text-white transition-colors">Scoreboard</a></li>
+                <li><a href="#roast" className="hover:text-white transition-colors">The Pitch Deck Roast</a></li>
+                <li><a href="#how-it-works" className="hover:text-white transition-colors">How It Works</a></li>
+                <li><a href="#investors" className="hover:text-white transition-colors">Investor Network</a></li>
                 <li><a href="#pricing" className="hover:text-white transition-colors">Pricing ({currency === "inr" ? "₹3,000" : "$35"})</a></li>
+                <li><a href="#faq" className="hover:text-white transition-colors">FAQ</a></li>
               </ul>
             </div>
 
