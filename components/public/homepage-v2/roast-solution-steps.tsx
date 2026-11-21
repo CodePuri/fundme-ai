@@ -2,9 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Flame, Sparkles, Send, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Flame, Sparkles, Send, ArrowRight, CheckCircle2, SlidersHorizontal } from "lucide-react";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
 import { EMIL_SPRINGS } from "./motion-primitives";
+import { SlideRewriteComparator } from "./slide-rewrite-comparator";
 
 interface RoastSolutionStepsProps {
   onClaimFreeFiling?: () => void;
@@ -105,6 +106,18 @@ export function RoastSolutionSteps({ onClaimFreeFiling }: RoastSolutionStepsProp
                   <p className="text-sm text-[#645d54] leading-relaxed">
                     {step.description}
                   </p>
+
+                  {step.number === "02" && (
+                    <div className="mt-4">
+                      <a
+                        href="#slide-rewrite"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#265dff]/10 border border-[#265dff]/20 px-3 py-1 text-xs font-bold text-[#265dff] hover:bg-[#265dff]/20 transition-all"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        <span>Interactive Before/After Demo ↓</span>
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 {/* Bottom Highlight */}
@@ -115,6 +128,11 @@ export function RoastSolutionSteps({ onClaimFreeFiling }: RoastSolutionStepsProp
               </motion.div>
             );
           })}
+        </div>
+
+        {/* Step 2 Interactive Before/After Slide Rewrite Visualizer */}
+        <div id="slide-rewrite" className="mt-12 sm:mt-16">
+          <SlideRewriteComparator onClaimFreeFiling={onClaimFreeFiling} />
         </div>
 
         {/* Action Callout */}

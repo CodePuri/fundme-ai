@@ -24,6 +24,7 @@ import { PricingPackCard } from "./pricing-pack-card";
 import { FreeFilingModal } from "./free-filing-modal";
 import { DeckRoasterWidget } from "./deck-roaster-widget";
 import { RoastSolutionSteps } from "./roast-solution-steps";
+import { FounderTestimonials } from "./founder-testimonials";
 
 export {
   HeroSection,
@@ -38,6 +39,7 @@ export {
   FreeFilingModal,
   DeckRoasterWidget,
   RoastSolutionSteps,
+  FounderTestimonials,
 };
 
 const FAQS = [
@@ -67,6 +69,7 @@ export function HomepageV2() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [currency, setCurrency] = useState<"inr" | "usd">("inr");
   const [isFreeFilingOpen, setIsFreeFilingOpen] = useState(false);
+  const [initialDeckInput, setInitialDeckInput] = useState<string>("");
 
   return (
     <div className="min-h-screen bg-[#fcfaf7] text-[#171513] selection:bg-[#ff6b3d]/20 selection:text-[#171513]">
@@ -86,6 +89,9 @@ export function HomepageV2() {
             </a>
             <a href="#investors" className="hover:text-[#171513] transition-colors">
               Investors
+            </a>
+            <a href="#testimonials" className="hover:text-[#171513] transition-colors">
+              Verified Raises
             </a>
             <a href="#pricing" className="hover:text-[#171513] transition-colors">
               Pricing ({currency === "inr" ? "₹3,000" : "$35"})
@@ -156,6 +162,7 @@ export function HomepageV2() {
         <HeroSection
           currency={currency}
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+          onStartInlineRoast={(input) => setInitialDeckInput(input)}
         />
       </div>
 
@@ -163,6 +170,7 @@ export function HomepageV2() {
       <div id="roast">
         <DeckRoasterWidget
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+          prefilledInput={initialDeckInput}
         />
       </div>
 
@@ -176,6 +184,14 @@ export function HomepageV2() {
       {/* Active Investor Network with Verified Vector SVGs */}
       <div id="investors">
         <VentureSyndicateMatcher
+          currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
+
+      {/* Founder Wall of Conviction & Verified Raises */}
+      <div id="testimonials">
+        <FounderTestimonials
           currency={currency}
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
         />
