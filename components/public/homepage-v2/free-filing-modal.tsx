@@ -68,6 +68,7 @@ export function FreeFilingModal({
         const parsedResult: StagedRoast = JSON.parse(savedResult);
         if (parsedResult?.id && parsedResult?.score) {
           setRoastResult(parsedResult);
+          setStatus("result");
         }
       }
     } catch {

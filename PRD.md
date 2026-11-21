@@ -1,50 +1,43 @@
-# PRD: Tasteful, Animated, High-Converting Landing Page v2 (ICP & Authority Elevation)
+# PRD: FundMe Pitch Deck Roast & Investor Match Redesign (Anti-AI-Slop Standard)
 
 ## Overview
-Elevate FundMe Landing Page v2 (`/v2`) into an institutional-grade, motion-rich, high-converting product experience addressing the precise pain points of Deep-Tech founders, Indie Hackers, and Bharat Grant Seekers. Incorporate high-authority components from VC Boom (Venture Syndicate & Readiness Matcher) and Submitator (Domain Authority Directory Launchpad) while strictly preserving the beloved floating accelerator cards hero and eliminating all AI slop.
+Transform FundMe Landing Page v2 (`/v2`) from a cluttered compliance directory into a high-converting, emotion-driven solution that attacks the founder's biggest pain point ("You spent weeks on your deck, but nobody opened it"), delivers the dream ("Get your deck grilled before the investors do, then connect with active investors"), fixes the broken navbar, replaces cheap initials with real SVG brand logos, and eliminates all cryptographic/jargon clutter using Emil Kowalski motion physics and Sonner toasts.
 
----
+## Task 1: Streamlined Header & Pain-Point Hero Section
+- Clean 4-link navbar (`The Roast`, `How It Works`, `Investors`, `Pricing`), currency toggle (`₹ / $`), sign in, and primary CTA `Roast My Deck Free →`.
+- High-contrast hero attacking the deck ghosting pain point:
+  - *"You spent weeks polishing your deck."* / *"Then nobody opened it. Or worse—they ghosted after slide 3."*
+  - Value prop: *"Get grilled before the VCs grill you. Find fatal blind spots in your pitch deck, test your narrative against 1,000+ partner rejections, and connect with investors ready to write checks."*
+- Floating accelerator badges with wide margins and Emil Kowalski physics.
+- Quick-drop deck analyzer input with instant CTA and Sonner feedback.
 
-## Task 1: Statutory Grant Calibration & Truthful Scheme Caps
-- Correct Startup India Seed Fund Scheme (SISFS) representation: `PoC Grant up to ₹20L / Seed Debt up to ₹50L`.
-- Reallocate SISFS DPR budget strictly to allowable R&D heads (R&D Manpower, Consumables, Fab/Prototyping, Testing/Certification, IP/Patents; total ₹20 Lakhs).
-- Differentiate MeitY GENESIS (Tier-2/3 deep tech) and DST NIDHI-EIR (fellowship stipend up to ₹3.6L).
-- Add explicit tags: `Hardware Only` on DST NIDHI-PRAYAS, and residency requirements on international grants.
-- Relocate cloud credits into a dedicated "Cloud Credits & Developer Perks" bundle.
+## Task 2: Interactive Pitch Deck Roaster (VC Boom Elevation)
+- Interactive widget letting founders click through 5 core slides (Problem, TAM/Market, Defensibility/Moat, Traction, Capital Ask).
+- Shows: What Founders Wrote (wishful thinking) vs. What VCs Actually Think (unfiltered partner roast) vs. The High-Conviction Fix.
+- Dynamic spring-driven Readiness Score dial (0–100) using `EMIL_SPRINGS.gaugeSpring`.
+- Interactive quick-test input that simulates instant slide roasting with Sonner toast feedback.
 
-## Task 2: Venture Syndicate & Readiness Matcher (VC Boom Reference)
-- Create `components/public/homepage-v2/venture-syndicate-matcher.tsx`:
-  - Interactive stage toggle (`Pre-Seed`, `Seed`, `Non-Dilutive Grants`) and sector pills (`AI & Developer Infra`, `B2B SaaS`, `FinTech`, `DeepTech & Hardware`).
-  - Dynamic fund cards with authentic partner marks (Peak XV Surge, Blume Ventures, 100X.VC, Accel Atoms, Speciale Invest) displaying check sizes ($100k-$1.5M), sector focus, and portfolio overlap.
-  - Interactive Partner Memo Checklist showing the 6 institutional criteria partners evaluate.
-  - Driven by Emil Kowalski spring physics (`EMIL_SPRINGS.pillSnap`, `EMIL_SPRINGS.tactileTap`).
+## Task 3: 3-Step Solution Framework ("From Brutal Roast to Funded")
+- Replace walls of text with 3 clear, digestible visual steps:
+  - Step 1: The Brutal Roast (Slide-by-slide teardown exposing fatal red flags before your first partner meeting).
+  - Step 2: The Narrative Re-Write (Transform hand-wavy claims into undeniable traction proof).
+  - Step 3: Direct Investor Introductions (Curated submissions to check-writing funds once score is 80+).
 
-## Task 3: Enterprise IP Security & Trade Secret Protection Card
-- Create `components/public/homepage-v2/ip-security-card.tsx`:
-  - Directly resolves Deep-Tech founder paranoia regarding pitch deck theft and model leakage.
-  - 4 Institutional Guarantees:
-    1. Zero Data Retention (ZDR): Proprietary technical narratives and financial models are never used to train public or private LLMs.
-    2. Mutual NDA SLA: Formal confidentiality agreement automatically attached to every filing docket.
-    3. Row-Level Security & AES-256 Encryption at rest and in transit.
-    4. Two-Track Execution Protocol: Direct concierge filing for public directories; collaborative turnkey dossier for high-stakes portals (`apply.ycombinator.com/collaborators`).
+## Task 4: Genuine Investor Network & Verified Brand SVGs
+- Drop the bulky 6-criteria compliance checklist and all text-wall standards.
+- Replace all placeholder colored text initials (`AA`, `SI`, `BV`, `100X`) with verified vector SVG marks (Peak XV Surge, YC, Techstars, Accel, Blume, 100X.VC).
+- Stage and sector filters with clean, bite-sized fund cards (check sizes, sweet spots, check-matching CTA).
 
-## Task 4: Persistent Free Filing Drawer with Web Crypto SHA-256 Digest
-- Enhance `components/public/homepage-v2/free-filing-modal.tsx`:
-  - Replace mock client-side simulation with real `localStorage` persistence and async docket generation.
-  - Compute a genuine SHA-256 hexadecimal hash using the browser's native Web Crypto API (`window.crypto.subtle.digest("SHA-256", ...)`).
-  - Prominent "Founder Approval Gate" guarantee: no portal application is submitted without founder review and 1-click confirmation.
-  - Support personal and work emails ("Founder Email").
+## Task 5: Simplified Transparent Pricing & Free Deck Roast Modal with Sonner
+- Simple, transparent value proposition:
+  - Free Tier: 1 Complete Deck Roast & Readiness Score (Free forever, 0 credit card).
+  - Pro Launch Pack: ₹3,000 / $35 (Full teardown, rewrite recommendations, 15 curated investor introductions, 100% money-back guarantee).
+- Free Deck Roast Modal with instant Sonner toast feedback (`toast.promise`) and zero crypto jargon.
 
-## Task 5: Master Assembly & Elevated Authority Polish
-- Update `components/public/homepage-v2/homepage-v2.tsx`:
-  - Integrate `VentureSyndicateMatcher` and `IpSecurityCard`.
-  - Maintain the beloved floating accelerator cards hero with real `ProgramMark` SVGs and Emil Kowalski oscillation.
-  - Refine dual-currency toggle (`₹ INR` / `$ USD`) across all surfaces.
-  - Ensure zero layout popping and strict Framer Motion hydration safety.
-
-## Task 6: Full Verification, Chrome CDP Video Walkthrough & Multi-ICP Signoff
-- Run `node --test tests/homepage-v2/*.test.mjs` (ensure 100% pass).
-- Run `pnpm run test:assessment` (87/87 pass).
-- Run `pnpm run build` (Next.js build exits 0).
-- Run Chrome CDP capture script to produce updated video walkthroughs (`fundme-v2-walkthrough.mp4` and `.webm`) and 14 retina screenshots.
-- Update visual audit artifact and verify that all ICP and IVP concerns are resolved.
+## Task 6: Master Assembly, Test Verification & Visual Capture [COMPLETED]
+- [x] Wire all revised components into `homepage-v2.tsx`.
+- [x] Run full unit tests (`node --test tests/homepage-v2/*.test.mjs` 34/34 passing).
+- [x] Run core assessment suite (`pnpm run test:assessment` 87/87 passing).
+- [x] Run Next.js production build (`pnpm run build` exits 0).
+- [x] Run Chrome CDP capture script to produce updated video walkthroughs and retina screenshots.
+- [x] Update preview audit artifacts.

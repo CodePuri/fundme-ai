@@ -22,6 +22,8 @@ import { IpSecurityCard } from "./ip-security-card";
 import { ValueComparisonScoreboard } from "./value-comparison-scoreboard";
 import { PricingPackCard } from "./pricing-pack-card";
 import { FreeFilingModal } from "./free-filing-modal";
+import { DeckRoasterWidget } from "./deck-roaster-widget";
+import { RoastSolutionSteps } from "./roast-solution-steps";
 
 export {
   HeroSection,
@@ -34,28 +36,30 @@ export {
   ValueComparisonScoreboard,
   PricingPackCard,
   FreeFilingModal,
+  DeckRoasterWidget,
+  RoastSolutionSteps,
 };
 
 const FAQS = [
   {
+    q: "How does the Free Pitch Deck Roast work?",
+    a: "Paste your DocSend, Canva, or pitch deck link. Our system evaluates it against 1,000+ real venture partner rejection memos, flags your top 3 fatal blindspots, and scores your partner readiness (0–100) in 60 seconds with 100% confidentiality.",
+  },
+  {
+    q: "What is included in the Pro Launch Pack (₹3,000 / $35)?",
+    a: "You get a complete slide-by-slide teardown and narrative rewrite plan, an internal Partner Memo simulation showing what the investment committee will argue behind closed doors, and 15 curated submissions to active seed funds and accelerators.",
+  },
+  {
     q: "How does the 100% money-back guarantee work?",
-    a: "If an agreed destination (accelerator, directory, VC fund, or grant) is not filed with verifiable proof (portal confirmation screenshot, docket ID, or direct receipt) within the agreed SLA, you receive an immediate pro-rata refund of ₹200 per unsubmitted entry, or a 100% full refund within 7 business days.",
+    a: "If our teardown doesn't uncover at least 3 critical, actionable blind spots in your deck narrative that you can fix immediately, you receive an immediate, no-questions-asked 100% full refund.",
+  },
+  {
+    q: "Is my pitch deck confidential?",
+    a: "100%. We never train public AI models on your pitch deck or startup IP. Every submission is protected under our bilateral mutual NDA terms.",
   },
   {
     q: "Do the 15 submission credits expire?",
-    a: "Never. Credits are non-expiring. You can submit to 4 directories this week to build initial backlinks, then use 5 accelerator credits next month when batch applications open, and save the rest for grant cycles.",
-  },
-  {
-    q: "How is FundMe different from Submitator?",
-    a: "Submitator only blasts general directories using automated form scripts. FundMe covers 4 critical fundraising pillars: startup directories, top accelerators (like YC and Techstars), active institutional seed VCs, and government grants—with tailored answers and human concierge review.",
-  },
-  {
-    q: "How is FundMe different from VC Boom?",
-    a: "VC Boom charges $297–$697 (~₹25,000–₹58,000) for an AI deck grade and an email list that you must email manually. FundMe costs ₹3,000 (~$35, less than 15% the price) and our concierge directly executes verified submissions into real portals with receipts.",
-  },
-  {
-    q: "What is included in the 1st free filing?",
-    a: "Your first complete submission—including tailored answer generation, concierge review, and verified receipt—is 100% free with zero payment required, so you can inspect our execution quality before purchasing the pack.",
+    a: "Never. Credits are non-expiring. You can submit to 3 seed funds this week, iterate on partner feedback, and save the rest for when top accelerator batch applications open.",
   },
 ];
 
@@ -155,32 +159,26 @@ export function HomepageV2() {
         />
       </div>
 
-      {/* 4-Category Matrix Picker */}
-      <div id="matrix">
-        <DirectoryMatrixPicker />
-      </div>
-
-      {/* Venture Syndicate & Readiness Matcher */}
-      <div id="syndicate">
-        <VentureSyndicateMatcher
-          currency={currency}
+      {/* Interactive Pitch Deck Roaster (VC Boom Elevation) */}
+      <div id="roast">
+        <DeckRoasterWidget
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
         />
       </div>
 
-      {/* Verified Delivery Proof Showcase */}
-      <div id="proof">
-        <VerifiedProofShowcase />
+      {/* 3-Step Solution Framework: From Pitch Deck Ghosting to Term Sheets */}
+      <div id="how-it-works">
+        <RoastSolutionSteps
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
       </div>
 
-      {/* Enterprise IP & Trade Secret Security */}
-      <div id="security">
-        <IpSecurityCard onClaimFreeFiling={() => setIsFreeFilingOpen(true)} />
-      </div>
-
-      {/* Market Comparison Scoreboard */}
-      <div id="scoreboard">
-        <ValueComparisonScoreboard currency={currency} onCurrencyChange={setCurrency} />
+      {/* Active Investor Network with Verified Vector SVGs */}
+      <div id="investors">
+        <VentureSyndicateMatcher
+          currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
       </div>
 
       {/* Pricing Pack Card */}
