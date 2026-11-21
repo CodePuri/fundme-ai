@@ -13,6 +13,7 @@ import { ProgramMark } from "@/components/public/homepage/program-mark";
 interface HeroSectionProps {
   currency?: "inr" | "usd";
   onClaimFreeFiling?: () => void;
+  onStartInlineRoast?: (initialInput: string) => void;
 }
 
 const TRUSTED_VENTURE_NAMES = [
@@ -26,23 +27,43 @@ const TRUSTED_VENTURE_NAMES = [
 export function HeroSection({
   currency = "inr",
   onClaimFreeFiling,
+  onStartInlineRoast,
 }: HeroSectionProps) {
   const shouldReduceMotion = useSafeReducedMotion();
   const [deckInput, setDeckInput] = useState("");
 
   const handleQuickRoast = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!deckInput.trim()) {
+    const inputVal = deckInput.trim();
+    if (onStartInlineRoast) {
+      onStartInlineRoast(inputVal);
+      if (typeof document !== "undefined") {
+        const roastEl = document.getElementById("roast");
+        if (roastEl) {
+          roastEl.scrollIntoView({ behavior: "smooth" });
+        }
+      }
+      if (inputVal) {
+        toast.success("Ready to roast your pitch deck!", {
+          description: "Evaluating against 1,000+ real partner rejection memos...",
+        });
+      } else {
+        toast("Browsing interactive teardown breakdowns", {
+          description: "Inspect the 5 critical slides below or enter your deck URL.",
+        });
+      }
+      return;
+    }
+
+    if (!inputVal) {
       toast("Paste your deck URL or startup summary to start the roast", {
         description: "Or click below to browse the 5 interactive slide breakdowns.",
       });
-      if (onClaimFreeFiling) onClaimFreeFiling();
       return;
     }
     toast.success("Ready to roast your pitch deck!", {
       description: "Evaluating against 1,000+ real partner rejection memos...",
     });
-    if (onClaimFreeFiling) onClaimFreeFiling();
   };
 
   return (

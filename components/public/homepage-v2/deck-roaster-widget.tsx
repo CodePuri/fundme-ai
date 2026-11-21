@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Flame,
@@ -16,27 +16,64 @@ import {
 import { toast } from "sonner";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
 import { EMIL_SPRINGS, triggerConfettiBurst } from "./motion-primitives";
-import { ROAST_SLIDES, type RoastSlide } from "./deck-roaster-data";
+import { type RoastSlide } from "./deck-roaster-data";
+import { SECTOR_ARCHETYPES, type SectorArchetype } from "./deck-roaster-archetypes";
 
 interface DeckRoasterWidgetProps {
   onClaimFreeFiling?: () => void;
+  prefilledInput?: string;
 }
 
-export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps) {
+export function DeckRoasterWidget({
+  onClaimFreeFiling,
+  prefilledInput,
+}: DeckRoasterWidgetProps) {
   const shouldReduceMotion = useSafeReducedMotion();
+  const [selectedSector, setSelectedSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [activeSlideId, setActiveSlideId] = useState<string>("problem");
   const [fixedSlides, setFixedSlides] = useState<Record<string, boolean>>({});
+  const [scannedInput, setScannedInput] = useState<string | null>(null);
 
-  const activeSlide = ROAST_SLIDES.find((s) => s.id === activeSlideId) ?? ROAST_SLIDES[0];
+  // Derive scanning pulse when a new prefilledInput arrives from hero
+  const isScanning = Boolean(
+    prefilledInput && prefilledInput.trim() && scannedInput !== prefilledInput
+  );
+
+  useEffect(() => {
+    if (prefilledInput && prefilledInput.trim() && scannedInput !== prefilledInput) {
+      const timer = setTimeout(() => {
+        setScannedInput(prefilledInput);
+      }, 1200);
+      return () => clearTimeout(timer);
+    }
+  }, [prefilledInput, scannedInput]);
+
+  const currentArchetype =
+    SECTOR_ARCHETYPES.find((a) => a.id === selectedSector) ?? SECTOR_ARCHETYPES[0];
+  const activeSlides = currentArchetype.slides;
+  const activeSlide =
+    activeSlides.find((s) => s.id === activeSlideId) ?? activeSlides[0];
 
   // Calculate dynamic readiness score based on fixed slides
   const baseScore = 44;
   const fixedBonus = Object.entries(fixedSlides).reduce((sum, [id, isFixed]) => {
     if (!isFixed) return sum;
-    const slide = ROAST_SLIDES.find((s) => s.id === id);
+    const slide = activeSlides.find((s) => s.id === id);
     return sum + (slide ? slide.scoreBonus : 0);
   }, 0);
   const currentScore = Math.min(100, baseScore + fixedBonus);
+
+  const handleSectorChange = (sectorId: SectorArchetype["id"]) => {
+    setSelectedSector(sectorId);
+    setFixedSlides({});
+    const arch = SECTOR_ARCHETYPES.find((a) => a.id === sectorId);
+    if (arch) {
+      setActiveSlideId(arch.slides[0].id);
+      toast.success(`Switched to ${arch.name} teardown benchmark`, {
+        description: arch.tagline,
+      });
+    }
+  };
 
   const toggleFix = (slideId: string) => {
     const nextState = !fixedSlides[slideId];
@@ -45,7 +82,10 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
     if (nextState) {
       triggerConfettiBurst();
       toast.success(`Slide ${activeSlide.slideNumber} rewritten!`, {
-        description: `Readiness score increased to ${Math.min(100, baseScore + fixedBonus + activeSlide.scoreBonus)}/100.`,
+        description: `Readiness score increased to ${Math.min(
+          100,
+          baseScore + fixedBonus + activeSlide.scoreBonus
+        )}/100.`,
       });
     } else {
       toast("Reverted to unedited founder pitch.");
@@ -56,7 +96,7 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
     <section id="roast" className="py-20 sm:py-28 bg-[#fcfaf7] border-t border-[#171513]/[0.06]">
       <div className="mx-auto max-w-[1240px] px-4 sm:px-6">
         {/* Section Heading */}
-        <div className="mx-auto max-w-3xl text-center mb-12 sm:mb-16">
+        <div className="mx-auto max-w-3xl text-center mb-10 sm:mb-14">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6b3d]/20 bg-[#ff6b3d]/[0.08] px-3.5 py-1 text-xs font-bold text-[#ff6b3d] mb-4">
             <Flame className="h-3.5 w-3.5" />
             <span>Interactive Teardown Simulator</span>
@@ -69,13 +109,71 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
           </p>
         </div>
 
+        {/* Prefilled input banner if founder submitted from hero */}
+        {prefilledInput && prefilledInput.trim() && (
+          <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#ff6b3d]/30 p-4 shadow-sm flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff6b3d]/10 text-[#ff6b3d] shrink-0">
+                <FileText className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#8a8276] block">
+                  Active Analysis Target
+                </span>
+                <span className="text-xs sm:text-sm font-mono font-bold text-[#171513] truncate block">
+                  {prefilledInput}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {isScanning ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3 py-1 text-xs font-bold text-[#ff6b3d]">
+                  <Sparkles className="h-3.5 w-3.5 animate-spin" />
+                  <span>Scanning Deck...</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#107e3e]/10 px-3 py-1 text-xs font-bold text-[#107e3e]">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>Teardown Ready</span>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Main Grid: Slide Picker & Teardown Card + Live Score Dial */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column (8 cols): Slide Navigator & Interactive Card */}
           <div className="lg:col-span-8 space-y-6">
+            {/* Sector Archetype Segmented Control */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white border border-[#171513]/[0.08] shadow-2xs">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a8276] px-2">
+                Sector Teardown Archetype:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {SECTOR_ARCHETYPES.map((arch) => {
+                  const isSelected = selectedSector === arch.id;
+                  return (
+                    <button
+                      key={arch.id}
+                      type="button"
+                      onClick={() => handleSectorChange(arch.id)}
+                      className={`relative px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-[#171513] text-white shadow-xs"
+                          : "text-[#645d54] hover:text-[#171513] hover:bg-[#171513]/[0.04]"
+                      }`}
+                    >
+                      {arch.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Slide Navigation Tabs */}
             <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-              {ROAST_SLIDES.map((slide) => {
+              {activeSlides.map((slide) => {
                 const isActive = slide.id === activeSlideId;
                 const isFixed = !!fixedSlides[slide.id];
                 return (
@@ -113,7 +211,7 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
                       {activeSlide.title}
                     </h3>
                     <p className="text-xs text-[#8a8276] font-medium">
-                      Category: {activeSlide.category}
+                      Category: {activeSlide.category} • {currentArchetype.name}
                     </p>
                   </div>
                 </div>
@@ -125,6 +223,16 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
                   </span>
                 </div>
               </div>
+
+              {/* Scanning status banner */}
+              {isScanning && (
+                <div className="mt-4 rounded-xl bg-gradient-to-r from-[#ff6b3d]/10 via-[#ff6b3d]/20 to-[#ff6b3d]/10 border border-[#ff6b3d]/20 p-3 text-center animate-pulse">
+                  <span className="text-xs font-bold text-[#ff6b3d] flex items-center justify-center gap-2">
+                    <Sparkles className="h-3.5 w-3.5 animate-spin" />
+                    Analyzing pitch deck narrative against partner evaluation rubric...
+                  </span>
+                </div>
+              )}
 
               {/* Founder Pitch vs Partner Roast Section */}
               <div className="mt-6 space-y-6">
@@ -165,7 +273,9 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
 
                   <div className="mt-4 pt-3 border-t border-[#107e3e]/15 flex items-center justify-between">
                     <span className="text-xs text-[#645d54]">
-                      {fixedSlides[activeSlide.id] ? "Fix currently applied in simulation" : "Test how this fix elevates your score"}
+                      {fixedSlides[activeSlide.id]
+                        ? "Fix currently applied in simulation"
+                        : "Test how this fix elevates your score"}
                     </span>
                     <button
                       type="button"
@@ -219,7 +329,13 @@ export function DeckRoasterWidget({ onClaimFreeFiling }: DeckRoasterWidgetProps)
                     cx="50"
                     cy="50"
                     r="40"
-                    stroke={currentScore >= 80 ? "#107e3e" : currentScore >= 65 ? "#ff9900" : "#ff6b3d"}
+                    stroke={
+                      currentScore >= 80
+                        ? "#107e3e"
+                        : currentScore >= 65
+                        ? "#ff9900"
+                        : "#ff6b3d"
+                    }
                     strokeWidth="8"
                     strokeDasharray={251.2}
                     fill="transparent"
