@@ -29,6 +29,7 @@ import { FounderTestimonials } from "./founder-testimonials";
 import { ApplicationTrackerPreview } from "./application-tracker-preview";
 import { FundingPillarsMatcher } from "./funding-pillars-matcher";
 import { WinningApplicationsVault } from "./winning-applications-vault";
+import { SubmitatorEngine } from "./submitator-engine";
 
 export {
   HeroSection,
@@ -44,11 +45,10 @@ export {
   DeckRoasterWidget,
   RoastSolutionSteps,
   FounderTestimonials,
-  FundingPillarsMatcher,
-  WinningApplicationsVault,
-};
   ApplicationTrackerPreview,
   FundingPillarsMatcher,
+  WinningApplicationsVault,
+  SubmitatorEngine,
 };
 
 const FAQS = [
@@ -200,6 +200,14 @@ export function HomepageV2() {
       {/* The Winning Applications Resource Vault (Real YC & Grant Answers) */}
       <div id="winning-vault">
         <WinningApplicationsVault
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
+
+      {/* Turnkey Directory & Accelerator Submissions (Submitator Engine with 100% Guarantee) */}
+      <div id="directory-engine">
+        <SubmitatorEngine
+          currency={currency}
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
         />
       </div>
