@@ -84,20 +84,14 @@ export function HomepageV2() {
             <a href="#roast" className="hover:text-[#ff6b3d] transition-colors">
               The Roast
             </a>
-            <a href="#how-it-works" className="hover:text-[#171513] transition-colors">
-              How It Works
+            <a href="#funding-pillars" className="hover:text-[#171513] transition-colors">
+              Grants & Funds
             </a>
-            <a href="#investors" className="hover:text-[#171513] transition-colors">
-              Investors
-            </a>
-            <a href="#testimonials" className="hover:text-[#171513] transition-colors">
-              Verified Raises
+            <a href="#winning-vault" className="hover:text-[#171513] transition-colors">
+              Winning Vault
             </a>
             <a href="#pricing" className="hover:text-[#171513] transition-colors">
               Pricing ({currency === "inr" ? "₹3,000" : "$35"})
-            </a>
-            <a href="#faq" className="hover:text-[#171513] transition-colors">
-              FAQ
             </a>
           </nav>
 
