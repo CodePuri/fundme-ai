@@ -28,6 +28,7 @@ import { RoastSolutionSteps } from "./roast-solution-steps";
 import { FounderTestimonials } from "./founder-testimonials";
 import { ApplicationTrackerPreview } from "./application-tracker-preview";
 import { FundingPillarsMatcher } from "./funding-pillars-matcher";
+import { WinningApplicationsVault } from "./winning-applications-vault";
 
 export {
   HeroSection,
@@ -43,6 +44,9 @@ export {
   DeckRoasterWidget,
   RoastSolutionSteps,
   FounderTestimonials,
+  FundingPillarsMatcher,
+  WinningApplicationsVault,
+};
   ApplicationTrackerPreview,
   FundingPillarsMatcher,
 };
@@ -189,6 +193,13 @@ export function HomepageV2() {
       <div id="funding-pillars">
         <FundingPillarsMatcher
           currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
+
+      {/* The Winning Applications Resource Vault (Real YC & Grant Answers) */}
+      <div id="winning-vault">
+        <WinningApplicationsVault
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
         />
       </div>
