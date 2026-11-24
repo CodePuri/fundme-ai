@@ -454,8 +454,8 @@ export function assessSession(session: GrillSession, generatedAt: string): Fundi
   const evidence: EvidenceReference[] = [
     { id: "startup-description", label: "Startup description", value: description || "Not supplied", state: description ? "submitted" : "missing" },
     { id: "startup-website", label: "Startup website", value: website ? (hasWebsiteContent ? `${website} (extracted: ${websiteTitle || websiteDescription || "live content"})` : website) : "Not supplied", state: website ? "submitted" : "missing" },
-    { id: "founder-name", label: "Founder name", value: session.input.founderName.trim(), state: "submitted" },
-    { id: "founder-role", label: "Founder role", value: session.input.founderRole.trim() || "Not supplied", state: session.input.founderRole.trim() ? "submitted" : "missing" },
+    { id: "founder-name", label: "Founder name", value: (session.input.founderName || "").trim(), state: (session.input.founderName || "").trim() ? "submitted" : "missing" },
+    { id: "founder-role", label: "Founder role", value: (session.input.founderRole || "").trim() || "Not supplied", state: (session.input.founderRole || "").trim() ? "submitted" : "missing" },
     { id: "founder-profile", label: "Founder profile", value: founderProfileEvidenceValue, state: hasFounderProfileEvidence ? "submitted" : "missing" },
     { id: "stage-answer", label: "Product stage", value: stageAnswer || (maturityEvidenceUsed.length ? "Inferred from submitted materials" : "Not answered"), state: stageAnswer || maturityEvidenceUsed.length ? "submitted" : "missing" },
     { id: "traction-answer", label: "Traction", value: effectiveTraction || "Not answered", state: effectiveTraction ? "submitted" : "missing" },

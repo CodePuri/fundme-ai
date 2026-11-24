@@ -215,13 +215,10 @@ export async function POST(req: Request) {
       console.warn("Could not save pending assessment to database.");
     }
 
-    if (referralCode) {
-        await recordReferralAssessmentCompleted({ referralCode, claimToken });
-      }
-      await logAnalyticsEvent({
-        eventName: "assessment_completed",
-        properties: { scoreBucket: report.readinessScore >= 70 ? "high" : report.readinessScore >= 50 ? "medium" : "low" },
-      });
+    await logAnalyticsEvent({
+      eventName: "assessment_completed",
+      properties: { scoreBucket: report.readinessScore >= 70 ? "high" : report.readinessScore >= 50 ? "medium" : "low" },
+    });
 
       return NextResponse.json({
         ok: true,
