@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandLockup } from "@/components/ui/brand-lockup";
+import { initPostHog, trackPostHogEvent } from "@/lib/analytics/posthog";
 import { SPRINGS, EMIL_SPRINGS } from "./motion-primitives";
 import { HeroSection } from "./hero-section";
 import { HeroFloatingCards } from "./hero-floating-cards";
@@ -25,6 +26,8 @@ import { FreeFilingModal } from "./free-filing-modal";
 import { DeckRoasterWidget } from "./deck-roaster-widget";
 import { RoastSolutionSteps } from "./roast-solution-steps";
 import { FounderTestimonials } from "./founder-testimonials";
+import { ApplicationTrackerPreview } from "./application-tracker-preview";
+import { FundingPillarsMatcher } from "./funding-pillars-matcher";
 
 export {
   HeroSection,
@@ -40,6 +43,8 @@ export {
   DeckRoasterWidget,
   RoastSolutionSteps,
   FounderTestimonials,
+  ApplicationTrackerPreview,
+  FundingPillarsMatcher,
 };
 
 const FAQS = [
@@ -70,6 +75,11 @@ export function HomepageV2() {
   const [currency, setCurrency] = useState<"inr" | "usd">("inr");
   const [isFreeFilingOpen, setIsFreeFilingOpen] = useState(false);
   const [initialDeckInput, setInitialDeckInput] = useState<string>("");
+
+  useEffect(() => {
+    initPostHog();
+    trackPostHogEvent("assessment_started", { source: "hero" });
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#fcfaf7] text-[#171513] selection:bg-[#ff6b3d]/20 selection:text-[#171513]">
@@ -175,6 +185,14 @@ export function HomepageV2() {
         />
       </div>
 
+      {/* The 4-Pillar Funding Matching Engine (Grants, Accelerators, VCs, Peer Networks) */}
+      <div id="funding-pillars">
+        <FundingPillarsMatcher
+          currency={currency}
+          onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
+        />
+      </div>
+
       {/* Active Investor Network with Verified Vector SVGs */}
       <div id="investors">
         <VentureSyndicateMatcher
@@ -189,6 +207,11 @@ export function HomepageV2() {
           currency={currency}
           onClaimFreeFiling={() => setIsFreeFilingOpen(true)}
         />
+      </div>
+
+      {/* Central Unified Application & Reply Tracker */}
+      <div id="tracker">
+        <ApplicationTrackerPreview />
       </div>
 
       {/* Pricing Pack Card */}
