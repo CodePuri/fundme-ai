@@ -143,7 +143,7 @@ export function SlideRewriteComparator({
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
-            transition={EMIL_SPRINGS.tactileTap}
+            transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.tactileTap}
             className={`grid gap-6 ${
               viewMode === "side-by-side" ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
             }`}

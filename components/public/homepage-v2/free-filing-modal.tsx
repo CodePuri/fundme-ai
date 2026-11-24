@@ -16,6 +16,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { initPostHog, trackPostHogEvent } from "@/lib/analytics/posthog";
 import { EMIL_SPRINGS, triggerConfettiBurst } from "./motion-primitives";
 
 export interface FreeFilingModalProps {
@@ -118,6 +119,14 @@ export function FreeFilingModal({
     }
   }, [startupName, websiteUrl, email, isOpen]);
 
+  // Track PostHog modal view on open
+  useEffect(() => {
+    if (isOpen) {
+      initPostHog();
+      trackPostHogEvent("save_cta_clicked", { source: "hero" });
+    }
+  }, [isOpen]);
+
   // Handle ESC key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -134,6 +143,7 @@ export function FreeFilingModal({
       e.preventDefault();
       if (!startupName.trim() || !websiteUrl.trim() || !email.trim()) return;
 
+      trackPostHogEvent("result_viewed", { source: "hero" });
       setStatus("roasting");
       setSimStep(1);
 
@@ -176,6 +186,7 @@ export function FreeFilingModal({
       setStatus("result");
       triggerConfettiBurst();
       toast.success("Pitch deck roast completed!", {
+        id: "deck-roast-complete",
         description: "3 critical partner blind spots identified.",
       });
     },
@@ -193,7 +204,9 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
 
     navigator.clipboard?.writeText(reportText);
     setCopied(true);
-    toast.success("Roast summary copied to clipboard!");
+    toast.success("Roast summary copied to clipboard!", {
+      id: "roast-clipboard-copy",
+    });
     setTimeout(() => setCopied(false), 2000);
   };
 

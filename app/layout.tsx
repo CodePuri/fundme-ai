@@ -74,7 +74,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AssessmentProvider>
               {children}
             </AssessmentProvider>
-            <Toaster position="top-right" theme="light" />
+            <Toaster position="top-right" theme="light" richColors closeButton />
           </DemoProvider>
         </body>
       </html>

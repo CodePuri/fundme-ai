@@ -70,6 +70,7 @@ export function DeckRoasterWidget({
     if (arch) {
       setActiveSlideId(arch.slides[0].id);
       toast.success(`Switched to ${arch.name} teardown benchmark`, {
+        id: "sector-benchmark-switch",
         description: arch.tagline,
       });
     }
@@ -82,13 +83,16 @@ export function DeckRoasterWidget({
     if (nextState) {
       triggerConfettiBurst();
       toast.success(`Slide ${activeSlide.slideNumber} rewritten!`, {
+        id: `slide-rewrite-${activeSlide.id}`,
         description: `Readiness score increased to ${Math.min(
           100,
           baseScore + fixedBonus + activeSlide.scoreBonus
         )}/100.`,
       });
     } else {
-      toast("Reverted to unedited founder pitch.");
+      toast("Reverted to unedited founder pitch.", {
+        id: `slide-rewrite-${activeSlide.id}`,
+      });
     }
   };
 

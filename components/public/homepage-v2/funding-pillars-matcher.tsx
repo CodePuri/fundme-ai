@@ -125,7 +125,7 @@ export function FundingPillarsMatcher({
             initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
-            transition={EMIL_SPRINGS.tactileTap}
+            transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.tactileTap}
             className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8"
           >
             {currentPillar.opportunities.map((opp) => {

@@ -353,7 +353,9 @@ export function VentureSyndicateMatcher({
         onClose={() => setSelectedModalFund(null)}
         onRoastForFund={(fund) => {
           setSelectedModalFund(null);
-          toast.success(`Opening free deck roast calibrated for ${fund.name}...`);
+          toast.success(`Opening free deck roast calibrated for ${fund.name}...`, {
+            id: "investor-roast-modal",
+          });
           if (onClaimFreeFiling) onClaimFreeFiling();
         }}
         currency={currency}

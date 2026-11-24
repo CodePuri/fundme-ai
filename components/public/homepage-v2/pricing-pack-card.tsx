@@ -38,11 +38,14 @@ export function PricingPackCard({
 
   const handleCurrencyToggle = (c: "inr" | "usd") => {
     setCurrency(c);
-    toast(`Currency switched to ${c === "inr" ? "₹ INR" : "$ USD"}`);
+    toast.success(`Currency switched to ${c === "inr" ? "₹ INR" : "$ USD"}`, {
+      id: "pricing-currency-toggle",
+    });
   };
 
   const handleProClick = () => {
     toast.success("Opening Pro Investor Launch Pack...", {
+      id: "pro-investor-pack",
       description: `Get 15 Filings for ${proPrice} with 100% money-back guarantee.`,
     });
     if (onClaimFreeFiling) onClaimFreeFiling();
