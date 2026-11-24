@@ -23,3 +23,19 @@ The canonical authority order and active project state live in [CANONICAL_SOURCE
   - Historical Archives & Evidence: `/Users/totem/Desktop/Code/Fundme-archive/`
 - Never create FundMe folders in `/Users/totem/Desktop/Projects` or elsewhere unless explicitly authorized.
 
+## 5. REA Reverse-Engineering Engine & Runtime Invariants
+- REA CLI (`morluto/rea`, located at `/Users/totem/Desktop/Code/Skills/rea`) requires Node.js v22.23.4+ or v24.22.1+ or >=26.12.1.
+- In macOS Homebrew environments where Node 26 removes `stripTypeScriptTypes` transform mode, use keg-only Node 22 (`/opt/homebrew/opt/node@22/bin/node` v22.23.5) with `PATH="/opt/homebrew/opt/node@22/bin:$PATH"` to compile and execute REA commands.
+- Used to statically and dynamically reverse-engineer VC Boom (`vcboom.com`) and Submitator (`submitator.com`) to extract 7-dimension rubrics, form automation schemas, and live proof pipelines.
+
+## 6. Sonner Toast Architecture & Hydration Invariants
+- **Mount Rule:** Exactly one `<Toaster />` mounted at the root (`layout.tsx`). Never mount per-page or conditionally to prevent duplicated toasts.
+- **Async Flows:** Use `toast.promise(promise, { loading, success, error })` for asynchronous actions (pitch deck upload, instant roast evaluation, batch directory filing).
+- **Idempotency:** When calling `toast()` outside promises, pass a stable `id` (e.g. `toast.loading("Analyzing...", { id: "deck-roast" })` then `toast.success("Complete", { id: "deck-roast" })`) to prevent React StrictMode dev double-invoke duplicates.
+- **Styling Ladder:** Rely on defaults + `richColors` for clean green/red cues. Avoid excessive Tailwind `!important` classes; escalate to `toast.custom()` if custom layout is needed. Ensure `offset` and `mobileOffset` account for sticky footers.
+
+## 7. Production Integrations (Brevo & PostHog)
+- **Brevo Email Dispatch:** Handled via `lib/email/brevo.ts` using Brevo SMTP v3 (`https://api.brevo.com/v3/smtp/email`). Sender must be `notifications@email.tryfundme.in`. Always pass a deterministic SHA-256 idempotency key to prevent double billing or duplicated notifications.
+- **PostHog Telemetry:** Handled via `lib/analytics/posthog.ts`. Privacy-first scrubbing via `scrubPostHogCapture` strips sensitive pitch deck contents, financial secrets, and founder credentials before transmitting to PostHog hosts.
+
+

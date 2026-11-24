@@ -72,3 +72,27 @@ New entries may supersede earlier decisions but must not silently rewrite them.
 **Decision:** Aakash explicitly replaced Supabase with Neon during the approved concierge launch execution. Preserve Clerk authentication and the reviewed application, credit, billing and email invariants. Use native server-side PostgreSQL access and a dedicated restricted runtime login, with a separate migration owner. The execution sequence is in `docs/superpowers/plans/2026-11-19-neon-cutover.md`.
 
 **Consequence:** Further Supabase dashboard/API changes and the production key cutover stop. Existing production is unchanged. The new Neon project and isolated staging branch are empty until reviewed migrations and acceptance complete. Historical Supabase-backed tests are evidence of prior behavior, not Neon acceptance. No existing data may be silently omitted, no paid upgrade is authorized, and the old exposed credential remains an unresolved retirement risk.
+
+## 2026-11-24 — D-012: The Canonical 4-Pillar Funding Scope & Submitator-VC Boom Elevation
+
+**Decision:** Unify FundMe's value proposition around its canonical 4-pillar funding matching engine:
+1. **Niche Startup Peer Networks:** Sector-matched benchmark comparison and co-marketing (AI Agents, B2B SaaS, DeepTech, Fintech).
+2. **Government Grants:** Non-dilutive capital schemes (Startup India SISFS ₹20L/₹50L, DST NIDHI PRAYAS, MeitY TIDE 2.0, BIRAC BIG).
+3. **Top Accelerators:** Global elite cohorts (Y Combinator, Techstars, Peak XV Surge, Antler).
+4. **Institutional Venture Capital:** Active seed-stage funds (Accel Atoms, Blume Ventures, 100X.VC, Speciale Invest).
+
+Eliminate the generic and discredited "15 guaranteed investor meetings" copy. Position FundMe as an authentic solution attacking the founder's most painful failure mode: *"You spent weeks on your deck, then nobody opened it. Or worse—they ghosted after slide 3."* Pair the ruthless pitch deck grill (VC Boom pattern) with a turnkey multi-directory and grant submission engine (Submitator pattern), supported by a permanent live verification tracker and 100% money-back guarantee.
+
+**Consequence:** All colored placeholder text initial badges (`AA`, `SI`, `BV`, `100X`) are retired in favor of authentic vector SVG marks. Launch a "Winning Applications Resource Vault" featuring real Y Combinator and grant applications to serve as the authentic benchmark standard for founder pitch scoring.
+
+## 2026-11-24 — D-013: Production Integrations, De-Cluttered Visual Direction & Swarm Execution Standard
+
+**Decision:** Productionize FundMe v2 with zero AI-slop buzzwords, pure visual hierarchy, and real backend integrations:
+1. **Header & Hero De-Cluttering:** Replace the 11-item cluttered navbar with a clean 4-link navigation (`The Roast`, `Grants & Funds`, `Winning Vault`, `Pricing`). The hero features high-contrast typography, wide whitespace, subtle floating badges, and a single prominent input bar.
+2. **Brevo Email Dispatch:** Wire Brevo SMTP v3 (`lib/email/brevo.ts`) for transactional intake confirmation, roast reports, filing dockets, and partner replies from `notifications@email.tryfundme.in` with SHA-256 idempotency.
+3. **PostHog Telemetry:** Wire `lib/analytics/posthog.ts` for privacy-first conversion funnel tracking (`hero_submitted`, `roast_generated`, `pack_purchased`).
+4. **Sonner Notification Protocol:** Strict single root `<Toaster />` in layout; all async flows use `toast.promise()` or stable `id` options to prevent dev double-invoking duplicates.
+5. **Swarm Execution & Genius Observer Loop:** Work is executed across specialized swarm agents (`senior_product_engineer`, `senior_design_engineer`, `motion_author`, `winning_vault_author`, `verifier`) governed by a genius-level observer/judge agent (`genius_observer_judge`) operating in a continuous Ralph Loop until ICP founder, VC partner, design engineering, and QA rubrics pass with zero defects.
+
+**Consequence:** No PR, commit, or task is closed without explicit verification and sign-off from the genius observer agent.
+
