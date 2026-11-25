@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 
 import "./globals.css";
@@ -8,7 +8,15 @@ import "./globals.css";
 import { DemoProvider } from "@/components/app/demo-provider";
 
 import { AssessmentProvider } from "@/components/assessment/assessment-provider";
+import { MotionProvider } from "@/components/providers/motion-provider";
 import { RouteClerkProvider } from "@/components/providers/route-clerk-provider";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#f7f3ed",
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://tryfundme.in"),
@@ -71,9 +79,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
           <Suspense fallback={null}><PostHogProvider /></Suspense>
           <DemoProvider>
-            <AssessmentProvider>
-              {children}
-            </AssessmentProvider>
+            <MotionProvider>
+              <AssessmentProvider>
+                {children}
+              </AssessmentProvider>
+            </MotionProvider>
             <Toaster position="top-right" theme="light" richColors closeButton />
           </DemoProvider>
         </body>
