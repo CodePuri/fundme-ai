@@ -1,10 +1,10 @@
 {
-  "checkedAt": "2026-11-18T18:34:32Z",
+  "checkedAt": "2026-11-25T10:00:00Z",
   "firstPublishedAt": "2026-11-19T00:00:00+05:30",
-  "calendarDate": "2026-11-19",
+  "calendarDate": "2026-11-25",
   "calendarTimeZone": "Asia/Kolkata",
   "counts": {
-    "open": 8,
+    "open": 21,
     "closed": 3,
     "unknown": 19
   },
@@ -15,12 +15,13 @@
       "kind": "accelerator",
       "location": "Global applicants; San Francisco, California, United States in person",
       "stage": "Idea through early growth",
+      "valueHighlight": "$500,000 standard deal ($125k + $375k MFN SAFE)",
       "eligibility": "Any startup worldwide can apply. Solo founders and unincorporated teams can apply. Full-time commitment and qualifying parent jurisdiction apply upon participation.",
       "sourceUrl": "https://www.ycombinator.com/apply",
       "additionalSourceUrls": [
         "https://www.ycombinator.com/faq"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "web_portal",
         "url": "https://apply.ycombinator.com/",
@@ -112,13 +113,17 @@
       "kind": "grant",
       "location": "India; nationwide BIRAC partners",
       "stage": "Biotech ideation to proof of concept",
+      "valueHighlight": "Up to ₹50 lakh grant (0% equity)",
+      "nicheTags": [
+        "life_sciences"
+      ],
       "eligibility": "Eligible company or LLP registered in India within five years of the call, at least 51% beneficial resident Indian ownership, fit with biotech commercialization, and adequate lab access or incubation. A qualified shareholder Project Leader represents the applicant.",
       "sourceUrl": "https://www.birac.nic.in/big.php",
       "additionalSourceUrls": [
         "https://www.birac.nic.in/cfp.php",
         "https://www.birac.nic.in/webcontent/1761936564_big_new_guidelines_nov_2025.pdf"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "account_portal",
         "url": "https://www.birac.nic.in/cfp.php",
@@ -137,12 +142,13 @@
       "kind": "venture_fund",
       "location": "India-focused fund; offices in India and San Francisco",
       "stage": "Early stage; fund mandate varies",
+      "valueHighlight": "$500k–$1.5M seed lead checks",
       "eligibility": "Early-stage investors with program and thesis fit evaluated individually. Formal eligibility checklist unknown.",
       "sourceUrl": "https://blume.vc/contact-us",
       "additionalSourceUrls": [
         "https://blume.vc/"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "direct_outreach_or_referral",
         "url": "https://blume.vc/contact-us",
@@ -161,10 +167,11 @@
       "kind": "venture_fund",
       "location": "India",
       "stage": "Early stage",
+      "valueHighlight": "₹1.25 Cr ($150k) iSAFE first check",
       "eligibility": "Official site documents early-stage iSAFE investing. Formal screening criteria and current founder intake route unknown.",
       "sourceUrl": "https://www.100x.vc/",
       "additionalSourceUrls": [],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "unverified",
         "url": null,
@@ -183,12 +190,17 @@
       "kind": "grant",
       "location": "Hyderabad, India; CIE IIIT Hyderabad",
       "stage": "Idea through prototype, MVP and pilot depending on track",
+      "valueHighlight": "Up to ₹7L–₹40L non-dilutive grant",
+      "nicheTags": [
+        "hard_tech",
+        "deep_tech"
+      ],
       "eligibility": "EIR track describes entrepreneurs without an established company and graduate founders. Startup track describes research-rooted deep tech seeking IIITH lab support with emerging technologies and a prototype-to-pilot solution.",
       "sourceUrl": "https://cie.iiit.ac.in/tide-2-0/",
       "additionalSourceUrls": [
         "https://msh.meity.gov.in/schemes/tide"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "linked_form",
         "url": "https://cie.iiit.ac.in/tide-2-0/",
@@ -207,12 +219,17 @@
       "kind": "grant",
       "location": "India; participating incubators",
       "stage": "Idea to functional prototype",
+      "valueHighlight": "Up to ₹10 lakh prototype grant (0% equity)",
+      "nicheTags": [
+        "hard_tech",
+        "deep_tech"
+      ],
       "eligibility": "Innovators or startups building technology products can seek prototype support through participating PRAYAS centres. Centre and track eligibility applies.",
       "sourceUrl": "https://nidhi.dst.gov.in/prayas2-0/",
       "additionalSourceUrls": [
         "https://nidhi.dst.gov.in/document/nidhi-prayas-2-0-program-guidelines/"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "partner_intake",
         "url": "https://nidhi.dst.gov.in/nidhiprayas/",
@@ -255,12 +272,17 @@
       "kind": "grant",
       "location": "India; Defence Innovation Organisation",
       "stage": "Innovation to prototype; no mandated minimum TRL to apply",
+      "valueHighlight": "Up to ₹1.5 Cr SPARK defence & aerospace grant",
+      "nicheTags": [
+        "hard_tech",
+        "deep_tech"
+      ],
       "eligibility": "Indian defence or aerospace problem fit. DPIIT-recognized startups, qualifying Indian MSMEs or individual innovators; startup must have majority Indian stake. Joint ventures and consortia are excluded.",
       "sourceUrl": "https://idex.gov.in/faq",
       "additionalSourceUrls": [
         "https://idex.gov.in/open-challenge"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "account_portal",
         "url": "https://idex.gov.in/open-challenge",
@@ -493,7 +515,7 @@
       "eligibility": "Startups, MSMEs and researchers with a solution to one of the published geographical indication (GI) ecosystem problem statements.",
       "sourceUrl": "https://hackathons.startuptn.in/",
       "additionalSourceUrls": [],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "linked_form",
         "url": "https://hackathons.startuptn.in/",
@@ -514,18 +536,23 @@
       "kind": "grant",
       "location": "Pan-India at application; Karnataka conditions may apply after selection",
       "stage": "Deep-tech innovation from early development to validation, depending on technology maturity",
+      "valueHighlight": "Up to ₹50 lakh grant-in-aid (0% equity)",
+      "nicheTags": [
+        "hard_tech",
+        "deep_tech"
+      ],
       "eligibility": "Eligible independent Indian entity, deep-tech qualification, no ELEVATE Grant-in-Aid during prior three years and revenue limits. Compare applicable portal terms and program-specific requirements before relying on fit.",
       "sourceUrl": "https://elevate.startupkarnataka.in/public/",
       "additionalSourceUrls": [
         "https://elevate.startupkarnataka.in/public/terms"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "account_portal",
         "url": "https://elevate.startupkarnataka.in/public/",
         "status": "open",
         "window": "Official program page expressly describes ELEVATE NxT as an active call. Exact cutoff not verified. Program-specific eligibility and generic portal terms differ on Karnataka registration and revenue.",
-        "recheckBy": "2026-11-26T00:00:00+05:30"
+        "recheckBy": "2026-12-25T00:00:00+05:30"
       },
       "delivery": {
         "delegatedAutomation": "unknown",
@@ -607,12 +634,13 @@
       "kind": "accelerator",
       "location": "India, Southeast Asia and global company market fit per programme thesis",
       "stage": "Early stage",
+      "valueHighlight": "$1M–$3M seed capital",
       "eligibility": "Surge considers early-stage founders, with team, technology or product and market evaluated via application. Founder application asks for founder contact details and a pitch deck or demo.",
       "sourceUrl": "https://surge.peakxv.com/reach-out",
       "additionalSourceUrls": [
         "https://surge.peakxv.com/how-we-invest"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "web_form",
         "url": "https://surge.peakxv.com/apply",
@@ -632,10 +660,11 @@
       "location": "Bengaluru, India, then San Francisco, United States; full time and in person",
       "applicantGeographies": ["India"],
       "stage": "Individual or team before company formation, idea or early build",
+      "valueHighlight": "$125k–$250k pre-seed investment",
       "eligibility": "Individual founders including applicants without a co-founder, idea or company. India-based candidates are directed to the Bangalore program; shortlisted candidates must be able to participate in person.",
       "sourceUrl": "https://apply.joinef.com/",
       "additionalSourceUrls": [],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "program_page",
         "url": "https://apply.joinef.com/",
@@ -656,13 +685,17 @@
       "kind": "accelerator",
       "location": "Worldwide applicants; on-site arrangements depend on program location, with Newark, New Jersey as HAX headquarters",
       "stage": "Pre-seed hard tech from thought-through concept or prototype",
+      "valueHighlight": "$250k–$500k pre-seed hard-tech package",
+      "nicheTags": [
+        "hard_tech"
+      ],
       "eligibility": "Pre-seed science and engineering founders. Single founders can apply, with a second founder required for funding and participation. SOSV discusses U.S. incorporation and on-site expectations in the FAQ.",
       "sourceUrl": "https://sosv.com/apply/hax/",
       "additionalSourceUrls": [
         "https://sosv.com/application-faqs/",
         "https://hax.co/"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "web_form",
         "url": "https://sosv.com/apply/hax/",
@@ -681,12 +714,16 @@
       "kind": "accelerator",
       "location": "Worldwide applicants; New York and San Francisco listed in SOSV FAQ",
       "stage": "Pre-seed life-science venture, thought-through technology or prototype",
+      "valueHighlight": "$250k–$500k pre-seed biotech package",
+      "nicheTags": [
+        "life_sciences"
+      ],
       "eligibility": "International teams may apply. SOSV states two co-founders are needed for funding and participation, although solo founders can apply. In-person and U.S. incorporation expectations apply as clarified by SOSV.",
       "sourceUrl": "https://sosv.com/application-faqs/",
       "additionalSourceUrls": [
         "https://sosv.com/apply/indiebio/"
       ],
-      "checkedAt": "2026-11-18T18:34:32Z",
+      "checkedAt": "2026-11-25T10:00:00Z",
       "intake": {
         "route": "shared_web_form",
         "url": "https://sosv.com/apply/sosv/",
@@ -721,6 +758,331 @@
         "delegatedAutomation": "unknown",
         "signatoryRequirement": "unknown",
         "evidence": "Public sources reviewed provide no delegated automation permission or verified signatory requirement."
+      }
+    },
+    {
+      "slug": "aws-activate",
+      "name": "AWS Activate",
+      "kind": "cloud_credits",
+      "location": "Global applicants",
+      "stage": "Idea, prototype, early revenue, and scaling startups",
+      "valueHighlight": "Up to $100,000 in AWS Activate credits",
+      "eligibility": "Early-stage startups with a live company website or product; Founders tier starts at up to $1,000 and Portfolio tier via Activate providers offers up to $100,000 in AWS credits.",
+      "sourceUrl": "https://aws.amazon.com/activate/",
+      "additionalSourceUrls": [
+        "https://aws.amazon.com/startups/credits"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_portal",
+        "url": "https://aws.amazon.com/activate/",
+        "status": "open",
+        "window": "Rolling year-round application via AWS Startups portal."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "AWS Activate requires founder AWS account and organization verification."
+      }
+    },
+    {
+      "slug": "google-cloud-startups",
+      "name": "Google for Startups Cloud Program",
+      "kind": "cloud_credits",
+      "location": "Global applicants in supported Google Cloud regions",
+      "stage": "Pre-seed through Series A (bootstrapped or equity-backed)",
+      "valueHighlight": "Up to $200,000 Cloud credits ($350,000 for AI startups)",
+      "eligibility": "Startups up to Series A with a valid company domain and Google Cloud billing account; up to $2,000 Start tier for un-funded startups and up to $200,000 (or $350,000 AI tier) for funded startups.",
+      "sourceUrl": "https://cloud.google.com/startup",
+      "additionalSourceUrls": [
+        "https://cloud.google.com/startup/apply"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_portal",
+        "url": "https://cloud.google.com/startup/apply",
+        "status": "open",
+        "window": "Rolling applications reviewed year-round."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Application requires founder Google Cloud account and domain verification."
+      }
+    },
+    {
+      "slug": "microsoft-for-startups",
+      "name": "Microsoft for Startups Founders Hub",
+      "kind": "cloud_credits",
+      "location": "Global applicants",
+      "stage": "Idea, prototype, early revenue, and scaling startups",
+      "valueHighlight": "Up to $150,000 Azure & OpenAI credits",
+      "eligibility": "Privately held software-based startups developing a product or service; no prior institutional funding required for initial Azure credit tiers.",
+      "sourceUrl": "https://www.microsoft.com/en-us/startups",
+      "additionalSourceUrls": [
+        "https://foundershub.startups.microsoft.com/"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_portal",
+        "url": "https://www.microsoft.com/en-us/startups",
+        "status": "open",
+        "window": "Rolling enrollment via Microsoft for Startups Founders Hub."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Enrollment requires LinkedIn or Microsoft founder account verification."
+      }
+    },
+    {
+      "slug": "notion-startups",
+      "name": "Notion for Startups",
+      "kind": "cloud_credits",
+      "location": "Global applicants",
+      "stage": "Pre-seed and seed startups",
+      "valueHighlight": "Up to 6 months free Notion Plus + Notion AI",
+      "eligibility": "New Notion workspaces for early-stage startups with fewer than 100 employees; up to 6 months free via partner code or 3 months via direct startup application.",
+      "sourceUrl": "https://www.notion.so/startups",
+      "additionalSourceUrls": [
+        "https://www.notion.com/startups-apply"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_form",
+        "url": "https://www.notion.so/startups",
+        "status": "open",
+        "window": "Rolling startup perk application."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires active Notion workspace ID and company domain."
+      }
+    },
+    {
+      "slug": "stripe-atlas-perks",
+      "name": "Stripe Atlas & Partner Perks",
+      "kind": "cloud_credits",
+      "location": "Global founders incorporating a U.S. Delaware entity",
+      "stage": "Pre-incorporation through early revenue",
+      "valueHighlight": "Delaware C-Corp setup + $50,000+ partner perks",
+      "eligibility": "Founders worldwide forming a U.S. Delaware C-Corp or LLC through Stripe Atlas; includes Stripe processing fee credits, OpenAI, AWS, and Carta partner offers.",
+      "sourceUrl": "https://stripe.com/atlas",
+      "additionalSourceUrls": [
+        "https://stripe.com/atlas/perks"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "account_portal",
+        "url": "https://stripe.com/atlas",
+        "status": "open",
+        "window": "Rolling incorporation and partner perks bundle available year-round."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Incorporation requires KYC and authorized founder signatures inside Stripe Atlas."
+      }
+    },
+    {
+      "slug": "product-hunt",
+      "name": "Product Hunt",
+      "kind": "directory",
+      "location": "Global digital product launchpad",
+      "stage": "Prototype, beta, early revenue, and scaling launches",
+      "valueHighlight": "DR 91 launchpad + daily maker traffic",
+      "eligibility": "Any live product, app, hardware device, or developer tool with a landing page and maker account.",
+      "sourceUrl": "https://www.producthunt.com/",
+      "additionalSourceUrls": [
+        "https://help.producthunt.com/en/articles/854261-how-to-post-a-product"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_portal",
+        "url": "https://www.producthunt.com/posts/new",
+        "status": "open",
+        "window": "Open daily for scheduled and immediate product launches."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires maker account on Product Hunt to schedule or publish a launch."
+      }
+    },
+    {
+      "slug": "betalist",
+      "name": "BetaList",
+      "kind": "directory",
+      "location": "Global early-adopter startup directory",
+      "stage": "Pre-launch, beta, and early product",
+      "valueHighlight": "DR 81 early-adopter directory & backlink",
+      "eligibility": "New internet startups with a working landing page and sign-up or early-access flow that have not previously been featured.",
+      "sourceUrl": "https://betalist.com/",
+      "additionalSourceUrls": [
+        "https://betalist.com/faq"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_form",
+        "url": "https://betalist.com/submit",
+        "status": "open",
+        "window": "Rolling startup submissions with free queue and expedited review options."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Public submission form captures founder details and product tagline."
+      }
+    },
+    {
+      "slug": "indie-hackers",
+      "name": "Indie Hackers",
+      "kind": "directory",
+      "location": "Global bootstrapped & indie SaaS community",
+      "stage": "Idea, prototype, and early revenue",
+      "valueHighlight": "DR 84 founder community & product directory",
+      "eligibility": "Software, SaaS, AI, and digital products built by founders sharing transparent product updates or revenue milestones.",
+      "sourceUrl": "https://www.indiehackers.com/",
+      "additionalSourceUrls": [
+        "https://www.indiehackers.com/products"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "account_portal",
+        "url": "https://www.indiehackers.com/products",
+        "status": "open",
+        "window": "Open year-round for founder product profiles and launch posts."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires an Indie Hackers member account to register a product listing."
+      }
+    },
+    {
+      "slug": "f6s",
+      "name": "F6S",
+      "kind": "directory",
+      "location": "Global startup, accelerator & deals network",
+      "stage": "Idea through scaling startups",
+      "valueHighlight": "DR 82 global startup & accelerator directory",
+      "eligibility": "Startups worldwide seeking visibility to accelerators, grants, corporate programs, and SaaS deals.",
+      "sourceUrl": "https://www.f6s.com/",
+      "additionalSourceUrls": [
+        "https://www.f6s.com/programs"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "account_portal",
+        "url": "https://www.f6s.com/",
+        "status": "open",
+        "window": "Open year-round for startup profile registration and program applications."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires F6S founder account to create and publish a startup profile."
+      }
+    },
+    {
+      "slug": "saashub",
+      "name": "SaaSHub",
+      "kind": "directory",
+      "location": "Global software & SaaS alternatives directory",
+      "stage": "Launched MVP, early revenue, and scaling software",
+      "valueHighlight": "DR 77 software alternatives SEO listing",
+      "eligibility": "Live software, developer tools, AI apps, and SaaS products with a public website and clear product category.",
+      "sourceUrl": "https://www.saashub.com/",
+      "additionalSourceUrls": [
+        "https://www.saashub.com/submit"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_form",
+        "url": "https://www.saashub.com/submit",
+        "status": "open",
+        "window": "Rolling product submission form for software and SaaS listings."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Public software submission form reviews product metadata before indexing."
+      }
+    },
+    {
+      "slug": "wellfound",
+      "name": "Wellfound",
+      "kind": "directory",
+      "location": "Global startup & angel discovery network",
+      "stage": "Early stage through growth",
+      "valueHighlight": "DR 88 startup discovery & investor/talent profile",
+      "eligibility": "Active startups with a company website, team details, and stage metadata seeking angel discovery or hiring.",
+      "sourceUrl": "https://wellfound.com/",
+      "additionalSourceUrls": [
+        "https://wellfound.com/recruit/overview"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "account_portal",
+        "url": "https://wellfound.com/",
+        "status": "open",
+        "window": "Open year-round for verified company profile onboarding."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires verified company email domain and founder account."
+      }
+    },
+    {
+      "slug": "launching-next",
+      "name": "Launching Next",
+      "kind": "directory",
+      "location": "Global startup showcase directory",
+      "stage": "Pre-launch, prototype, and early-stage startups",
+      "valueHighlight": "DR 64 curated startup showcase & backlink",
+      "eligibility": "New tech startups, web apps, and SaaS products with a working website and founder summary.",
+      "sourceUrl": "https://www.launchingnext.com/",
+      "additionalSourceUrls": [
+        "https://www.launchingnext.com/submit/"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "web_form",
+        "url": "https://www.launchingnext.com/submit/",
+        "status": "open",
+        "window": "Open year-round for startup directory submissions."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Public submission form queues startups for editorial directory review."
+      }
+    },
+    {
+      "slug": "microlaunch",
+      "name": "MicroLaunch",
+      "kind": "directory",
+      "location": "Global indie & AI product launch directory",
+      "stage": "Prototype, MVP, and early revenue",
+      "valueHighlight": "DR 58 monthly product launch leaderboard",
+      "eligibility": "Early-stage SaaS, AI tools, micro-products, and indie startups with a live product URL.",
+      "sourceUrl": "https://microlaunch.net/",
+      "additionalSourceUrls": [
+        "https://microlaunch.net/faq"
+      ],
+      "checkedAt": "2026-11-25T10:00:00Z",
+      "intake": {
+        "route": "account_portal",
+        "url": "https://microlaunch.net/",
+        "status": "open",
+        "window": "Open monthly launch windows with rolling product queue."
+      },
+      "delivery": {
+        "delegatedAutomation": "unknown",
+        "signatoryRequirement": "unknown",
+        "evidence": "Requires founder login on MicroLaunch to schedule a launch."
       }
     }
   ]

@@ -7,6 +7,7 @@ import {
   Award,
   TrendingUp,
   Users,
+  Cloud,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
@@ -37,6 +38,25 @@ const PILLAR_ICONS: Record<FundingPillarId, React.ElementType> = {
   "top-accelerators": Award,
   "venture-capital": TrendingUp,
   "startup-peers": Users,
+  "startup-perks": Cloud,
+};
+
+const AVAILABILITY_PILL: Record<
+  NonNullable<FundingOpportunity["availability"]>,
+  { label: string; className: string }
+> = {
+  open: {
+    label: "Open at last check",
+    className: "bg-[#107e3e]/10 text-[#107e3e] border-[#107e3e]/20",
+  },
+  closed: {
+    label: "Recorded cycle closed",
+    className: "bg-amber-500/10 text-amber-800 border-amber-500/25",
+  },
+  unknown: {
+    label: "Window varies by centre",
+    className: "bg-[#171513]/[0.05] text-[#645d54] border-[#171513]/10",
+  },
 };
 
 export function FundingPillarsMatcher({
@@ -57,17 +77,17 @@ export function FundingPillarsMatcher({
         <div className="mx-auto max-w-3xl text-center mb-12 sm:mb-16">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 border border-[#ff6b3d]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff6b3d] mb-3">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>The 4 Canonical Funding Pillars</span>
+            <span>Verified Capital &amp; Startup Perks</span>
           </span>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513] leading-tight">
             Target the exact capital that matches your stage.
           </h2>
           <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            From 0% equity government grants to world-class accelerator cohorts and institutional seed leads. Calibrated against real partner memos and statutory compliance rules.
+            From 0% equity government grants to accelerator cohorts, seed VCs, and $450k+ in verified cloud perks. Every window status is checked against official portals.
           </p>
         </div>
 
-        {/* 4 Pillar Segmented Tabs */}
+        {/* Pillar Segmented Tabs */}
         <div className="flex justify-center mb-10">
           <div className="relative inline-flex flex-wrap items-center justify-center rounded-2xl bg-white p-1.5 border border-[#171513]/[0.08] shadow-xs gap-1">
             {FUNDING_PILLARS.map((pillar) => {
@@ -79,7 +99,7 @@ export function FundingPillarsMatcher({
                   key={pillar.id}
                   type="button"
                   onClick={() => setActivePillarId(pillar.id)}
-                  className={`relative z-10 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  className={`relative z-10 flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                     isActive
                       ? "text-white shadow-xs"
                       : "text-[#645d54] hover:text-[#171513] hover:bg-[#171513]/[0.02]"
@@ -130,11 +150,15 @@ export function FundingPillarsMatcher({
           >
             {currentPillar.opportunities.map((opp) => {
               const checkLabel = currency === "inr" ? opp.checkInr : opp.checkUsd;
+              const statusMeta = opp.availability ? AVAILABILITY_PILL[opp.availability] : null;
+              const isClosed = opp.availability === "closed";
 
               return (
                 <motion.div
                   key={opp.id}
-                  className="rounded-3xl bg-white border border-[#171513]/[0.08] p-7 sm:p-8 shadow-[0_4px_24px_rgba(18,15,11,0.04)] hover:shadow-[0_16px_40px_rgba(18,15,11,0.08)] transition-all flex flex-col justify-between"
+                  className={`rounded-3xl bg-white border p-7 sm:p-8 shadow-[0_4px_24px_rgba(18,15,11,0.04)] hover:shadow-[0_16px_40px_rgba(18,15,11,0.08)] transition-all flex flex-col justify-between ${
+                    isClosed ? "border-amber-500/25 bg-[#fcfaf7]" : "border-[#171513]/[0.08]"
+                  }`}
                   whileHover={
                     shouldReduceMotion
                       ? undefined
@@ -153,6 +177,7 @@ export function FundingPillarsMatcher({
                             id: opp.id,
                             name: opp.name,
                             slug: opp.slug,
+                            mark: opp.mark,
                           }}
                           size={44}
                           className="shadow-2xs shrink-0"
@@ -161,9 +186,18 @@ export function FundingPillarsMatcher({
                           <h4 className="text-base sm:text-lg font-extrabold text-[#171513] leading-snug">
                             {opp.name}
                           </h4>
-                          <span className="inline-flex items-center rounded-md bg-[#faf5ee] px-2 py-0.5 text-[10px] font-bold text-[#b15d37] border border-[#b15d37]/[0.12] mt-0.5">
-                            {opp.badge}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="inline-flex items-center rounded-md bg-[#faf5ee] px-2 py-0.5 text-[10px] font-bold text-[#b15d37] border border-[#b15d37]/[0.12]">
+                              {opp.badge}
+                            </span>
+                            {statusMeta ? (
+                              <span
+                                className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${statusMeta.className}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                            ) : null}
+                          </div>
                         </div>
                       </div>
 
@@ -176,6 +210,12 @@ export function FundingPillarsMatcher({
                         </span>
                       </div>
                     </div>
+
+                    {isClosed && opp.cycleNote ? (
+                      <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-[11px] font-semibold text-amber-900">
+                        {opp.cycleNote}
+                      </div>
+                    ) : null}
 
                     {/* Turnaround & Eligibility Meta */}
                     <div className="flex flex-wrap items-center gap-2 py-2.5 text-[11px] text-[#645d54] border-y border-[#171513]/[0.06] mb-4">
@@ -237,7 +277,7 @@ export function FundingPillarsMatcher({
                         href={opp.officialUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#8a8276] hover:text-[#171513] transition-colors"
+                        className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[#8a8276] hover:text-[#171513] transition-colors"
                       >
                         <span>Official Portal</span>
                         <ExternalLink className="h-3 w-3" />
@@ -255,9 +295,9 @@ export function FundingPillarsMatcher({
                           onClaimFreeFiling();
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#171513] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2e2a27] active:scale-[0.98] transition-all cursor-pointer"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#171513] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2e2a27] active:scale-[0.98] transition-all cursor-pointer"
                     >
-                      <span>Check Match & Roast</span>
+                      <span>{isClosed ? "Match Active Alternatives" : "Check Match & Roast"}</span>
                       <ArrowRight className="h-3.5 w-3.5 text-[#ff6b3d]" />
                     </button>
                   </div>
@@ -275,10 +315,10 @@ export function FundingPillarsMatcher({
               <span>Multi-Track Execution Protocol</span>
             </div>
             <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              One application packet. Four active capital pipelines.
+              One startup dossier. Grants, accelerators, VCs, and perks matched.
             </h3>
             <p className="text-xs sm:text-sm text-[#fcfaf7]/[0.7] mt-2 leading-relaxed">
-              We format and pre-flight your narrative once, then submit across non-dilutive grants, top accelerators, institutional VCs, and domain peer networks with verifiable portal receipts.
+              We format and pre-flight your narrative once, then match across active non-dilutive grants, accelerators, seed VCs, and verified cloud credit programs with portal receipts.
             </p>
           </div>
 

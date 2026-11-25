@@ -340,6 +340,7 @@ export function PreviewDashboard() {
   const matches = getPreviewMatches();
   const weakest = report.dimensions.find((dimension) => dimension.id === report.weakestDimension);
   const nextAction = report.actions[0];
+  const opportunityHref = isAuthenticated || Boolean(serverAssessment) || Boolean(urlClaimToken) ? "/app/matches" : "/search";
 
   return (
     <div className="mx-auto max-w-[1080px] space-y-6">
@@ -540,11 +541,11 @@ export function PreviewDashboard() {
       <section className="mt-6">
         <div className="flex items-end justify-between gap-4">
           <div><p className="eyebrow">Opportunity overview</p><h2 className="type-section-title mt-1">Four paths worth exploring</h2></div>
-          <Link className="hidden min-h-11 items-center text-[13px] font-semibold hover:text-[#963b1a] sm:inline-flex" href="/search">Explore all <ArrowRight className="ml-1 size-3.5" /></Link>
+          <Link className="hidden min-h-11 items-center text-[13px] font-semibold hover:text-[#963b1a] sm:inline-flex" href={opportunityHref}>{opportunityHref === "/app/matches" ? "Open your matches" : "Explore all"} <ArrowRight className="ml-1 size-3.5" /></Link>
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PREVIEW_MATCH_CATEGORIES.map((category, index) => (
-            <Link className={`premium-card premium-card-interactive group border-t-[3px] p-4 ${MATCH_TONES[index]}`} href="/search" key={category.label}>
+            <Link className={`premium-card premium-card-interactive group border-t-[3px] p-4 ${MATCH_TONES[index]}`} href={opportunityHref} key={category.label}>
               <div className="flex items-center justify-between gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[var(--surface-elevated)]"><CategoryIcon label={category.label} /></span><ArrowRight className="size-4 text-[var(--text-secondary)] transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" /></div>
               <p className="mt-3 text-[15px] font-semibold">{category.label.replace(" and VC firms", "")}</p>
               <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{category.count} possible paths</p>
@@ -568,7 +569,7 @@ export function PreviewDashboard() {
                 <div><dt className="text-[var(--text-secondary)]">Geography</dt><dd className="mt-0.5 font-semibold">{match.geography}</dd></div>
                 <div className="col-span-2"><dt className="text-[var(--text-secondary)]">Range / benefit</dt><dd className="mt-0.5 font-semibold">{match.value}</dd></div>
               </dl>
-              <Link className="mt-auto inline-flex min-h-11 items-end gap-1.5 pt-4 text-[13px] font-semibold text-[#963b1a] hover:text-[#6f2712]" href="/search">View public details <ArrowRight className="size-3.5" /></Link>
+              <Link className="mt-auto inline-flex min-h-11 items-end gap-1.5 pt-4 text-[13px] font-semibold text-[#963b1a] hover:text-[#6f2712]" href={opportunityHref}>{opportunityHref === "/app/matches" ? "View matched opportunities" : "View public details"} <ArrowRight className="size-3.5" /></Link>
             </article>
           ))}
         </div>

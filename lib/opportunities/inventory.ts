@@ -1,6 +1,6 @@
 import audit from "./official-inventory.json" with { type: "json" };
 
-export const opportunityKinds = ["accelerator", "grant", "fellowship", "cloud_credits", "incubator", "venture_fund", "challenge", "competition", "other"] as const;
+export const opportunityKinds = ["accelerator", "grant", "fellowship", "cloud_credits", "incubator", "venture_fund", "challenge", "competition", "directory", "other"] as const;
 export const filingRoutes = ["web_portal", "web_form", "shared_web_form", "linked_form", "program_page", "account_portal", "call_portal", "call_guidelines", "partner_intake", "direct_outreach_or_referral", "unverified"] as const;
 
 export const signatoryRequirements = {
@@ -10,15 +10,17 @@ export const signatoryRequirements = {
 } as const;
 
 export type Availability = "open" | "closed" | "unknown";
-export type OfficialOpportunity = Omit<(typeof audit.records)[number], "intake"> & {
+type AuditRecord = (typeof audit.records)[number];
+export type OfficialOpportunity = Omit<AuditRecord, "intake" | "valueHighlight" | "nicheTags"> & {
   firstPublishedAt?: string;
   stale?: boolean;
   cityTags?: string[];
   nicheTags?: string[];
+  valueHighlight?: string;
   catalogVersion?: string;
   catalogSeed?: boolean;
   catalogProgramKey?: string;
-  intake: Omit<(typeof audit.records)[number]["intake"], "status"> & { status: Availability; deadlineDate?: string };
+  intake: Omit<AuditRecord["intake"], "status"> & { status: Availability; deadlineDate?: string };
 };
 
 export const officialOpportunities = audit.records.map((record) => ({ firstPublishedAt: audit.firstPublishedAt, ...record })) as OfficialOpportunity[];
