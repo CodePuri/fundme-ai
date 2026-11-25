@@ -1,23 +1,24 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Flame,
   AlertTriangle,
-  CheckCircle2,
   ArrowRight,
-  Sparkles,
   Copy,
   Check,
   RotateCcw,
   FileText,
   Loader2,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { initPostHog, trackPostHogEvent } from "@/lib/analytics/posthog";
 import { EMIL_SPRINGS, triggerConfettiBurst } from "./motion-primitives";
+import { SECTOR_ARCHETYPES, type SectorArchetype } from "./deck-roaster-archetypes";
 
 export interface FreeFilingModalProps {
   isOpen: boolean;
@@ -25,17 +26,66 @@ export interface FreeFilingModalProps {
   initialTarget?: string;
 }
 
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const STORAGE_DRAFT_KEY = "fundme_deck_roast_draft_v2";
 const STORAGE_ROAST_KEY = "fundme_deck_roast_result_v2";
 
+interface BlindSpotItem {
+  id: string;
+  title: string;
+  critique: string;
+  severity: string;
+}
+
+interface SlideTeardownItem {
+  slideIndex: number;
+  title: string;
+  grade: "strong" | "weak" | "fatal";
+  vcCritique: string;
+  rewritePrompt: string;
+}
+
 interface StagedRoast {
   id: string;
+  claimToken: string;
+  shareUrl: string;
+  claimUrl: string;
   startupName: string;
   websiteUrl: string;
   email: string;
   score: number;
-  blindspots: string[];
+  verdict: string;
+  blindspots: BlindSpotItem[];
+  slideTeardowns: SlideTeardownItem[];
+  parsedDeck: { filename: string; pageCount: number; detectedSections: string[] } | null;
+  aiModel: string;
+  emailDispatched: boolean;
   timestamp: string;
+}
+
+function readStoredDraft(): { startupName?: string; websiteUrl?: string; email?: string } {
+  if (typeof window === "undefined") return {};
+  try {
+    const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
+    return saved ? JSON.parse(saved) || {} : {};
+  } catch {
+    return {};
+  }
+}
+
+function readStoredRoast(): StagedRoast | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
+    if (!saved) return null;
+    const parsed: StagedRoast = JSON.parse(saved);
+    if (parsed?.id && parsed?.claimToken && typeof parsed?.score === "number") {
+      return parsed;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
 }
 
 export function FreeFilingModal({
@@ -43,67 +93,16 @@ export function FreeFilingModal({
   onClose,
   initialTarget,
 }: FreeFilingModalProps) {
-  const [startupName, setStartupName] = useState(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
-      return saved ? JSON.parse(saved).startupName || "" : "";
-    } catch {
-      return "";
-    }
-  });
-
-  const [websiteUrl, setWebsiteUrl] = useState(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
-      return saved ? JSON.parse(saved).websiteUrl || "" : "";
-    } catch {
-      return "";
-    }
-  });
-
-  const [email, setEmail] = useState(() => {
-    if (typeof window === "undefined") return "";
-    try {
-      const saved = window.localStorage.getItem(STORAGE_DRAFT_KEY);
-      return saved ? JSON.parse(saved).email || "" : "";
-    } catch {
-      return "";
-    }
-  });
-
-  const [targetFocus, setTargetFocus] = useState(initialTarget ?? "pre-seed");
-  const [simStep, setSimStep] = useState(0);
-
-  const [roastResult, setRoastResult] = useState<StagedRoast | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
-      if (saved) {
-        const parsed: StagedRoast = JSON.parse(saved);
-        if (parsed?.id && parsed?.score) return parsed;
-      }
-    } catch {
-      // Ignore
-    }
-    return null;
-  });
-
-  const [status, setStatus] = useState<"form" | "roasting" | "result">(() => {
-    if (typeof window === "undefined") return "form";
-    try {
-      const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
-      if (saved) {
-        const parsed: StagedRoast = JSON.parse(saved);
-        if (parsed?.id && parsed?.score) return "result";
-      }
-    } catch {
-      // Ignore
-    }
-    return "form";
-  });
-
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [startupName, setStartupName] = useState(() => readStoredDraft().startupName || "");
+  const [websiteUrl, setWebsiteUrl] = useState(() => readStoredDraft().websiteUrl || "");
+  const [email, setEmail] = useState(() => readStoredDraft().email || "");
+  const [sector, setSector] = useState<SectorArchetype["id"]>("b2b-saas");
+  const [pitchDeckFile, setPitchDeckFile] = useState<File | null>(null);
+  const [targetFocus] = useState(initialTarget ?? "pre-seed");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [roastResult, setRoastResult] = useState<StagedRoast | null>(() => readStoredRoast());
+  const [status, setStatus] = useState<"form" | "roasting" | "result">(() => (readStoredRoast() ? "result" : "form"));
   const [copied, setCopied] = useState(false);
 
   // Persist draft changes to localStorage
@@ -112,10 +111,10 @@ export function FreeFilingModal({
     try {
       window.localStorage.setItem(
         STORAGE_DRAFT_KEY,
-        JSON.stringify({ startupName, websiteUrl, email })
+        JSON.stringify({ startupName, websiteUrl, email }),
       );
     } catch {
-      // Ignore
+      // Ignore storage write errors
     }
   }, [startupName, websiteUrl, email, isOpen]);
 
@@ -138,68 +137,136 @@ export function FreeFilingModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0] ?? null;
+    setFormError(null);
+    if (!selected) {
+      setPitchDeckFile(null);
+      return;
+    }
+    if (!selected.name.toLowerCase().endsWith(".pdf") && selected.type !== "application/pdf") {
+      setFormError("Pitch deck must be a PDF file.");
+      toast.error("Pitch deck must be a PDF file.", { id: "deck-roast-complete" });
+      return;
+    }
+    if (selected.size > MAX_PDF_BYTES) {
+      setFormError("Pitch deck exceeds the 10 MB size limit.");
+      toast.error("Pitch deck exceeds 10 MB limit.", { id: "deck-roast-complete" });
+      return;
+    }
+    setPitchDeckFile(selected);
+  };
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!startupName.trim() || !websiteUrl.trim() || !email.trim()) return;
+      setFormError(null);
+
+      const cleanStartup = startupName.trim();
+      const cleanWebsite = websiteUrl.trim();
+      const cleanEmail = email.trim();
+
+      if (!cleanStartup || !cleanEmail) {
+        setFormError("Enter your startup name and work email.");
+        return;
+      }
+      if (!pitchDeckFile && !cleanWebsite) {
+        setFormError("Upload a PDF pitch deck or enter your website / deck link.");
+        return;
+      }
 
       trackPostHogEvent("result_viewed", { source: "hero" });
       setStatus("roasting");
-      setSimStep(1);
 
-      await new Promise((r) => setTimeout(r, 450));
-      setSimStep(2);
-
-      await new Promise((r) => setTimeout(r, 550));
-      setSimStep(3);
-
-      const timestamp = new Date().toLocaleString("en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      });
-
-      const newRoast: StagedRoast = {
-        id: `ROAST-${Math.floor(1000 + Math.random() * 9000)}`,
-        startupName: startupName.trim(),
-        websiteUrl: websiteUrl.trim(),
-        email: email.trim(),
-        score: 64,
-        blindspots: [
-          "Slide 2: Problem statement lacks quantified financial urgency ($ loss/mo).",
-          "Slide 4: TAM relies on top-down Gartner stats instead of bottom-up ICP reality.",
-          "Slide 7: Defensibility claims 'first-mover' rather than technical switching costs.",
-        ],
-        timestamp,
-      };
-
-      setRoastResult(newRoast);
-
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(STORAGE_ROAST_KEY, JSON.stringify(newRoast));
-        } catch {
-          // Ignore
-        }
+      const formData = new FormData();
+      formData.append("startupName", cleanStartup);
+      if (cleanWebsite) formData.append("websiteUrl", cleanWebsite);
+      formData.append("email", cleanEmail);
+      formData.append("sector", sector);
+      formData.append("targetFocus", targetFocus);
+      if (pitchDeckFile) {
+        formData.append("pitchDeck", pitchDeckFile);
       }
 
-      await new Promise((r) => setTimeout(r, 300));
-      setStatus("result");
-      triggerConfettiBurst();
-      toast.success("Pitch deck roast completed!", {
-        id: "deck-roast-complete",
-        description: "3 critical partner blind spots identified.",
+      const roastPromise = fetch("/api/roast", {
+        method: "POST",
+        body: formData,
+      }).then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || "Could not complete pitch deck roast.");
+        }
+        return data;
       });
+
+      toast.promise(roastPromise, {
+        id: "deck-roast-complete",
+        loading: pitchDeckFile
+          ? `Parsing slides from ${pitchDeckFile.name}...`
+          : "Fetching startup evidence & running partner teardown...",
+        success: (data) => ({
+          message: `Pitch deck roast ready: ${data.readinessScore}/100`,
+          description: `${data.verdict} • ${(data.fatalBlindSpots || []).length} blind spots flagged.`,
+        }),
+        error: (err) => (err instanceof Error ? err.message : "Deck roast failed. Please retry."),
+      });
+
+      try {
+        const data = await roastPromise;
+        const timestamp = new Date().toLocaleString("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        });
+
+        const claimToken: string = data.claimToken;
+        const shareUrl: string =
+          data.shareUrl || `/app/preview?claim_token=${encodeURIComponent(claimToken)}`;
+        const claimUrl: string =
+          data.claimUrl || `/sign-up?redirect_url=${encodeURIComponent(shareUrl)}`;
+
+        const newRoast: StagedRoast = {
+          id: claimToken.slice(0, 8).toUpperCase(),
+          claimToken,
+          shareUrl,
+          claimUrl,
+          startupName: data.startupName || cleanStartup,
+          websiteUrl: cleanWebsite,
+          email: cleanEmail,
+          score: data.readinessScore,
+          verdict: data.verdict || "Evidence Review Complete",
+          blindspots: Array.isArray(data.fatalBlindSpots) ? data.fatalBlindSpots : [],
+          slideTeardowns: Array.isArray(data.slideTeardowns) ? data.slideTeardowns : [],
+          parsedDeck: data.parsedDeck || null,
+          aiModel: data.aiModel || "deterministic-baseline",
+          emailDispatched: Boolean(data.emailDispatched),
+          timestamp,
+        };
+
+        setRoastResult(newRoast);
+        if (typeof window !== "undefined") {
+          try {
+            window.localStorage.setItem(STORAGE_ROAST_KEY, JSON.stringify(newRoast));
+          } catch {
+            // Ignore
+          }
+        }
+        setStatus("result");
+        triggerConfettiBurst();
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : "Deck roast failed. Please check your inputs and retry.");
+        setStatus("form");
+      }
     },
-    [startupName, websiteUrl, email]
+    [startupName, websiteUrl, email, sector, targetFocus, pitchDeckFile],
   );
 
   const handleCopyReport = () => {
     if (!roastResult || typeof window === "undefined") return;
-    const reportText = `FundMe Pitch Deck Roast Report (#${roastResult.id})
+    const reportText = `FundMe Pitch Deck Roast Report (Docket #${roastResult.id})
 Startup: ${roastResult.startupName}
-Readiness Score: ${roastResult.score}/100
+Readiness Score: ${roastResult.score}/100 (${roastResult.verdict})
 Blind Spots Identified:
-${roastResult.blindspots.map((b, i) => `${i + 1}. ${b}`).join("\n")}
+${roastResult.blindspots.map((b, i) => `${i + 1}. ${b.title}: ${b.critique}`).join("\n")}
 Generated on ${roastResult.timestamp} via tryfundme.in`;
 
     navigator.clipboard?.writeText(reportText);
@@ -212,8 +279,10 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
 
   const handleReset = () => {
     setRoastResult(null);
+    setPitchDeckFile(null);
+    setFormError(null);
     setStatus("form");
-    setSimStep(0);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     if (typeof window !== "undefined") {
       try {
         window.localStorage.removeItem(STORAGE_ROAST_KEY);
@@ -241,16 +310,17 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
           <motion.div
             role="dialog"
             aria-modal="true"
+            aria-label="Free Pitch Deck Roast"
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={EMIL_SPRINGS.drawerSlide}
-            className="relative w-full max-w-lg rounded-3xl bg-[#fcfaf7] border border-[#171513]/[0.12] shadow-2xl overflow-hidden z-10 my-8"
+            className="relative w-full max-w-xl rounded-3xl bg-[#fcfaf7] border border-[#171513]/[0.12] shadow-2xl overflow-hidden z-10 my-8 max-h-[90vh] flex flex-col"
           >
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-[#171513]/[0.08] px-6 py-4 bg-white">
+            <div className="flex items-center justify-between border-b border-[#171513]/[0.08] px-6 py-4 bg-white shrink-0">
               <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-[#ff6b3d]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-[#ff6b3d]">
                   <Flame className="h-4 w-4" />
                 </span>
                 <div>
@@ -258,94 +328,157 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                     Free Pitch Deck Roast
                   </h3>
                   <p className="text-[11px] text-[#8a8276]">
-                    Unfiltered VC Partner Scrutiny • 100% Free • NDA Protected
+                    Real Slide-by-Slide Scrutiny • 100% Free • Zero Credit Card Required
                   </p>
                 </div>
               </div>
 
               <button
                 type="button"
+                aria-label="Close modal"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full text-[#8a8276] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[#8a8276] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="p-6">
+            <div className="p-6 overflow-y-auto">
               {status === "form" && (
                 <form onSubmit={handleSubmit} className="space-y-4">
+                  {formError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-[#e84b3c]/30 bg-[#fff7f5] px-3.5 py-2.5 text-xs font-medium text-[#e84b3c]"
+                    >
+                      {formError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#171513] mb-1.5">
+                        Startup Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={startupName}
+                        onChange={(e) => setStartupName(e.target.value)}
+                        placeholder="e.g. PayPilot AI"
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-[#171513] mb-1.5">
+                        Sector Focus
+                      </label>
+                      <select
+                        value={sector}
+                        onChange={(e) => setSector(e.target.value as SectorArchetype["id"])}
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      >
+                        {SECTOR_ARCHETYPES.map((arch) => (
+                          <option key={arch.id} value={arch.id}>
+                            {arch.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* PDF Pitch Deck Dropzone */}
                   <div>
                     <label className="block text-xs font-bold text-[#171513] mb-1.5">
-                      Startup Name
+                      Pitch Deck PDF (Optional, up to 10 MB)
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={startupName}
-                      onChange={(e) => setStartupName(e.target.value)}
-                      placeholder="e.g. Acme AI"
-                      className="w-full rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
-                    />
+                    <label className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#171513]/[0.2] bg-white px-4 py-4 text-center cursor-pointer hover:border-[#ff6b3d] hover:bg-[#fffaf7] transition-colors">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        onChange={handleFileChange}
+                        className="sr-only"
+                      />
+                      {pitchDeckFile ? (
+                        <div className="flex items-center gap-2 text-xs font-semibold text-[#107e3e]">
+                          <FileText className="h-4 w-4 shrink-0" />
+                          <span className="truncate max-w-[260px]">{pitchDeckFile.name}</span>
+                          <span className="text-[#8a8276]">
+                            ({Math.max(1, Math.round(pitchDeckFile.size / 1024))} KB)
+                          </span>
+                        </div>
+                      ) : (
+                        <>
+                          <Upload className="h-5 w-5 text-[#ff6b3d]" />
+                          <span className="text-xs font-semibold text-[#171513]">
+                            Click to attach PDF pitch deck
+                          </span>
+                          <span className="text-[11px] text-[#8a8276]">
+                            Extracts every slide text for partner critique • Max 10 MB
+                          </span>
+                        </>
+                      )}
+                    </label>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[#171513] mb-1.5">
-                      Deck Link, DocSend, or Website URL
+                      Website URL or Deck Link
                     </label>
                     <input
                       type="text"
-                      required
                       value={websiteUrl}
                       onChange={(e) => setWebsiteUrl(e.target.value)}
-                      placeholder="e.g. docsend.com/view/xxx or https://acme.ai"
-                      className="w-full rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      placeholder="e.g. https://paypilot.ai or docsend.com/view/xxx"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-[#171513] mb-1.5">
-                      Your Email (For Private Roast Report)
+                      Work Email (For Full Report &amp; Claim Link)
                     </label>
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="founder@acme.ai"
-                      className="w-full rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      placeholder="founder@company.com"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                     />
                   </div>
 
                   <div className="pt-2">
                     <button
                       type="submit"
-                      className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
                     >
                       <Flame className="h-4 w-4" />
                       <span>Generate My Pitch Deck Roast</span>
                     </button>
                     <p className="mt-2.5 text-center text-[11px] text-[#8a8276]">
-                      We never train models on your deck. Full mutual confidentiality.
+                      100% Free • Zero credit card required • We never train models on your deck
                     </p>
                   </div>
                 </form>
               )}
 
               {status === "roasting" && (
-                <div className="py-8 text-center space-y-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ff6b3d]/10 text-[#ff6b3d] mx-auto animate-pulse">
+                <div className="py-10 text-center space-y-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ff6b3d]/10 text-[#ff6b3d] mx-auto">
                     <Loader2 className="h-7 w-7 animate-spin" />
                   </div>
                   <div>
                     <h4 className="text-base font-extrabold text-[#171513]">
-                      Grilling Pitch Deck Narrative...
+                      Running Slide-by-Slide Partner Teardown...
                     </h4>
                     <p className="text-xs text-[#8a8276] mt-1">
-                      {simStep === 1 && "Parsing Problem, Market Sizing & Unit Economics..."}
-                      {simStep === 2 && "Simulating Partner Committee Scrutiny & Rejection Memo..."}
-                      {simStep === 3 && "Scoring Defensibility & Formatting Slide Blindspots..."}
+                      {pitchDeckFile
+                        ? `Extracting slides from ${pitchDeckFile.name} and auditing unit evidence.`
+                        : "Fetching website signals and scoring against partner investment criteria."}
                     </p>
                   </div>
                 </div>
@@ -354,7 +487,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
               {status === "result" && roastResult && (
                 <div className="space-y-5">
                   <div className="rounded-2xl bg-white border border-[#171513]/[0.08] p-5 shadow-xs">
-                    <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#171513]/[0.06]">
+                    <div className="flex items-start justify-between gap-4 mb-4 pb-3 border-b border-[#171513]/[0.06]">
                       <div>
                         <span className="text-[10px] font-bold uppercase text-[#8a8276]">
                           Roast Docket #{roastResult.id}
@@ -362,36 +495,110 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         <h4 className="text-base font-extrabold text-[#171513]">
                           {roastResult.startupName}
                         </h4>
+                        <p className="text-xs font-medium text-[#645d54] mt-0.5">
+                          {roastResult.verdict}
+                        </p>
                       </div>
-                      <div className="text-right">
-                        <span className="text-2xl font-black text-[#ff6b3d]">
+                      <div className="text-right shrink-0">
+                        <span className="text-3xl font-black text-[#ff6b3d]">
                           {roastResult.score}
                         </span>
                         <span className="text-xs font-bold text-[#8a8276]">/100</span>
+                        <span className="block text-[10px] text-[#8a8276] mt-0.5">
+                          {roastResult.aiModel}
+                        </span>
                       </div>
                     </div>
 
+                    {roastResult.parsedDeck && (
+                      <div className="mb-4 rounded-xl bg-[#f5fff7] border border-[#107e3e]/20 px-3 py-2 text-xs text-[#107e3e] font-medium">
+                        Parsed {roastResult.parsedDeck.pageCount} slides from {roastResult.parsedDeck.filename}
+                        {roastResult.parsedDeck.detectedSections.length > 0 && (
+                          <span className="text-[#645d54]">
+                            {" "}• Sections: {roastResult.parsedDeck.detectedSections.join(", ")}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
                     <div className="space-y-2.5">
                       <span className="text-xs font-bold text-[#171513] block">
-                        Top 3 Fatal Partner Red Flags:
+                        Fatal Blind Spots Flagged:
                       </span>
-                      {roastResult.blindspots.map((blindspot, i) => (
+                      {roastResult.blindspots.slice(0, 4).map((blindspot) => (
                         <div
-                          key={i}
+                          key={blindspot.id}
                           className="flex items-start gap-2 text-xs text-[#171513] bg-[#fff7f5] border border-[#ff6b3d]/20 rounded-xl p-3"
                         >
                           <AlertTriangle className="h-4 w-4 text-[#ff6b3d] shrink-0 mt-0.5" />
-                          <span>{blindspot}</span>
+                          <div>
+                            <strong className="block text-[#e84b3c]">{blindspot.title}</strong>
+                            <span className="text-[#645d54]">{blindspot.critique}</span>
+                          </div>
                         </div>
                       ))}
                     </div>
+
+                    {roastResult.slideTeardowns.length > 0 && (
+                      <div className="mt-4 pt-4 border-t border-[#171513]/[0.06] space-y-2">
+                        <span className="text-xs font-bold text-[#171513] block">
+                          Slide-by-Slide Teardown ({roastResult.slideTeardowns.length} slides):
+                        </span>
+                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                          {roastResult.slideTeardowns.map((slide) => (
+                            <div
+                              key={slide.slideIndex}
+                              className="rounded-xl border border-[#171513]/[0.08] bg-[#fcfaf7] p-3 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="font-bold text-[#171513] truncate">
+                                  Slide {slide.slideIndex}: {slide.title}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
+                                    slide.grade === "strong"
+                                      ? "bg-[#107e3e]/10 text-[#107e3e]"
+                                      : slide.grade === "fatal"
+                                        ? "bg-[#e84b3c]/10 text-[#e84b3c]"
+                                        : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
+                                  }`}
+                                >
+                                  {slide.grade}
+                                </span>
+                              </div>
+                              <p className="text-[#645d54] leading-relaxed">{slide.vcCritique}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Primary & Secondary Claim Handoff CTAs */}
+                  <div className="space-y-2.5">
+                    <Link
+                      href={`/sign-up?redirect_url=${encodeURIComponent(`/app/preview?claim_token=${roastResult.claimToken}`)}`}
+                      onClick={onClose}
+                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all"
+                    >
+                      <span>Claim Full Report &amp; See Matched Investors/Grants/Perks</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href={`/app/preview?claim_token=${encodeURIComponent(roastResult.claimToken)}`}
+                      onClick={onClose}
+                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-[#171513]/[0.15] bg-white px-4 py-2.5 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all"
+                    >
+                      <span>Preview Workspace Now</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
                       onClick={handleCopyReport}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-4 py-2.5 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all cursor-pointer"
+                      className="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-4 py-2.5 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all cursor-pointer"
                     >
                       {copied ? <Check className="h-3.5 w-3.5 text-[#107e3e]" /> : <Copy className="h-3.5 w-3.5" />}
                       <span>{copied ? "Report Copied" : "Copy Report"}</span>
@@ -399,7 +606,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-3 py-2.5 text-xs font-bold text-[#8a8276] hover:text-[#171513] transition-all cursor-pointer"
+                      className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs font-bold text-[#8a8276] hover:text-[#171513] transition-all cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>Reset</span>

@@ -2,6 +2,8 @@ import { lookup } from "node:dns/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
+import { Readable } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 
 const forbidden = new BlockList();
 for (const [address, prefix] of [
@@ -60,10 +62,21 @@ type SourceResponse =
   | { location: string }
   | { status: number; contentType: string; body: Buffer; url: string };
 
+function createDecompressor(encoding: string) {
+  if (encoding === "gzip" || encoding === "x-gzip") return createGunzip();
+  if (encoding === "deflate") return createInflate();
+  return createBrotliDecompress();
+}
+
 export async function readPublicSourceBody(response: IncomingMessage): Promise<Buffer> {
   const limitError = "Website response exceeded the supported limits.";
-  if (Number(response.headers["content-length"]) > maxBytes
-    || (response.headers["content-encoding"] && response.headers["content-encoding"] !== "identity")) {
+  const rawEncoding = response.headers["content-encoding"];
+  const encoding = typeof rawEncoding === "string"
+    ? rawEncoding.split(",")[0].trim().toLowerCase()
+    : "";
+  const supportedEncodings = new Set(["", "identity", "gzip", "x-gzip", "deflate", "br"]);
+
+  if (Number(response.headers["content-length"]) > maxBytes || !supportedEncodings.has(encoding)) {
     response.destroy();
     throw new Error(limitError);
   }
@@ -72,10 +85,38 @@ export async function readPublicSourceBody(response: IncomingMessage): Promise<B
   const chunks: Buffer[] = [];
   for await (const chunk of response as AsyncIterable<Buffer>) {
     received += chunk.length;
-    if (received > maxBytes) throw new Error(limitError);
+    if (received > maxBytes) {
+      response.destroy();
+      throw new Error(limitError);
+    }
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks, received);
+
+  const rawBuffer = Buffer.concat(chunks, received);
+  if (!encoding || encoding === "identity") {
+    return rawBuffer;
+  }
+
+  const decompressor = createDecompressor(encoding);
+  const decodedChunks: Buffer[] = [];
+  let decodedBytes = 0;
+  try {
+    Readable.from([rawBuffer]).pipe(decompressor);
+    for await (const outChunk of decompressor as AsyncIterable<Buffer>) {
+      decodedBytes += outChunk.length;
+      if (decodedBytes > maxBytes) {
+        decompressor.destroy();
+        response.destroy();
+        throw new Error(limitError);
+      }
+      decodedChunks.push(outChunk);
+    }
+    return Buffer.concat(decodedChunks, decodedBytes);
+  } catch {
+    decompressor.destroy();
+    response.destroy();
+    throw new Error(limitError);
+  }
 }
 
 function readSource(url: URL, target: Awaited<ReturnType<typeof resolvePublicAddress>>, signal: AbortSignal): Promise<SourceResponse> {
@@ -89,7 +130,7 @@ function readSource(url: URL, target: Awaited<ReturnType<typeof resolvePublicAdd
       headers: {
         "User-Agent": "FundMeBot/1.0 (+https://tryfundme.in)",
         "Accept": "text/html,application/xhtml+xml,application/pdf,text/plain",
-        "Accept-Encoding": "identity",
+        "Accept-Encoding": "gzip, deflate, br, identity",
       },
     }, (response) => {
       const status = response.statusCode ?? 0;

@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowRight, Flame, Upload, FileText, CheckCircle2, Sparkles } from "lucide-react";
+import { ArrowRight, Flame, FileText, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
 import { EMIL_SPRINGS } from "./motion-primitives";
@@ -25,8 +24,6 @@ const TRUSTED_VENTURE_NAMES = [
 ];
 
 export function HeroSection({
-  currency = "inr",
-  onClaimFreeFiling,
   onStartInlineRoast,
 }: HeroSectionProps) {
   const shouldReduceMotion = useSafeReducedMotion();
@@ -35,6 +32,7 @@ export function HeroSection({
   const handleQuickRoast = (e: React.FormEvent) => {
     e.preventDefault();
     const inputVal = deckInput.trim();
+
     if (onStartInlineRoast) {
       onStartInlineRoast(inputVal);
       if (typeof document !== "undefined") {
@@ -43,13 +41,10 @@ export function HeroSection({
           roastEl.scrollIntoView({ behavior: "smooth" });
         }
       }
-      if (inputVal) {
-        toast.success("Ready to roast your pitch deck!", {
-          description: "Evaluating against 1,000+ real partner rejection memos...",
-        });
-      } else {
+      if (!inputVal) {
         toast("Browsing interactive teardown breakdowns", {
-          description: "Inspect the 5 critical slides below or enter your deck URL.",
+          id: "hero-quick-roast",
+          description: "Inspect the 5 critical slides below or paste your startup URL.",
         });
       }
       return;
@@ -57,13 +52,10 @@ export function HeroSection({
 
     if (!inputVal) {
       toast("Paste your deck URL or startup summary to start the roast", {
-        description: "Or click below to browse the 5 interactive slide breakdowns.",
+        id: "hero-quick-roast",
+        description: "Or inspect the 5 interactive slide breakdowns below.",
       });
-      return;
     }
-    toast.success("Ready to roast your pitch deck!", {
-      description: "Evaluating against 1,000+ real partner rejection memos...",
-    });
   };
 
   return (
@@ -87,11 +79,11 @@ export function HeroSection({
           {/* Live activity ticker pill */}
           <motion.div
             className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-white/95 px-4 py-2 text-[12px] font-semibold text-[#171513] shadow-[0_4px_20px_rgba(18,15,11,0.04)] backdrop-blur-md"
-            initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.pillSnap}
           >
-            <Flame className="h-4 w-4 text-[#ff6b3d] animate-pulse" />
+            <Flame className="h-4 w-4 text-[#ff6b3d]" />
             <span className="font-bold text-[#ff6b3d]">Pitch Deck Roaster:</span>
             <span className="text-[#645d54]">
               1,420+ pitch decks grilled this month
@@ -129,31 +121,32 @@ export function HeroSection({
                 <FileText className="h-5 w-5 text-[#8a8276] shrink-0" />
                 <input
                   type="text"
+                  aria-label="Startup URL or pitch summary"
                   value={deckInput}
                   onChange={(e) => setDeckInput(e.target.value)}
-                  placeholder="Paste DocSend, Canva, Drive link or startup URL..."
-                  className="w-full text-xs sm:text-sm text-[#171513] placeholder:text-[#8a8276] bg-transparent outline-none"
+                  placeholder="Paste startup URL, DocSend link, or pitch summary..."
+                  className="w-full min-h-[28px] text-xs sm:text-sm text-[#171513] placeholder:text-[#8a8276] bg-transparent outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-full bg-[#ff6b3d] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all shrink-0 cursor-pointer"
+                className="w-full sm:w-auto min-h-11 inline-flex items-center justify-center gap-2 rounded-xl sm:rounded-full bg-[#ff6b3d] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all shrink-0 cursor-pointer"
               >
                 <span>Get Grilled Free</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
-            <div className="mt-3 flex items-center justify-center gap-4 text-[12px] font-medium text-[#8a8276]">
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[12px] font-medium text-[#8a8276]">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
                 100% Free 1st Deck Roast
               </span>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
                 No Credit Card Required
               </span>
-              <span>•</span>
+              <span aria-hidden="true">•</span>
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
                 Full NDA Protection
@@ -164,7 +157,7 @@ export function HeroSection({
           {/* Trust rail with authentic program marks */}
           <div className="mt-12 sm:mt-16 w-full pt-8 border-t border-[#171513]/[0.06]">
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a8276]">
-              Trained on Partner Rejection Criteria From Top Accelerators & Funds
+              Trained on Partner Rejection Criteria From Top Accelerators &amp; Funds
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-6 sm:gap-10 opacity-75 grayscale hover:grayscale-0 transition-all duration-300">
               {TRUSTED_VENTURE_NAMES.map((fund) => (

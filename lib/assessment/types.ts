@@ -129,6 +129,14 @@ export type ActionItem = {
   detail: string;
 };
 
+export type SlideTeardown = {
+  slideIndex: number;
+  title: string;
+  grade: "strong" | "weak" | "fatal";
+  vcCritique: string;
+  rewritePrompt: string;
+};
+
 export type FundingReadinessReport = {
   rubricVersion: typeof DEMO_RUBRIC_VERSION;
   generatedAt: string;
@@ -162,6 +170,7 @@ export type FundingReadinessReport = {
     summary: string;
     findings: string[];
   };
+  slideTeardowns?: SlideTeardown[];
   actions: ActionItem[];
 };
 

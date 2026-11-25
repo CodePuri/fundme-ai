@@ -1,27 +1,59 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   Flame,
   AlertTriangle,
   CheckCircle2,
   ArrowRight,
-  TrendingUp,
   Sparkles,
   FileText,
-  RotateCcw,
   Zap,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
 import { EMIL_SPRINGS, triggerConfettiBurst } from "./motion-primitives";
-import { type RoastSlide } from "./deck-roaster-data";
 import { SECTOR_ARCHETYPES, type SectorArchetype } from "./deck-roaster-archetypes";
 
 interface DeckRoasterWidgetProps {
   onClaimFreeFiling?: () => void;
   prefilledInput?: string;
+}
+
+type LiveSlideTeardown = {
+  slideIndex: number;
+  title: string;
+  grade: "strong" | "weak" | "fatal";
+  vcCritique: string;
+  rewritePrompt: string;
+};
+
+type LiveBlindSpot = {
+  id: string;
+  title: string;
+  critique: string;
+  severity: string;
+};
+
+type LiveRoastState = {
+  target: string;
+  startupName: string;
+  claimToken: string;
+  shareUrl: string;
+  claimUrl: string;
+  readinessScore: number;
+  verdict: string;
+  fatalBlindSpots: LiveBlindSpot[];
+  slideTeardowns: LiveSlideTeardown[];
+  aiModel: string;
+};
+
+function looksLikeWebsiteOrLink(raw: string): boolean {
+  const trimmed = raw.trim();
+  return /^https?:\/\//i.test(trimmed) || (/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(trimmed) && !trimmed.includes(" "));
 }
 
 export function DeckRoasterWidget({
@@ -32,21 +64,75 @@ export function DeckRoasterWidget({
   const [selectedSector, setSelectedSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [activeSlideId, setActiveSlideId] = useState<string>("problem");
   const [fixedSlides, setFixedSlides] = useState<Record<string, boolean>>({});
-  const [scannedInput, setScannedInput] = useState<string | null>(null);
+  const [scannedTarget, setScannedTarget] = useState<string>("");
+  const [liveRoast, setLiveRoast] = useState<LiveRoastState | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [activeLiveSlideIndex, setActiveLiveSlideIndex] = useState<number>(0);
+  const lastSubmittedRef = useRef<string>("");
 
-  // Derive scanning pulse when a new prefilledInput arrives from hero
-  const isScanning = Boolean(
-    prefilledInput && prefilledInput.trim() && scannedInput !== prefilledInput
-  );
+  const trimmedPrefill = (prefilledInput || "").trim();
+  const isScanning = Boolean(trimmedPrefill && scannedTarget !== trimmedPrefill);
 
   useEffect(() => {
-    if (prefilledInput && prefilledInput.trim() && scannedInput !== prefilledInput) {
-      const timer = setTimeout(() => {
-        setScannedInput(prefilledInput);
-      }, 1200);
-      return () => clearTimeout(timer);
-    }
-  }, [prefilledInput, scannedInput]);
+    const trimmed = (prefilledInput || "").trim();
+    if (!trimmed || lastSubmittedRef.current === trimmed) return;
+    lastSubmittedRef.current = trimmed;
+
+    let cancelled = false;
+
+    const payload = looksLikeWebsiteOrLink(trimmed)
+      ? { websiteUrl: trimmed, sector: selectedSector }
+      : { startupSummary: trimmed, sector: selectedSector };
+
+    const roastPromise = fetch("/api/roast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }).then(async (res) => {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Could not analyze that startup link.");
+      }
+      return data;
+    });
+
+    toast.promise(roastPromise, {
+      id: "inline-deck-roast",
+      loading: "Auditing website and pitch narrative...",
+      success: (data) => `Roast ready: ${data.readinessScore}/100 (${data.verdict})`,
+      error: (err) => (err instanceof Error ? err.message : "Could not analyze that startup link."),
+    });
+
+    roastPromise
+      .then((data) => {
+        if (cancelled) return;
+        setLiveError(null);
+        setLiveRoast({
+          target: data.target || trimmed,
+          startupName: data.startupName || trimmed,
+          claimToken: data.claimToken,
+          shareUrl: data.shareUrl,
+          claimUrl: data.claimUrl,
+          readinessScore: data.readinessScore,
+          verdict: data.verdict,
+          fatalBlindSpots: Array.isArray(data.fatalBlindSpots) ? data.fatalBlindSpots : [],
+          slideTeardowns: Array.isArray(data.slideTeardowns) ? data.slideTeardowns : [],
+          aiModel: data.aiModel || "deterministic-baseline",
+        });
+        setActiveLiveSlideIndex(0);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLiveError(err instanceof Error ? err.message : "Unable to roast that input.");
+      })
+      .finally(() => {
+        if (!cancelled) setScannedTarget(trimmed);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [prefilledInput, selectedSector]);
 
   const currentArchetype =
     SECTOR_ARCHETYPES.find((a) => a.id === selectedSector) ?? SECTOR_ARCHETYPES[0];
@@ -54,18 +140,21 @@ export function DeckRoasterWidget({
   const activeSlide =
     activeSlides.find((s) => s.id === activeSlideId) ?? activeSlides[0];
 
-  // Calculate dynamic readiness score based on fixed slides
   const baseScore = 44;
   const fixedBonus = Object.entries(fixedSlides).reduce((sum, [id, isFixed]) => {
     if (!isFixed) return sum;
     const slide = activeSlides.find((s) => s.id === id);
     return sum + (slide ? slide.scoreBonus : 0);
   }, 0);
-  const currentScore = Math.min(100, baseScore + fixedBonus);
+  const simulatedScore = Math.min(100, baseScore + fixedBonus);
+  const currentScore = liveRoast ? liveRoast.readinessScore : simulatedScore;
+  const appliedFixCount = Object.values(fixedSlides).filter(Boolean).length;
+  const remainingBlindspots = Math.max(0, activeSlides.length - appliedFixCount);
 
   const handleSectorChange = (sectorId: SectorArchetype["id"]) => {
     setSelectedSector(sectorId);
     setFixedSlides({});
+    setLiveRoast(null);
     const arch = SECTOR_ARCHETYPES.find((a) => a.id === sectorId);
     if (arch) {
       setActiveSlideId(arch.slides[0].id);
@@ -96,6 +185,8 @@ export function DeckRoasterWidget({
     }
   };
 
+  const activeLiveSlide = liveRoast?.slideTeardowns[activeLiveSlideIndex] ?? null;
+
   return (
     <section id="roast" className="py-20 sm:py-28 bg-[#fcfaf7] border-t border-[#171513]/[0.06]">
       <div className="mx-auto max-w-[1240px] px-4 sm:px-6">
@@ -103,19 +194,19 @@ export function DeckRoasterWidget({
         <div className="mx-auto max-w-3xl text-center mb-10 sm:mb-14">
           <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6b3d]/20 bg-[#ff6b3d]/[0.08] px-3.5 py-1 text-xs font-bold text-[#ff6b3d] mb-4">
             <Flame className="h-3.5 w-3.5" />
-            <span>Interactive Teardown Simulator</span>
+            <span>{liveRoast ? "Live Partner Teardown" : "Interactive Teardown Benchmark"}</span>
           </div>
           <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513] leading-tight">
             See what VCs think in the first 60 seconds.
           </h2>
           <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            Every day, good startups get rejected because their deck triggers fatal investor red flags. Click through the 5 critical slides below to see the brutal roast vs. the fix that gets term sheets.
+            Every day, good startups get rejected because their deck triggers fatal investor red flags. Click through the 5 critical slides below or upload your PDF deck for a live slide-by-slide teardown.
           </p>
         </div>
 
         {/* Prefilled input banner if founder submitted from hero */}
         {prefilledInput && prefilledInput.trim() && (
-          <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#ff6b3d]/30 p-4 shadow-sm flex items-center justify-between gap-4">
+          <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#ff6b3d]/30 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff6b3d]/10 text-[#ff6b3d] shrink-0">
                 <FileText className="h-5 w-5" />
@@ -133,21 +224,26 @@ export function DeckRoasterWidget({
               {isScanning ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3 py-1 text-xs font-bold text-[#ff6b3d]">
                   <Sparkles className="h-3.5 w-3.5 animate-spin" />
-                  <span>Scanning Deck...</span>
+                  <span>Analyzing...</span>
+                </span>
+              ) : liveError ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e84b3c]/10 px-3 py-1 text-xs font-bold text-[#e84b3c]">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <span>Needs PDF Upload</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#107e3e]/10 px-3 py-1 text-xs font-bold text-[#107e3e]">
                   <CheckCircle2 className="h-3.5 w-3.5" />
-                  <span>Teardown Ready</span>
+                  <span>Live Teardown Ready</span>
                 </span>
               )}
             </div>
           </div>
         )}
 
-        {/* Main Grid: Slide Picker & Teardown Card + Live Score Dial */}
+        {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column (8 cols): Slide Navigator & Interactive Card */}
+          {/* Left Column (8 cols) */}
           <div className="lg:col-span-8 space-y-6">
             {/* Sector Archetype Segmented Control */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white border border-[#171513]/[0.08] shadow-2xs">
@@ -156,13 +252,13 @@ export function DeckRoasterWidget({
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {SECTOR_ARCHETYPES.map((arch) => {
-                  const isSelected = selectedSector === arch.id;
+                  const isSelected = selectedSector === arch.id && !liveRoast;
                   return (
                     <button
                       key={arch.id}
                       type="button"
                       onClick={() => handleSectorChange(arch.id)}
-                      className={`relative px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`relative min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                         isSelected
                           ? "bg-[#171513] text-white shadow-xs"
                           : "text-[#645d54] hover:text-[#171513] hover:bg-[#171513]/[0.04]"
@@ -175,147 +271,230 @@ export function DeckRoasterWidget({
               </div>
             </div>
 
-            {/* Slide Navigation Tabs */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-              {activeSlides.map((slide) => {
-                const isActive = slide.id === activeSlideId;
-                const isFixed = !!fixedSlides[slide.id];
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    onClick={() => setActiveSlideId(slide.id)}
-                    className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                      isActive
-                        ? "bg-[#171513] text-white shadow-sm"
-                        : "bg-white text-[#645d54] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
-                    }`}
-                  >
-                    <span>Slide {slide.slideNumber}: {slide.title}</span>
-                    {isFixed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
-                    ) : (
-                      <span className="h-2 w-2 rounded-full bg-[#ff6b3d]" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Teardown Card */}
-            <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)]">
-              {/* Header inside card */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#171513]/[0.08]">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-xs font-bold text-[#ff6b3d]">
-                    #{activeSlide.slideNumber}
-                  </span>
-                  <div>
-                    <h3 className="text-base sm:text-lg font-bold text-[#171513]">
-                      {activeSlide.title}
-                    </h3>
-                    <p className="text-xs text-[#8a8276] font-medium">
-                      Category: {activeSlide.category} • {currentArchetype.name}
-                    </p>
-                  </div>
+            {liveRoast && activeLiveSlide ? (
+              <>
+                {/* Live Slide Tabs */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                  {liveRoast.slideTeardowns.map((slide, idx) => {
+                    const isActive = idx === activeLiveSlideIndex;
+                    return (
+                      <button
+                        key={`${slide.slideIndex}-${idx}`}
+                        type="button"
+                        onClick={() => setActiveLiveSlideIndex(idx)}
+                        className={`relative min-h-11 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                          isActive
+                            ? "bg-[#171513] text-white shadow-sm"
+                            : "bg-white text-[#645d54] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
+                        }`}
+                      >
+                        <span>Slide {slide.slideIndex}: {slide.title}</span>
+                        <span
+                          className={`h-2 w-2 rounded-full ${
+                            slide.grade === "strong"
+                              ? "bg-[#107e3e]"
+                              : slide.grade === "fatal"
+                                ? "bg-[#e84b3c]"
+                                : "bg-[#ff6b3d]"
+                          }`}
+                        />
+                      </button>
+                    );
+                  })}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#e84b3c]/10 px-2.5 py-1 text-[11px] font-bold text-[#e84b3c]">
-                    <AlertTriangle className="h-3 w-3" />
-                    {activeSlide.redFlagCount} Red Flags
-                  </span>
-                </div>
-              </div>
+                {/* Live Teardown Card */}
+                <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#171513]/[0.08]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-xs font-bold text-[#ff6b3d]">
+                        #{activeLiveSlide.slideIndex}
+                      </span>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-[#171513]">
+                          {activeLiveSlide.title}
+                        </h3>
+                        <p className="text-xs text-[#8a8276] font-medium">
+                          {liveRoast.startupName} • Model: {liveRoast.aiModel}
+                        </p>
+                      </div>
+                    </div>
 
-              {/* Scanning status banner */}
-              {isScanning && (
-                <div className="mt-4 rounded-xl bg-gradient-to-r from-[#ff6b3d]/10 via-[#ff6b3d]/20 to-[#ff6b3d]/10 border border-[#ff6b3d]/20 p-3 text-center animate-pulse">
-                  <span className="text-xs font-bold text-[#ff6b3d] flex items-center justify-center gap-2">
-                    <Sparkles className="h-3.5 w-3.5 animate-spin" />
-                    Analyzing pitch deck narrative against partner evaluation rubric...
-                  </span>
-                </div>
-              )}
-
-              {/* Founder Pitch vs Partner Roast Section */}
-              <div className="mt-6 space-y-6">
-                {/* 1. Founder Pitch */}
-                <div className="rounded-2xl bg-[#fcfaf7] border border-[#171513]/[0.06] p-5">
-                  <div className="flex items-center justify-between text-xs font-bold text-[#8a8276] mb-2 uppercase tracking-wider">
-                    <span>What You Wrote in the Deck</span>
-                    <span className="text-[#e84b3c]">Wishful Thinking</span>
-                  </div>
-                  <p className="text-sm sm:text-base font-semibold text-[#171513] italic">
-                    &ldquo;{activeSlide.founderClaim}&rdquo;
-                  </p>
-                </div>
-
-                {/* 2. Unfiltered VC Partner Roast */}
-                <div className="rounded-2xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-5">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#ff6b3d] mb-2 uppercase tracking-wider">
-                    <Flame className="h-4 w-4" />
-                    <span>What VCs Say Behind Closed Doors</span>
-                  </div>
-                  <p className="text-sm sm:text-base text-[#171513] leading-relaxed">
-                    {activeSlide.partnerRoast}
-                  </p>
-                </div>
-
-                {/* 3. The High-Conviction Fix */}
-                <div className="rounded-2xl bg-[#f5fff7] border border-[#107e3e]/20 p-5">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-[#107e3e] mb-2 uppercase tracking-wider">
-                    <span className="flex items-center gap-1.5">
-                      <CheckCircle2 className="h-4 w-4" />
-                      The Fix That Gets Term Sheets
-                    </span>
-                    <span>+{activeSlide.scoreBonus}% Score</span>
-                  </div>
-                  <p className="text-sm sm:text-base text-[#171513] leading-relaxed font-medium">
-                    {activeSlide.highConvictionFix}
-                  </p>
-
-                  <div className="mt-4 pt-3 border-t border-[#107e3e]/15 flex items-center justify-between">
-                    <span className="text-xs text-[#645d54]">
-                      {fixedSlides[activeSlide.id]
-                        ? "Fix currently applied in simulation"
-                        : "Test how this fix elevates your score"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleFix(activeSlide.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                        fixedSlides[activeSlide.id]
-                          ? "bg-[#107e3e] text-white shadow-xs"
-                          : "bg-white text-[#107e3e] border border-[#107e3e]/30 hover:bg-[#107e3e]/10"
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${
+                        activeLiveSlide.grade === "strong"
+                          ? "bg-[#107e3e]/10 text-[#107e3e]"
+                          : activeLiveSlide.grade === "fatal"
+                            ? "bg-[#e84b3c]/10 text-[#e84b3c]"
+                            : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
                       }`}
                     >
-                      {fixedSlides[activeSlide.id] ? (
-                        <>
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Applied (+{activeSlide.scoreBonus} pts)</span>
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="h-3.5 w-3.5" />
-                          <span>Apply Fix (+{activeSlide.scoreBonus} pts)</span>
-                        </>
-                      )}
-                    </button>
+                      {activeLiveSlide.grade}
+                    </span>
+                  </div>
+
+                  <div className="mt-6 space-y-5">
+                    <div className="rounded-2xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#ff6b3d] mb-2 uppercase tracking-wider">
+                        <Flame className="h-4 w-4" />
+                        <span>Partner Critique</span>
+                      </div>
+                      <p className="text-sm sm:text-base text-[#171513] leading-relaxed">
+                        {activeLiveSlide.vcCritique}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#f5fff7] border border-[#107e3e]/20 p-5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#107e3e] mb-2 uppercase tracking-wider">
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>Recommended Fix</span>
+                      </div>
+                      <p className="text-sm sm:text-base text-[#171513] leading-relaxed font-medium">
+                        {activeLiveSlide.rewritePrompt}
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </>
+            ) : (
+              <>
+                {/* Slide Navigation Tabs */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                  {activeSlides.map((slide) => {
+                    const isActive = slide.id === activeSlideId;
+                    const isFixed = !!fixedSlides[slide.id];
+                    return (
+                      <button
+                        key={slide.id}
+                        type="button"
+                        onClick={() => setActiveSlideId(slide.id)}
+                        className={`relative min-h-11 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shrink-0 cursor-pointer ${
+                          isActive
+                            ? "bg-[#171513] text-white shadow-sm"
+                            : "bg-white text-[#645d54] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
+                        }`}
+                      >
+                        <span>Slide {slide.slideNumber}: {slide.title}</span>
+                        {isFixed ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
+                        ) : (
+                          <span className="h-2 w-2 rounded-full bg-[#ff6b3d]" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Benchmark Teardown Card */}
+                <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#171513]/[0.08]">
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-xs font-bold text-[#ff6b3d]">
+                        #{activeSlide.slideNumber}
+                      </span>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-[#171513]">
+                          {activeSlide.title}
+                        </h3>
+                        <p className="text-xs text-[#8a8276] font-medium">
+                          Category: {activeSlide.category} • {currentArchetype.name}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#e84b3c]/10 px-2.5 py-1 text-[11px] font-bold text-[#e84b3c]">
+                        <AlertTriangle className="h-3 w-3" />
+                        {activeSlide.redFlagCount} Red Flags
+                      </span>
+                    </div>
+                  </div>
+
+                  {isScanning && (
+                    <div className="mt-4 rounded-xl bg-[#ff6b3d]/10 border border-[#ff6b3d]/20 p-3 text-center">
+                      <span className="text-xs font-bold text-[#ff6b3d] flex items-center justify-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 animate-spin" />
+                        Analyzing pitch narrative against partner evaluation rubric...
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-6 space-y-6">
+                    <div className="rounded-2xl bg-[#fcfaf7] border border-[#171513]/[0.06] p-5">
+                      <div className="flex items-center justify-between text-xs font-bold text-[#8a8276] mb-2 uppercase tracking-wider">
+                        <span>What You Wrote in the Deck</span>
+                        <span className="text-[#e84b3c]">Wishful Thinking</span>
+                      </div>
+                      <p className="text-sm sm:text-base font-semibold text-[#171513] italic">
+                        &ldquo;{activeSlide.founderClaim}&rdquo;
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#ff6b3d] mb-2 uppercase tracking-wider">
+                        <Flame className="h-4 w-4" />
+                        <span>What VCs Say Behind Closed Doors</span>
+                      </div>
+                      <p className="text-sm sm:text-base text-[#171513] leading-relaxed">
+                        {activeSlide.partnerRoast}
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl bg-[#f5fff7] border border-[#107e3e]/20 p-5">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#107e3e] mb-2 uppercase tracking-wider">
+                        <span className="flex items-center gap-1.5">
+                          <CheckCircle2 className="h-4 w-4" />
+                          The Fix That Gets Term Sheets
+                        </span>
+                        <span>+{activeSlide.scoreBonus}% Score</span>
+                      </div>
+                      <p className="text-sm sm:text-base text-[#171513] leading-relaxed font-medium">
+                        {activeSlide.highConvictionFix}
+                      </p>
+
+                      <div className="mt-4 pt-3 border-t border-[#107e3e]/15 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-[#645d54]">
+                          {fixedSlides[activeSlide.id]
+                            ? "Fix currently applied in simulation"
+                            : "Test how this fix elevates your score"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => toggleFix(activeSlide.id)}
+                          className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                            fixedSlides[activeSlide.id]
+                              ? "bg-[#107e3e] text-white shadow-xs"
+                              : "bg-white text-[#107e3e] border border-[#107e3e]/30 hover:bg-[#107e3e]/10"
+                          }`}
+                        >
+                          {fixedSlides[activeSlide.id] ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <span>Applied (+{activeSlide.scoreBonus} pts)</span>
+                            </>
+                          ) : (
+                            <>
+                              <Zap className="h-3.5 w-3.5" />
+                              <span>Apply Fix (+{activeSlide.scoreBonus} pts)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
           {/* Right Column (4 cols): Dynamic Partner Readiness Dial & Direct Action */}
           <div className="lg:col-span-4 space-y-6">
             <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-7 shadow-[0_16px_40px_rgba(18,15,11,0.06)] text-center">
               <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a8276] block mb-2">
-                Simulated Partner Score
+                {liveRoast ? "Live Partner Score" : "Benchmark Partner Score"}
               </span>
               <h4 className="text-xl font-extrabold text-[#171513]">
-                Partner Memo Readiness
+                {liveRoast ? liveRoast.verdict : "Partner Memo Readiness"}
               </h4>
 
               {/* Radial Gauge */}
@@ -363,7 +542,12 @@ export function DeckRoasterWidget({
 
               {/* Status Badge */}
               <div className="mb-6">
-                {currentScore >= 80 ? (
+                {liveRoast ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3.5 py-1 text-xs font-bold text-[#ff6b3d]">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>{liveRoast.fatalBlindSpots.length} Gaps Identified</span>
+                  </div>
+                ) : currentScore >= 80 ? (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-[#107e3e]/10 px-3.5 py-1 text-xs font-bold text-[#107e3e]">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     <span>Partner Meeting Ready</span>
@@ -371,26 +555,60 @@ export function DeckRoasterWidget({
                 ) : (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3.5 py-1 text-xs font-bold text-[#ff6b3d]">
                     <AlertTriangle className="h-3.5 w-3.5" />
-                    <span>{5 - Object.keys(fixedSlides).length} Critical Blindspots Remain</span>
+                    <span>{remainingBlindspots} Critical Blindspots Remain</span>
                   </div>
                 )}
               </div>
 
-              <p className="text-xs text-[#645d54] leading-relaxed mb-6">
-                {currentScore >= 80
-                  ? "Your narrative meets the institutional bar. Investors pass the memo to investment committee."
-                  : "Decks scoring under 75 get passed on within 2 minutes. Fix the red flags to unlock partner intros."}
-              </p>
+              {liveRoast ? (
+                <div className="space-y-3 text-left mb-6">
+                  {liveRoast.fatalBlindSpots.slice(0, 3).map((spot) => (
+                    <div
+                      key={spot.id}
+                      className="rounded-xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-3 text-xs text-[#171513]"
+                    >
+                      <strong className="block text-[#e84b3c] mb-0.5">{spot.title}</strong>
+                      <span className="text-[#645d54]">{spot.critique}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[#645d54] leading-relaxed mb-6">
+                  {currentScore >= 80
+                    ? "Your narrative meets the institutional bar. Investors pass the memo to investment committee."
+                    : "Decks scoring under 75 get passed on within 2 minutes. Fix the red flags to unlock partner intros."}
+                </p>
+              )}
 
               {/* Primary CTA */}
-              <button
-                type="button"
-                onClick={onClaimFreeFiling}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
-              >
-                <span>Get Your Entire Deck Grilled Free</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              {liveRoast?.claimToken ? (
+                <div className="space-y-2.5">
+                  <Link
+                    href={liveRoast.claimUrl}
+                    className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all"
+                  >
+                    <span>Claim Full Report &amp; Matches</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={onClaimFreeFiling}
+                    className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl border border-[#171513]/[0.15] bg-white px-4 py-2.5 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all cursor-pointer"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload PDF Deck for Slide Roast</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onClaimFreeFiling}
+                  className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                >
+                  <span>Upload PDF &amp; Grill Entire Deck</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
 
               <span className="block mt-3 text-[11px] text-[#8a8276]">
                 100% Free • No credit card required • NDA protected

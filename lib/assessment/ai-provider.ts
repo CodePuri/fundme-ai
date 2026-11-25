@@ -1,5 +1,5 @@
 import type { StructuredEvidenceRecord } from "./evidence-model";
-import type { ActionItem, DimensionId, Finding, FundingReadinessReport } from "./types";
+import type { ActionItem, DimensionId, Finding, FundingReadinessReport, SlideTeardown } from "./types";
 
 export type AiSynthesisResult = {
   provider: "gemini" | "groq" | "none";
@@ -28,6 +28,7 @@ export type AiStructuredOutput = {
   };
   deckReviewSummary?: string;
   deckFindings?: string[];
+  slideTeardowns?: SlideTeardown[];
   dimensionExplanations?: Partial<Record<DimensionId, string>>;
   synthesizedFindings?: Array<{
     id: string;
@@ -112,6 +113,11 @@ function buildUserPrompt(evidence: StructuredEvidenceRecord, report: FundingRead
         filename: evidence.pitchDeck.filename,
         pageCount: evidence.pitchDeck.pageCount,
         detectedSections: evidence.pitchDeck.detectedSections,
+        slides: evidence.pitchDeck.slideSummaries.slice(0, 12).map((slide) => ({
+          slideIndex: slide.slideIndex,
+          title: slide.title,
+          content: slide.content.slice(0, 700),
+        })),
         slidesSnippet: evidence.pitchDeck.extractedSnippet.slice(0, 2000),
       },
       questionAnswers: evidence.answers,
@@ -144,6 +150,15 @@ function buildUserPrompt(evidence: StructuredEvidenceRecord, report: FundingRead
       },
       deckReviewSummary: "Concise summary of pitch deck structure, strengths, and missing slides",
       deckFindings: ["Specific bullet point observation from the deck", "Another deck finding"],
+      slideTeardowns: [
+        {
+          slideIndex: 1,
+          title: "Slide title",
+          grade: "strong | weak | fatal",
+          vcCritique: "Specific partner critique citing exact slide claims or missing proof",
+          rewritePrompt: "Actionable rewrite instruction with concrete numbers and customer wedge",
+        },
+      ],
       dimensionExplanations: {
         "founder-credibility": "Tailored 1-2 sentence evidence explanation",
         "founder-market-fit": "Tailored 1-2 sentence evidence explanation",
@@ -330,6 +345,7 @@ export async function synthesizeAssessmentWithAi(
             ? structuredOutput.deckFindings
             : deterministicReport.deckReview.findings,
       },
+      slideTeardowns: normalizeSlideTeardowns(structuredOutput.slideTeardowns),
       dimensions: deterministicReport.dimensions.map((dim) => {
         const tailoredExplanation = structuredOutput.dimensionExplanations?.[dim.id];
         return {
@@ -424,6 +440,140 @@ function mergeFindings(
     seen.add(f.id);
     return true;
   });
+}
+
+function normalizeSlideTeardowns(
+  raw?: AiStructuredOutput["slideTeardowns"],
+): SlideTeardown[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const cleaned = raw
+    .filter((item) => item && typeof item.title === "string" && typeof item.vcCritique === "string")
+    .slice(0, 12)
+    .map((item, idx) => {
+      const gradeRaw = String(item.grade || "").toLowerCase().trim();
+      const grade: SlideTeardown["grade"] =
+        gradeRaw === "strong" ? "strong" : gradeRaw === "fatal" ? "fatal" : "weak";
+      return {
+        slideIndex:
+          typeof item.slideIndex === "number" && Number.isFinite(item.slideIndex) && item.slideIndex > 0
+            ? Math.round(item.slideIndex)
+            : idx + 1,
+        title: item.title.trim().slice(0, 100),
+        grade,
+        vcCritique: item.vcCritique.trim().slice(0, 600),
+        rewritePrompt: typeof item.rewritePrompt === "string" ? item.rewritePrompt.trim().slice(0, 600) : "",
+      };
+    });
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+export type YcBenchmarkInput = {
+  answer: string;
+  promptQuestion?: string;
+  benchmarkCompany?: string;
+  winningAnswer?: string;
+};
+
+export type YcBenchmarkEvaluation = {
+  score: number;
+  verdict: string;
+  critique: string;
+  suggestedFix: string;
+  aiMetadata: AiSynthesisResult;
+};
+
+function evaluateYcBenchmarkDeterministic(input: YcBenchmarkInput): Omit<YcBenchmarkEvaluation, "aiMetadata"> {
+  const answer = input.answer.trim();
+  const lower = answer.toLowerCase();
+  const buzzwords = ["all-in-one", "ai-powered", "disrupting", "revolutionary", "leverage", "synergy", "game changer", "next-gen"]
+    .filter((word) => lower.includes(word));
+  const hasNumbers = /\d/.test(answer);
+  const hasCustomerOrMetric = /\b(mrr|arr|revenue|users?|customers?|pilots?|retention|margin|weeks?|days?|hours?|\%|\$|₹)\b/i.test(answer);
+
+  let score = 46;
+  if (answer.length >= 60) score += 12;
+  if (answer.length >= 120) score += 8;
+  if (hasNumbers) score += 16;
+  if (hasCustomerOrMetric) score += 12;
+  score -= buzzwords.length * 9;
+  score = Math.max(20, Math.min(95, score));
+
+  const verdict =
+    score >= 78 ? "High Conviction Standard" : score >= 58 ? "Needs Stronger Proof" : "Needs Narrative Grip";
+  const critique = buzzwords.length > 0
+    ? `Cut generic buzzwords (${buzzwords.join(", ")})—partners reject category slogans when the buyer workflow and proof aren't named.`
+    : hasNumbers
+      ? "Concrete quantities help partners parse the wedge fast. Tighten who the buyer is and what changed after deployment."
+      : "No numbers or customer proof appear in this draft yet. Partners need concrete volume, speed, or revenue evidence.";
+  const suggestedFix = input.winningAnswer
+    ? `Anchor in one specific customer, manual bottleneck, and verified metric (similar to ${input.benchmarkCompany || "top applications"}): state who pays, what manual step disappears, and the measured delta.`
+    : "State the exact user, the broken workflow, and one verifiable metric: 'We automate X for Y teams, cutting turnaround from 4 days to 15 minutes across N paid accounts.'";
+
+  return { score, verdict, critique, suggestedFix };
+}
+
+export async function evaluateYcBenchmarkWithAi(input: YcBenchmarkInput): Promise<YcBenchmarkEvaluation> {
+  const startTime = Date.now();
+  const config = getAiConfig();
+  const fallback = evaluateYcBenchmarkDeterministic(input);
+
+  if (!config.provider || !config.apiKey) {
+    return {
+      ...fallback,
+      aiMetadata: {
+        provider: "none",
+        model: "deterministic-baseline",
+        synthesizedAt: new Date().toISOString(),
+        latencyMs: 0,
+        status: "disabled",
+      },
+    };
+  }
+
+  try {
+    const systemPrompt = `You are a blunt Y Combinator & Tier-1 Seed Admissions Partner.
+Evaluate the founder's draft application answer strictly on specificity, concrete proof, absence of fluff/buzzwords, and clarity.
+Return ONLY valid JSON: { "score": number (0-100), "verdict": string, "critique": string, "suggestedFix": string }.`;
+    const userPrompt = JSON.stringify({
+      promptQuestion: input.promptQuestion || "What is your company making and why is it compelling?",
+      benchmarkCompany: input.benchmarkCompany || "YC Batch Winner",
+      winningExample: (input.winningAnswer || "").slice(0, 800),
+      founderDraftAnswer: input.answer.slice(0, 1500),
+    });
+    const signal = AbortSignal.timeout(10_000);
+    const raw = (config.provider === "gemini"
+      ? await callGeminiApi(config.apiKey, config.model, systemPrompt, userPrompt, signal)
+      : await callGroqApi(config.apiKey, config.model, systemPrompt, userPrompt, signal)) as unknown as Record<string, unknown>;
+
+    const scoreNum = typeof raw?.score === "number" && Number.isFinite(raw.score)
+      ? Math.max(15, Math.min(98, Math.round(raw.score)))
+      : fallback.score;
+    return {
+      score: scoreNum,
+      verdict: typeof raw?.verdict === "string" && raw.verdict.trim() ? raw.verdict.trim().slice(0, 80) : fallback.verdict,
+      critique: typeof raw?.critique === "string" && raw.critique.trim() ? raw.critique.trim().slice(0, 500) : fallback.critique,
+      suggestedFix: typeof raw?.suggestedFix === "string" && raw.suggestedFix.trim() ? raw.suggestedFix.trim().slice(0, 500) : fallback.suggestedFix,
+      aiMetadata: {
+        provider: config.provider,
+        model: config.model,
+        synthesizedAt: new Date().toISOString(),
+        latencyMs: Date.now() - startTime,
+        status: "success",
+      },
+    };
+  } catch (err) {
+    return {
+      ...fallback,
+      aiMetadata: {
+        provider: config.provider,
+        model: config.model,
+        synthesizedAt: new Date().toISOString(),
+        latencyMs: Date.now() - startTime,
+        status: "degraded",
+        error: err instanceof Error ? err.message : "Benchmark evaluation failed.",
+      },
+    };
+  }
 }
 
 function mergeActions(
