@@ -1,6 +1,6 @@
 import { json, type DatabaseExecutor } from "./server.ts";
 
-export function billingRepository({ scalar }: DatabaseExecutor) {
+export function billingRepository({ scalar, rows }: DatabaseExecutor) {
   return {
     advance_fundme_reconciliation(p: { p_intent: string | null; p_previous: string | null; p_next: string | null }) {
       return scalar<void>("advance_fundme_reconciliation",
@@ -55,6 +55,15 @@ export function billingRepository({ scalar }: DatabaseExecutor) {
       return scalar<boolean>("lease_fundme_cancellation",
         "SELECT public.lease_fundme_cancellation($1::uuid, $2::uuid) AS value",
         [p.p_intent, p.p_attempt]);
+    },
+    list_due_fundme_subscription_intents(p_limit = 50) {
+      const limit = Number.isInteger(p_limit) && p_limit > 0 ? Math.min(p_limit, 200) : 50;
+      return rows<Record<string, unknown>>("list_due_fundme_subscription_intents",
+        `SELECT * FROM public.fundme_subscription_intents
+         WHERE status NOT IN ('checkout_rejected', 'cancelled', 'completed', 'expired')
+         ORDER BY reconcile_after IS NOT NULL DESC, created_at ASC
+         LIMIT $1::integer`,
+        [limit]);
     },
     list_fundme_cancellation_exceptions() {
       return scalar<unknown>("list_fundme_cancellation_exceptions",

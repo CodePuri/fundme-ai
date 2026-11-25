@@ -1,5 +1,17 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 
-const config = [...nextVitals];
+const config = [
+  {
+    ignores: [
+      ".next/**",
+      ".codex/**",
+      ".superpowers/**",
+      "docs/audits/**",
+      "node_modules/**",
+      "playwright-report/**",
+    ],
+  },
+  ...nextVitals,
+];
 
 export default config;

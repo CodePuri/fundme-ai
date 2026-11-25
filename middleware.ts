@@ -12,9 +12,7 @@ const hasClerkKeys = Boolean(
   process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && process.env.CLERK_SECRET_KEY
 );
 
-const isApplicationPage = createRouteMatcher([
-  "/app/applications", "/app/applications/(.*)", "/app/tracker", "/app/workspace/(.*)", "/app/matches", "/app/startup-profile",
-]);
+const isProtectedAppRoute = createRouteMatcher(["/app", "/app/(.*)"]);
 
 const clerkRoutes = hasClerkKeys
   ? clerkMiddleware(async (auth, req) => {
@@ -29,8 +27,8 @@ export default async function middleware(request: NextRequest, event: NextFetchE
   if (hasClerkKeys && clerkRoutes) {
     const clerkRes = await clerkRoutes(request, event);
     response = clerkRes || NextResponse.next();
-  } else if (isApplicationPage(request)) {
-    response = new NextResponse("Application tracking is temporarily unavailable.", {
+  } else if (isProtectedAppRoute(request) && request.nextUrl.pathname !== "/app/preview") {
+    response = new NextResponse("Workspace access requires authentication configuration.", {
       status: 503,
       headers: { "Cache-Control": "private, no-store" },
     });

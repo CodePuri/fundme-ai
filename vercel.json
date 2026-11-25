@@ -2,13 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "cx/fundme-concierge-launch": false
+      "cx/fundme-concierge-launch": true
     }
   },
   "crons": [
     {
       "path": "/api/cron/email",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/billing",
+      "schedule": "0 5 * * *"
     }
   ]
 }

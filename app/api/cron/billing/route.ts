@@ -24,16 +24,14 @@ export async function GET(request: Request) {
   try {
     const db = getDatabase();
     // Query active or pending subscription intents that are due for reconciliation
-    const result = await db.query(
-      `SELECT * FROM public.fundme_subscription_intents
-       WHERE status NOT IN ('checkout_rejected', 'cancelled', 'completed', 'expired')
-         AND (reconcile_after IS NULL OR reconcile_after <= now())
-       ORDER BY created_at ASC
-       LIMIT 50`
-    );
+    const result = await db.list_due_fundme_subscription_intents(50);
+    if (result.error) {
+      console.error("Failed to list due subscription intents", result.error.code);
+      return applicationJson({ error: "Billing reconciliation failed." }, 503);
+    }
 
     let reconciledCount = 0;
-    const rows = result?.data || [];
+    const rows = result.data || [];
 
     for (const row of rows) {
       const intent = subscriptionIntent(row);

@@ -60,7 +60,7 @@ export default function SettingsPage() {
             <PanelHeader className="block">
               <div className="flex items-center justify-between">
                 <PanelTitle>Connected Accounts</PanelTitle>
-                <Badge tone="gray">Self-Serve V1</Badge>
+                <Badge tone="neutral">Self-Serve V1</Badge>
               </div>
               <PanelDescription>Third-party integrations and verified submission pathways.</PanelDescription>
             </PanelHeader>

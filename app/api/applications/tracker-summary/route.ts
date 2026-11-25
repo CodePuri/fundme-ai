@@ -19,16 +19,24 @@ export async function GET() {
         const db = getDatabase();
         const userAppsResult = await db.list_funding_applications({ p_owner: userId });
         if (!userAppsResult.error && userAppsResult.data) {
-          const userApps = userAppsResult.data;
+          const userApps = Array.isArray(userAppsResult.data.applications)
+            ? userAppsResult.data.applications
+            : [];
           return NextResponse.json({
             ok: true,
             authenticated: true,
             totalApplications: userApps.length,
             stats: {
-              preFlightPassed: userApps.filter((a: any) => a.status === "ready_to_file" || a.status === "in_review").length,
-              docketsGenerated: userApps.filter((a: any) => a.status === "submitted" || a.status === "delivery_verified").length,
-              awaitingReview: userApps.filter((a: any) => a.status === "in_review").length,
-              repliesReceived: userApps.filter((a: any) => a.status === "founder_reported").length,
+              preFlightPassed: userApps.filter(
+                (a) => a.status === "draft" || a.status === "founder_action_required",
+              ).length,
+              docketsGenerated: userApps.filter(
+                (a) => a.status === "founder_reported" || a.status === "delivery_verified",
+              ).length,
+              awaitingReview: userApps.filter(
+                (a) => a.status === "founder_action_required" || a.status === "founder_reported",
+              ).length,
+              repliesReceived: userApps.filter((a) => a.status === "delivery_verified").length,
             },
             applications: userApps.slice(0, 10),
           });
@@ -56,9 +64,10 @@ export async function GET() {
         directories: { count: 1, domainAuthorityAvg: 91 },
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to load tracker summary";
     return NextResponse.json(
-      { ok: false, error: err?.message || "Failed to load tracker summary" },
+      { ok: false, error: message },
       { status: 500 }
     );
   }
