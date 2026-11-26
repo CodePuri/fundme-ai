@@ -265,6 +265,23 @@ export async function POST(req: NextRequest) {
       ingestedWeb = await ingestWebsite(normalizedWebsiteUrl);
     }
 
+    const cleanWebText = ingestedWeb?.cleanText?.trim() || "";
+    const isLikelyLoginGate =
+      cleanWebText.length < 40 ||
+      (/(?:docsend\.com|drive\.google\.com|docs\.google\.com|canva\.com|figma\.com|notion\.so)/i.test(normalizedWebsiteUrl) &&
+        cleanWebText.length < 600) ||
+      (cleanWebText.length < 250 && /\b(?:sign in|log in|enable javascript|access denied|verify you are human)\b/i.test(cleanWebText));
+
+    if (normalizedWebsiteUrl && !pitchDeckBuffer && !startupSummary && (!ingestedWeb?.success || isLikelyLoginGate)) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Could not read that URL (DocSend and login-gated pages block crawlers). Upload your PDF deck or paste a summary instead.",
+        },
+        { status: 422 },
+      );
+    }
+
     const effectiveFounderName = founderName || "Founder";
     const effectiveDescription =
       startupSummary ||
@@ -355,8 +372,10 @@ export async function POST(req: NextRequest) {
     const claimToken = randomUUID();
     session.claimToken = claimToken;
 
+    let persisted = false;
+    let persistenceWarning: string | null = null;
     try {
-      await saveAssessmentToDatabase({
+      const saved = await saveAssessmentToDatabase({
         claimToken,
         founderName: effectiveFounderName,
         startupName: evidenceRecord.startup.name,
@@ -364,19 +383,24 @@ export async function POST(req: NextRequest) {
         report: finalReport,
         rawSession: session,
       });
+      persisted = Boolean(saved && (saved.id || saved.claim_token || saved.ok));
+      if (!persisted) {
+        persistenceWarning = "Assessment could not be persisted to database.";
+      }
     } catch {
-      console.warn("Could not persist pending roast assessment to database.");
+      persisted = false;
+      persistenceWarning = "Assessment could not be persisted to database.";
     }
 
     const fatalBlindSpots = buildBlindSpots(finalReport);
     const archetype = SECTOR_ARCHETYPES.find((a) => a.id === sector) ?? SECTOR_ARCHETYPES[0];
-    const shareUrl = `/app/preview?claim_token=${encodeURIComponent(claimToken)}`;
-    const claimUrl = `/sign-up?redirect_url=${encodeURIComponent(shareUrl)}`;
+    const shareUrl = persisted ? `/app/preview?claim_token=${encodeURIComponent(claimToken)}` : null;
+    const claimUrl = shareUrl ? `/sign-up?redirect_url=${encodeURIComponent(shareUrl)}` : null;
 
     let emailDispatched = false;
     if (email && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(email)) {
       const origin = configuredEmailOrigin()?.origin || "https://tryfundme.in";
-      const fullClaimUrl = `${origin}${claimUrl}`;
+      const fullClaimUrl = claimUrl ? `${origin}${claimUrl}` : `${origin}/assessment`;
       const safeStartupName = escapeHtml(evidenceRecord.startup.name);
       const safeTarget = escapeHtml(displayTarget);
       const safeVerdict = escapeHtml(finalReport.verdict);
@@ -435,7 +459,9 @@ Claim your full report & matched investors/grants: ${fullClaimUrl}`;
 
     return NextResponse.json({
       ok: true,
-      claimToken,
+      persisted,
+      ...(persistenceWarning ? { persistenceWarning } : {}),
+      claimToken: persisted ? claimToken : null,
       shareUrl,
       claimUrl,
       target: displayTarget,

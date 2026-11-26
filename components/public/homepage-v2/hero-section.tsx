@@ -125,7 +125,7 @@ export function HeroSection({
                   value={deckInput}
                   onChange={(e) => setDeckInput(e.target.value)}
                   placeholder="Paste startup URL, DocSend link, or pitch summary..."
-                  className="w-full min-h-[28px] text-xs sm:text-sm text-[#171513] placeholder:text-[#8a8276] bg-transparent outline-none"
+                  className="w-full min-h-[28px] text-base sm:text-sm text-[#171513] placeholder:text-[#8a8276] bg-transparent outline-none"
                 />
               </div>
               <button

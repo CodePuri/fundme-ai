@@ -26,7 +26,29 @@ export interface FreeFilingModalProps {
   initialTarget?: string;
 }
 
+type TurnstileApi = {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action?: string;
+      theme?: "light" | "dark" | "auto";
+      callback?: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+};
+
+type WindowWithTurnstile = Window & {
+  turnstile?: TurnstileApi;
+};
+
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
+const TURNSTILE_SCRIPT_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 const STORAGE_DRAFT_KEY = "fundme_deck_roast_draft_v2";
 const STORAGE_ROAST_KEY = "fundme_deck_roast_result_v2";
 
@@ -47,9 +69,11 @@ interface SlideTeardownItem {
 
 interface StagedRoast {
   id: string;
-  claimToken: string;
-  shareUrl: string;
-  claimUrl: string;
+  persisted: boolean;
+  persistenceWarning: string | null;
+  claimToken: string | null;
+  shareUrl: string | null;
+  claimUrl: string | null;
   startupName: string;
   websiteUrl: string;
   email: string;
@@ -79,7 +103,7 @@ function readStoredRoast(): StagedRoast | null {
     const saved = window.localStorage.getItem(STORAGE_ROAST_KEY);
     if (!saved) return null;
     const parsed: StagedRoast = JSON.parse(saved);
-    if (parsed?.id && parsed?.claimToken && typeof parsed?.score === "number") {
+    if (parsed?.id && typeof parsed?.score === "number" && parsed?.verdict) {
       return parsed;
     }
   } catch {
@@ -94,16 +118,87 @@ export function FreeFilingModal({
   initialTarget,
 }: FreeFilingModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
   const [startupName, setStartupName] = useState(() => readStoredDraft().startupName || "");
   const [websiteUrl, setWebsiteUrl] = useState(() => readStoredDraft().websiteUrl || "");
   const [email, setEmail] = useState(() => readStoredDraft().email || "");
   const [sector, setSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [pitchDeckFile, setPitchDeckFile] = useState<File | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string>("");
   const [targetFocus] = useState(initialTarget ?? "pre-seed");
   const [formError, setFormError] = useState<string | null>(null);
   const [roastResult, setRoastResult] = useState<StagedRoast | null>(() => readStoredRoast());
   const [status, setStatus] = useState<"form" | "roasting" | "result">(() => (readStoredRoast() ? "result" : "form"));
   const [copied, setCopied] = useState(false);
+
+  // Mount explicit Cloudflare Turnstile widget when site key is configured
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || !isOpen || status !== "form") return;
+    let cancelled = false;
+
+    const mountWidget = () => {
+      const api = (window as WindowWithTurnstile).turnstile;
+      if (cancelled || !api || !turnstileContainerRef.current) return;
+      if (turnstileWidgetIdRef.current) {
+        try {
+          api.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // Ignore stale widget removal
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+      turnstileWidgetIdRef.current = api.render(turnstileContainerRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: "roast",
+        theme: "light",
+        callback: (token) => setTurnstileToken(token),
+        "expired-callback": () => setTurnstileToken(""),
+        "error-callback": () => setTurnstileToken(""),
+      });
+    };
+
+    if ((window as WindowWithTurnstile).turnstile) {
+      mountWidget();
+    } else {
+      let script = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
+      if (!script) {
+        script = document.createElement("script");
+        script.src = TURNSTILE_SCRIPT_SRC;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", mountWidget);
+      return () => {
+        cancelled = true;
+        script?.removeEventListener("load", mountWidget);
+        const api = (window as WindowWithTurnstile).turnstile;
+        if (turnstileWidgetIdRef.current && api) {
+          try {
+            api.remove(turnstileWidgetIdRef.current);
+          } catch {
+            // Ignore
+          }
+          turnstileWidgetIdRef.current = null;
+        }
+      };
+    }
+
+    return () => {
+      cancelled = true;
+      const api = (window as WindowWithTurnstile).turnstile;
+      if (turnstileWidgetIdRef.current && api) {
+        try {
+          api.remove(turnstileWidgetIdRef.current);
+        } catch {
+          // Ignore
+        }
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, [isOpen, status]);
 
   // Persist draft changes to localStorage
   useEffect(() => {
@@ -174,6 +269,11 @@ export function FreeFilingModal({
         setFormError("Upload a PDF pitch deck or enter your website / deck link.");
         return;
       }
+      if (TURNSTILE_SITE_KEY && !turnstileToken) {
+        setFormError("Please complete the verification check before continuing.");
+        toast.error("Please complete the verification check.", { id: "deck-roast-complete" });
+        return;
+      }
 
       trackPostHogEvent("result_viewed", { source: "hero" });
       setStatus("roasting");
@@ -184,6 +284,7 @@ export function FreeFilingModal({
       formData.append("email", cleanEmail);
       formData.append("sector", sector);
       formData.append("targetFocus", targetFocus);
+      if (turnstileToken) formData.append("turnstileToken", turnstileToken);
       if (pitchDeckFile) {
         formData.append("pitchDeck", pitchDeckFile);
       }
@@ -218,14 +319,17 @@ export function FreeFilingModal({
           timeStyle: "short",
         });
 
-        const claimToken: string = data.claimToken;
-        const shareUrl: string =
-          data.shareUrl || `/app/preview?claim_token=${encodeURIComponent(claimToken)}`;
-        const claimUrl: string =
-          data.claimUrl || `/sign-up?redirect_url=${encodeURIComponent(shareUrl)}`;
+        const persisted = data.persisted !== false;
+        const claimToken: string | null = persisted && typeof data.claimToken === "string" ? data.claimToken : null;
+        const shareUrl: string | null =
+          claimToken ? `/app/preview?claim_token=${encodeURIComponent(claimToken)}` : null;
+        const claimUrl: string | null =
+          shareUrl ? `/sign-up?redirect_url=${encodeURIComponent(shareUrl)}` : null;
 
         const newRoast: StagedRoast = {
-          id: claimToken.slice(0, 8).toUpperCase(),
+          id: claimToken ? claimToken.slice(0, 8).toUpperCase() : "PREVIEW",
+          persisted,
+          persistenceWarning: data.persistenceWarning || null,
           claimToken,
           shareUrl,
           claimUrl,
@@ -253,11 +357,22 @@ export function FreeFilingModal({
         setStatus("result");
         triggerConfettiBurst();
       } catch (err) {
+        if (TURNSTILE_SITE_KEY) {
+          const api = (window as WindowWithTurnstile).turnstile;
+          if (turnstileWidgetIdRef.current && api) {
+            try {
+              api.reset(turnstileWidgetIdRef.current);
+            } catch {
+              // Ignore
+            }
+          }
+          setTurnstileToken("");
+        }
         setFormError(err instanceof Error ? err.message : "Deck roast failed. Please check your inputs and retry.");
         setStatus("form");
       }
     },
-    [startupName, websiteUrl, email, sector, targetFocus, pitchDeckFile],
+    [startupName, websiteUrl, email, sector, targetFocus, pitchDeckFile, turnstileToken],
   );
 
   const handleCopyReport = () => {
@@ -280,6 +395,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
   const handleReset = () => {
     setRoastResult(null);
     setPitchDeckFile(null);
+    setTurnstileToken("");
     setFormError(null);
     setStatus("form");
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -291,6 +407,13 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
       }
     }
   };
+
+  const signUpHref = roastResult?.claimToken
+    ? `/sign-up?redirect_url=${encodeURIComponent(`/app/preview?claim_token=${roastResult.claimToken}`)}`
+    : "/sign-up?redirect_url=%2Fapp%2Fpreview";
+  const previewHref = roastResult?.claimToken
+    ? `/app/preview?claim_token=${encodeURIComponent(roastResult.claimToken)}`
+    : "/assessment";
 
   return (
     <AnimatePresence>
@@ -367,7 +490,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         value={startupName}
                         onChange={(e) => setStartupName(e.target.value)}
                         placeholder="e.g. PayPilot AI"
-                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                       />
                     </div>
 
@@ -378,7 +501,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       <select
                         value={sector}
                         onChange={(e) => setSector(e.target.value as SectorArchetype["id"])}
-                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                       >
                         {SECTOR_ARCHETYPES.map((arch) => (
                           <option key={arch.id} value={arch.id}>
@@ -433,7 +556,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       value={websiteUrl}
                       onChange={(e) => setWebsiteUrl(e.target.value)}
                       placeholder="e.g. https://paypilot.ai or docsend.com/view/xxx"
-                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                     />
                   </div>
 
@@ -447,9 +570,17 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="founder@company.com"
-                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
                     />
                   </div>
+
+                  {TURNSTILE_SITE_KEY && (
+                    <div
+                      ref={turnstileContainerRef}
+                      data-action="turnstile-spin-v1"
+                      className="flex justify-center min-h-[65px]"
+                    />
+                  )}
 
                   <div className="pt-2">
                     <button
@@ -509,6 +640,12 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         </span>
                       </div>
                     </div>
+
+                    {!roastResult.persisted && roastResult.persistenceWarning && (
+                      <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        {roastResult.persistenceWarning} Copy this report now before closing.
+                      </div>
+                    )}
 
                     {roastResult.parsedDeck && (
                       <div className="mb-4 rounded-xl bg-[#f5fff7] border border-[#107e3e]/20 px-3 py-2 text-xs text-[#107e3e] font-medium">
@@ -577,7 +714,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                   {/* Primary & Secondary Claim Handoff CTAs */}
                   <div className="space-y-2.5">
                     <Link
-                      href={`/sign-up?redirect_url=${encodeURIComponent(`/app/preview?claim_token=${roastResult.claimToken}`)}`}
+                      href={signUpHref}
                       onClick={onClose}
                       className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all"
                     >
@@ -585,11 +722,11 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                     <Link
-                      href={`/app/preview?claim_token=${encodeURIComponent(roastResult.claimToken)}`}
+                      href={previewHref}
                       onClick={onClose}
                       className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-[#171513]/[0.15] bg-white px-4 py-2.5 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all"
                     >
-                      <span>Preview Workspace Now</span>
+                      <span>{roastResult.claimToken ? "Preview Workspace Now" : "Open Full Assessment"}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>

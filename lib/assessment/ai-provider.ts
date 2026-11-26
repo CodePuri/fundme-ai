@@ -442,6 +442,21 @@ function mergeFindings(
   });
 }
 
+function truncateCleanly(value: string, maxLen: number): string {
+  const text = value.trim();
+  if (text.length <= maxLen) return text;
+  const slice = text.slice(0, maxLen);
+  const sentenceEnd = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("! "), slice.lastIndexOf("? "));
+  if (sentenceEnd >= Math.floor(maxLen * 0.55)) {
+    return slice.slice(0, sentenceEnd + 1).trim();
+  }
+  const wordEnd = slice.lastIndexOf(" ");
+  if (wordEnd >= Math.floor(maxLen * 0.6)) {
+    return `${slice.slice(0, wordEnd).trim()}...`;
+  }
+  return slice.trim();
+}
+
 function normalizeSlideTeardowns(
   raw?: AiStructuredOutput["slideTeardowns"],
 ): SlideTeardown[] | undefined {
@@ -458,10 +473,10 @@ function normalizeSlideTeardowns(
           typeof item.slideIndex === "number" && Number.isFinite(item.slideIndex) && item.slideIndex > 0
             ? Math.round(item.slideIndex)
             : idx + 1,
-        title: item.title.trim().slice(0, 100),
+        title: truncateCleanly(item.title, 120),
         grade,
-        vcCritique: item.vcCritique.trim().slice(0, 600),
-        rewritePrompt: typeof item.rewritePrompt === "string" ? item.rewritePrompt.trim().slice(0, 600) : "",
+        vcCritique: truncateCleanly(item.vcCritique, 1000),
+        rewritePrompt: typeof item.rewritePrompt === "string" ? truncateCleanly(item.rewritePrompt, 1000) : "",
       };
     });
   return cleaned.length > 0 ? cleaned : undefined;
@@ -550,9 +565,9 @@ Return ONLY valid JSON: { "score": number (0-100), "verdict": string, "critique"
       : fallback.score;
     return {
       score: scoreNum,
-      verdict: typeof raw?.verdict === "string" && raw.verdict.trim() ? raw.verdict.trim().slice(0, 80) : fallback.verdict,
-      critique: typeof raw?.critique === "string" && raw.critique.trim() ? raw.critique.trim().slice(0, 500) : fallback.critique,
-      suggestedFix: typeof raw?.suggestedFix === "string" && raw.suggestedFix.trim() ? raw.suggestedFix.trim().slice(0, 500) : fallback.suggestedFix,
+      verdict: typeof raw?.verdict === "string" && raw.verdict.trim() ? truncateCleanly(raw.verdict, 100) : fallback.verdict,
+      critique: typeof raw?.critique === "string" && raw.critique.trim() ? truncateCleanly(raw.critique, 1200) : fallback.critique,
+      suggestedFix: typeof raw?.suggestedFix === "string" && raw.suggestedFix.trim() ? truncateCleanly(raw.suggestedFix, 1200) : fallback.suggestedFix,
       aiMetadata: {
         provider: config.provider,
         model: config.model,

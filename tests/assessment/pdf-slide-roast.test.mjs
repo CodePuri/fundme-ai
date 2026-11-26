@@ -76,21 +76,30 @@ test("/api/roast replaces stub score 48 with real ingestion, Turnstile, rate lim
   assert.ok(!roastCode.includes("Date.now()"), "Must use deterministic roast-intake:${claimToken} idempotency key");
   assert.ok(roastCode.includes("roast-intake:${claimToken}"), "Must use deterministic claimToken idempotencyKey");
   assert.ok(roastCode.includes("yc-benchmark"), "Must support yc-benchmark mode");
+  assert.ok(roastCode.includes("status: 422"), "Must reject unreadable DocSend/login-gated URLs with HTTP 422");
+  assert.ok(roastCode.includes("persisted"), "Must report persisted boolean honestly in JSON response");
 });
 
 test("roast and account-save redirects and homepage-v2 roaster components are cleanly wired without mocks", () => {
   const roastPage = fs.readFileSync(path.resolve("app/roast/page.tsx"), "utf8");
   const accountSave = fs.readFileSync(path.resolve("app/account-save/page.tsx"), "utf8");
+  const hero = fs.readFileSync(path.resolve("components/public/homepage-v2/hero-section.tsx"), "utf8");
   const widget = fs.readFileSync(path.resolve("components/public/homepage-v2/deck-roaster-widget.tsx"), "utf8");
   const modal = fs.readFileSync(path.resolve("components/public/homepage-v2/free-filing-modal.tsx"), "utf8");
+  const aiProvider = fs.readFileSync(path.resolve("lib/assessment/ai-provider.ts"), "utf8");
 
   assert.ok(roastPage.includes('redirect("/#roast")'), "app/roast/page.tsx must redirect to /#roast");
   assert.ok(!accountSave.includes("fundme_submission_id_to_link"), "Must remove orphaned localStorage key");
   assert.ok(accountSave.includes("/app/preview"), "account-save must preserve claim_token to /app/preview");
   assert.ok(widget.includes("Object.values(fixedSlides).filter(Boolean).length"), "Must fix unchecked fixedSlides counter bug");
+  assert.ok(widget.includes("liveError"), "DeckRoasterWidget must surface unreadable/verification errors visibly");
   assert.ok(!modal.includes("score: 64"), "free-filing-modal must remove hardcoded mock score 64");
   assert.ok(modal.includes('type="file"'), "free-filing-modal must support PDF upload");
   assert.ok(modal.includes("toast.promise"), "free-filing-modal must use Sonner toast.promise()");
   assert.ok(modal.includes("/api/roast"), "free-filing-modal must call /api/roast");
   assert.ok(modal.includes("/app/preview?claim_token="), "free-filing-modal must link to /app/preview?claim_token=");
+  assert.ok(modal.includes("NEXT_PUBLIC_TURNSTILE_SITE_KEY") && modal.includes("challenges.cloudflare.com/turnstile/v0/api.js"), "FreeFilingModal must wire Cloudflare Turnstile widget when site key is set");
+  assert.ok(hero.includes("text-base sm:text-sm"), "Hero input must stay >=16px on mobile to prevent iOS zoom");
+  assert.ok(modal.includes("text-base sm:text-sm"), "Modal inputs must stay >=16px on mobile to prevent iOS zoom");
+  assert.ok(aiProvider.includes("truncateCleanly"), "ai-provider must avoid mid-word truncation");
 });

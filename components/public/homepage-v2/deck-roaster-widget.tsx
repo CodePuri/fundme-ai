@@ -12,6 +12,7 @@ import {
   FileText,
   Zap,
   Upload,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
@@ -41,9 +42,11 @@ type LiveBlindSpot = {
 type LiveRoastState = {
   target: string;
   startupName: string;
-  claimToken: string;
-  shareUrl: string;
-  claimUrl: string;
+  persisted: boolean;
+  persistenceWarning: string | null;
+  claimToken: string | null;
+  shareUrl: string | null;
+  claimUrl: string | null;
   readinessScore: number;
   verdict: string;
   fatalBlindSpots: LiveBlindSpot[];
@@ -64,19 +67,23 @@ export function DeckRoasterWidget({
   const [selectedSector, setSelectedSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [activeSlideId, setActiveSlideId] = useState<string>("problem");
   const [fixedSlides, setFixedSlides] = useState<Record<string, boolean>>({});
-  const [scannedTarget, setScannedTarget] = useState<string>("");
+  const [scannedKey, setScannedKey] = useState<string>("");
+  const [retryNonce, setRetryNonce] = useState<number>(0);
   const [liveRoast, setLiveRoast] = useState<LiveRoastState | null>(null);
-  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveError, setLiveError] = useState<{ message: string; requiresVerification: boolean } | null>(null);
   const [activeLiveSlideIndex, setActiveLiveSlideIndex] = useState<number>(0);
-  const lastSubmittedRef = useRef<string>("");
+  const lastAttemptKeyRef = useRef<string>("");
 
   const trimmedPrefill = (prefilledInput || "").trim();
-  const isScanning = Boolean(trimmedPrefill && scannedTarget !== trimmedPrefill);
+  const activeAttemptKey = trimmedPrefill ? `${trimmedPrefill}::${retryNonce}` : "";
+  const isScanning = Boolean(activeAttemptKey && scannedKey !== activeAttemptKey);
 
   useEffect(() => {
     const trimmed = (prefilledInput || "").trim();
-    if (!trimmed || lastSubmittedRef.current === trimmed) return;
-    lastSubmittedRef.current = trimmed;
+    if (!trimmed) return;
+    const attemptKey = `${trimmed}::${retryNonce}`;
+    if (lastAttemptKeyRef.current === attemptKey) return;
+    lastAttemptKeyRef.current = attemptKey;
 
     let cancelled = false;
 
@@ -91,7 +98,10 @@ export function DeckRoasterWidget({
     }).then(async (res) => {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || "Could not analyze that startup link.");
+        const message = data?.error || "Could not analyze that startup link.";
+        const err = new Error(message) as Error & { requiresVerification?: boolean };
+        err.requiresVerification = res.status === 400 && /verification/i.test(message);
+        throw err;
       }
       return data;
     });
@@ -110,9 +120,11 @@ export function DeckRoasterWidget({
         setLiveRoast({
           target: data.target || trimmed,
           startupName: data.startupName || trimmed,
-          claimToken: data.claimToken,
-          shareUrl: data.shareUrl,
-          claimUrl: data.claimUrl,
+          persisted: data.persisted !== false,
+          persistenceWarning: data.persistenceWarning || null,
+          claimToken: data.claimToken ?? null,
+          shareUrl: data.shareUrl ?? null,
+          claimUrl: data.claimUrl ?? null,
           readinessScore: data.readinessScore,
           verdict: data.verdict,
           fatalBlindSpots: Array.isArray(data.fatalBlindSpots) ? data.fatalBlindSpots : [],
@@ -123,16 +135,22 @@ export function DeckRoasterWidget({
       })
       .catch((err) => {
         if (cancelled) return;
-        setLiveError(err instanceof Error ? err.message : "Unable to roast that input.");
+        const message = err instanceof Error ? err.message : "Unable to roast that input.";
+        const requiresVerification = Boolean((err as { requiresVerification?: boolean })?.requiresVerification);
+        setLiveRoast(null);
+        setLiveError({ message, requiresVerification });
+        if (requiresVerification) {
+          onClaimFreeFiling?.();
+        }
       })
       .finally(() => {
-        if (!cancelled) setScannedTarget(trimmed);
+        if (!cancelled) setScannedKey(attemptKey);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [prefilledInput, selectedSector]);
+  }, [prefilledInput, retryNonce, selectedSector, onClaimFreeFiling]);
 
   const currentArchetype =
     SECTOR_ARCHETYPES.find((a) => a.id === selectedSector) ?? SECTOR_ARCHETYPES[0];
@@ -147,14 +165,13 @@ export function DeckRoasterWidget({
     return sum + (slide ? slide.scoreBonus : 0);
   }, 0);
   const simulatedScore = Math.min(100, baseScore + fixedBonus);
-  const currentScore = liveRoast ? liveRoast.readinessScore : simulatedScore;
+  const currentScore = liveRoast ? liveRoast.readinessScore : liveError ? 0 : simulatedScore;
   const appliedFixCount = Object.values(fixedSlides).filter(Boolean).length;
   const remainingBlindspots = Math.max(0, activeSlides.length - appliedFixCount);
 
   const handleSectorChange = (sectorId: SectorArchetype["id"]) => {
     setSelectedSector(sectorId);
     setFixedSlides({});
-    setLiveRoast(null);
     const arch = SECTOR_ARCHETYPES.find((a) => a.id === sectorId);
     if (arch) {
       setActiveSlideId(arch.slides[0].id);
@@ -205,7 +222,7 @@ export function DeckRoasterWidget({
         </div>
 
         {/* Prefilled input banner if founder submitted from hero */}
-        {prefilledInput && prefilledInput.trim() && (
+        {trimmedPrefill && (
           <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#ff6b3d]/30 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff6b3d]/10 text-[#ff6b3d] shrink-0">
@@ -216,7 +233,7 @@ export function DeckRoasterWidget({
                   Active Analysis Target
                 </span>
                 <span className="text-xs sm:text-sm font-mono font-bold text-[#171513] truncate block">
-                  {prefilledInput}
+                  {trimmedPrefill}
                 </span>
               </div>
             </div>
@@ -229,7 +246,7 @@ export function DeckRoasterWidget({
               ) : liveError ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e84b3c]/10 px-3 py-1 text-xs font-bold text-[#e84b3c]">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>Needs PDF Upload</span>
+                  <span>{liveError.requiresVerification ? "Verification Required" : "Could Not Read URL"}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#107e3e]/10 px-3 py-1 text-xs font-bold text-[#107e3e]">
@@ -252,7 +269,7 @@ export function DeckRoasterWidget({
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {SECTOR_ARCHETYPES.map((arch) => {
-                  const isSelected = selectedSector === arch.id && !liveRoast;
+                  const isSelected = selectedSector === arch.id && !liveRoast && !liveError;
                   return (
                     <button
                       key={arch.id}
@@ -271,7 +288,54 @@ export function DeckRoasterWidget({
               </div>
             </div>
 
-            {liveRoast && activeLiveSlide ? (
+            {liveError ? (
+              <div
+                role="alert"
+                className="rounded-3xl bg-white border border-[#e84b3c]/30 p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)] space-y-5"
+              >
+                <div className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e84b3c]/10 text-[#e84b3c] shrink-0">
+                    <AlertTriangle className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-[#171513]">
+                      {liveError.requiresVerification
+                        ? "Complete Bot Verification to Roast Live URLs"
+                        : "Could Not Extract Content From That Link"}
+                    </h3>
+                    <p className="mt-1 text-sm text-[#645d54] leading-relaxed">
+                      {liveError.message}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={onClaimFreeFiling}
+                    className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all cursor-pointer"
+                  >
+                    <Upload className="h-4 w-4" />
+                    <span>Upload PDF Pitch Deck</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRetryNonce((n) => n + 1)}
+                    className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl border border-[#171513]/[0.15] bg-white px-4 py-3 text-xs font-bold text-[#171513] hover:bg-[#171513]/[0.04] transition-all cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Retry URL</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLiveError(null)}
+                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-semibold text-[#645d54] hover:text-[#171513] transition-colors cursor-pointer"
+                  >
+                    <span>View Benchmark Examples</span>
+                  </button>
+                </div>
+              </div>
+            ) : liveRoast && activeLiveSlide ? (
               <>
                 {/* Live Slide Tabs */}
                 <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
@@ -320,17 +384,26 @@ export function DeckRoasterWidget({
                       </div>
                     </div>
 
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${
-                        activeLiveSlide.grade === "strong"
-                          ? "bg-[#107e3e]/10 text-[#107e3e]"
-                          : activeLiveSlide.grade === "fatal"
-                            ? "bg-[#e84b3c]/10 text-[#e84b3c]"
-                            : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
-                      }`}
-                    >
-                      {activeLiveSlide.grade}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase ${
+                          activeLiveSlide.grade === "strong"
+                            ? "bg-[#107e3e]/10 text-[#107e3e]"
+                            : activeLiveSlide.grade === "fatal"
+                              ? "bg-[#e84b3c]/10 text-[#e84b3c]"
+                              : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
+                        }`}
+                      >
+                        {activeLiveSlide.grade}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLiveRoast(null)}
+                        className="text-xs font-semibold text-[#645d54] hover:text-[#171513] underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    </div>
                   </div>
 
                   <div className="mt-6 space-y-5">
@@ -491,10 +564,14 @@ export function DeckRoasterWidget({
           <div className="lg:col-span-4 space-y-6">
             <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-7 shadow-[0_16px_40px_rgba(18,15,11,0.06)] text-center">
               <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a8276] block mb-2">
-                {liveRoast ? "Live Partner Score" : "Benchmark Partner Score"}
+                {liveRoast ? "Live Partner Score" : liveError ? "Submission Blocked" : "Benchmark Partner Score"}
               </span>
               <h4 className="text-xl font-extrabold text-[#171513]">
-                {liveRoast ? liveRoast.verdict : "Partner Memo Readiness"}
+                {liveRoast
+                  ? liveRoast.verdict
+                  : liveError
+                    ? "PDF Deck or Summary Needed"
+                    : "Partner Memo Readiness"}
               </h4>
 
               {/* Radial Gauge */}
@@ -513,11 +590,13 @@ export function DeckRoasterWidget({
                     cy="50"
                     r="40"
                     stroke={
-                      currentScore >= 80
-                        ? "#107e3e"
-                        : currentScore >= 65
-                        ? "#ff9900"
-                        : "#ff6b3d"
+                      liveError
+                        ? "#e84b3c"
+                        : currentScore >= 80
+                          ? "#107e3e"
+                          : currentScore >= 65
+                            ? "#ff9900"
+                            : "#ff6b3d"
                     }
                     strokeWidth="8"
                     strokeDasharray={251.2}
@@ -532,7 +611,7 @@ export function DeckRoasterWidget({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="text-4xl font-extrabold tracking-tight text-[#171513]">
-                    {currentScore}
+                    {liveError ? "--" : currentScore}
                   </span>
                   <span className="text-[11px] font-bold uppercase text-[#8a8276]">
                     / 100 pts
@@ -542,7 +621,12 @@ export function DeckRoasterWidget({
 
               {/* Status Badge */}
               <div className="mb-6">
-                {liveRoast ? (
+                {liveError ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#e84b3c]/10 px-3.5 py-1 text-xs font-bold text-[#e84b3c]">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>{liveError.requiresVerification ? "Bot Check Required" : "Unreadable URL"}</span>
+                  </div>
+                ) : liveRoast ? (
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3.5 py-1 text-xs font-bold text-[#ff6b3d]">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span>{liveRoast.fatalBlindSpots.length} Gaps Identified</span>
@@ -571,7 +655,14 @@ export function DeckRoasterWidget({
                       <span className="text-[#645d54]">{spot.critique}</span>
                     </div>
                   ))}
+                  {!liveRoast.persisted && liveRoast.persistenceWarning && (
+                    <p className="text-[11px] text-[#8a8276]">{liveRoast.persistenceWarning}</p>
+                  )}
                 </div>
+              ) : liveError ? (
+                <p className="text-xs text-[#645d54] leading-relaxed mb-6">
+                  {liveError.message}
+                </p>
               ) : (
                 <p className="text-xs text-[#645d54] leading-relaxed mb-6">
                   {currentScore >= 80
@@ -581,10 +672,10 @@ export function DeckRoasterWidget({
               )}
 
               {/* Primary CTA */}
-              {liveRoast?.claimToken ? (
+              {liveRoast ? (
                 <div className="space-y-2.5">
                   <Link
-                    href={liveRoast.claimUrl}
+                    href={liveRoast.claimUrl || "/sign-up?redirect_url=%2Fapp%2Fpreview"}
                     className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all"
                   >
                     <span>Claim Full Report &amp; Matches</span>
