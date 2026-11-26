@@ -63,6 +63,26 @@ export function foundersRepository({ rows, first, scalar }: DatabaseExecutor) {
         "SELECT public.rpc_get_referral_stats($1::text, $2::text) AS value",
         [p.p_clerk_user_id, p.p_origin === undefined ? "https://tryfundme.in" : p.p_origin]);
     },
+    attach_assessment_referral_code(p: { p_claim_token: string | null; p_referral_code: string | null }) {
+      return scalar<{ ok: boolean }>("attach_assessment_referral_code",
+        "SELECT public.attach_assessment_referral_code($1::text, $2::text) AS value",
+        [p.p_claim_token, p.p_referral_code]);
+    },
+    record_share_referral_conversion(p: {
+      p_referral_code: string | null;
+      p_referred_user_id: string | null;
+      p_claim_token?: string | null;
+    }) {
+      return scalar<{
+        ok: boolean;
+        status?: string;
+        credited?: boolean;
+        grantId?: string | null;
+        referrerClerkUserId?: string | null;
+      }>("record_share_referral_conversion",
+        "SELECT public.record_share_referral_conversion($1::text, $2::text, $3::text) AS value",
+        [p.p_referral_code, p.p_referred_user_id, p.p_claim_token ?? null]);
+    },
     rpc_save_assessment(p: {
       p_claim_token: string | null; p_clerk_user_id: string | null; p_founder_name: string | null;
       p_startup_name: string | null; p_website_url: string | null; p_report: unknown;

@@ -9,6 +9,7 @@ import { buildStructuredEvidence } from "@/lib/assessment/evidence-model";
 import { assessSession } from "@/lib/assessment/engine";
 import { synthesizeAssessmentWithAi } from "@/lib/assessment/ai-provider";
 import { saveAssessmentToDatabase } from "@/lib/assessment/database";
+import { getDatabase } from "@/lib/db/database";
 import type { ArtifactMetadata, GrillSession, MentorAnswer, MentorQuestionId } from "@/lib/assessment/types";
 
 export const maxDuration = 30;
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     let linkedInUrl = "";
     let description = "";
     let profileText = "";
+    let referralCode = "";
     let answers: Partial<Record<MentorQuestionId, MentorAnswer>> = {};
     let pitchDeckBuffer: Buffer | null = null;
     let pitchDeckName = "";
@@ -45,6 +47,7 @@ export async function POST(req: Request) {
       linkedInUrl = String(formData.get("linkedInUrl") || "").trim();
       description = String(formData.get("description") || "").trim();
       profileText = String(formData.get("profileText") || "").trim();
+      referralCode = String(formData.get("referralCode") || "").trim().slice(0, 80);
 
       const rawAnswers = formData.get("answers");
       if (rawAnswers && typeof rawAnswers === "string") {
@@ -73,6 +76,7 @@ export async function POST(req: Request) {
       linkedInUrl = String(json.linkedInUrl || "").trim();
       description = String(json.description || "").trim();
       profileText = String(json.profileText || "").trim();
+      referralCode = typeof json.referralCode === "string" ? json.referralCode.trim().slice(0, 80) : "";
       answers = json.answers || {};
     }
 
@@ -188,7 +192,7 @@ export async function POST(req: Request) {
       skippedQuestionIds: [],
       reviewedAt: timestamp,
       report: null,
-      earlyAccess: { email: "", status: "idle", referralCode: null },
+      earlyAccess: { email: "", status: "idle", referralCode: referralCode || null },
       persistenceWarning: null,
       updatedAt: timestamp,
     };
@@ -211,6 +215,19 @@ export async function POST(req: Request) {
         report,
         rawSession: session,
       });
+      if (referralCode) {
+        try {
+          const db = getDatabase();
+          if (typeof db.attach_assessment_referral_code === "function") {
+            await db.attach_assessment_referral_code({
+              p_claim_token: claimToken,
+              p_referral_code: referralCode,
+            });
+          }
+        } catch {
+          console.warn("Could not attach referral code to pending assessment.");
+        }
+      }
     } catch {
       console.warn("Could not save pending assessment to database.");
     }
@@ -220,9 +237,10 @@ export async function POST(req: Request) {
       properties: { scoreBucket: report.readinessScore >= 70 ? "high" : report.readinessScore >= 50 ? "medium" : "low" },
     });
 
-      return NextResponse.json({
-        ok: true,
-        claimToken,
+    return NextResponse.json({
+      ok: true,
+      claimToken,
+      referralCode: referralCode || null,
       report,
       aiMetadata,
       evidenceRecord,

@@ -1,10 +1,12 @@
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getPublicShareReport } from "@/lib/assessment/share-server";
-import { ScoreRing } from "@/components/assessment/funding-readiness-report";
 import { Button } from "@/components/ui/button";
 import { PublicShareCard } from "./share-card";
+
+const loadCachedShareReport = cache(async (shareToken: string) => getPublicShareReport(shareToken));
 
 export async function generateMetadata({
   params,
@@ -12,12 +14,31 @@ export async function generateMetadata({
   params: Promise<{ shareToken: string }>;
 }) {
   const { shareToken } = await params;
-  const report = await getPublicShareReport(shareToken);
+  const report = await loadCachedShareReport(shareToken).catch(() => null);
+  const ogImageUrl = `/share/${encodeURIComponent(shareToken)}/opengraph-image`;
 
   if (!report) {
     return {
       title: "Funding Readiness Assessment — FundMe",
       description: "Get assessed before you apply to investors.",
+      openGraph: {
+        title: "Funding Readiness Assessment — FundMe",
+        description: "Get assessed before you apply to investors.",
+        images: [
+          {
+            url: ogImageUrl,
+            width: 1200,
+            height: 630,
+            alt: "FundMe Funding Readiness Scorecard",
+          },
+        ],
+      },
+      twitter: {
+        card: "summary_large_image",
+        title: "Funding Readiness Assessment — FundMe",
+        description: "Get assessed before you apply to investors.",
+        images: [ogImageUrl],
+      },
     };
   }
 
@@ -34,10 +55,10 @@ export async function generateMetadata({
       siteName: "FundMe",
       images: [
         {
-          url: "/fundme-logo.png",
-          width: 800,
-          height: 600,
-          alt: "FundMe Funding Readiness Report",
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: `${report.startupName} Funding Readiness Scorecard (${report.readinessScore}/100)`,
         },
       ],
     },
@@ -45,6 +66,7 @@ export async function generateMetadata({
       card: "summary_large_image",
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }
@@ -55,7 +77,7 @@ export default async function PublicSharePage({
   params: Promise<{ shareToken: string }>;
 }) {
   const { shareToken } = await params;
-  const report = await getPublicShareReport(shareToken);
+  const report = await loadCachedShareReport(shareToken);
 
   if (!report) {
     notFound();

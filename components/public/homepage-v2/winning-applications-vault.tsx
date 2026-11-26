@@ -1,19 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   Sparkles,
   CheckCircle2,
   AlertTriangle,
   ArrowRight,
   BookmarkCheck,
-  Building2,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
-import { EMIL_SPRINGS } from "./motion-primitives";
 import { WINNING_APPLICATIONS, type WinningApplication } from "./winning-applications-data";
 
 interface WinningApplicationsVaultProps {
@@ -21,7 +17,6 @@ interface WinningApplicationsVaultProps {
 }
 
 export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicationsVaultProps) {
-  const shouldReduceMotion = useSafeReducedMotion();
   const [selectedProgram, setSelectedProgram] = useState<string>("all");
   const [selectedApp, setSelectedApp] = useState<WinningApplication>(WINNING_APPLICATIONS[0]);
   const [founderAnswerInput, setFounderAnswerInput] = useState<string>("");
@@ -31,51 +26,74 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
     verdict: string;
     critique: string;
     suggestedFix: string;
+    model?: string;
   } | null>(null);
 
   const filteredApps = selectedProgram === "all"
     ? WINNING_APPLICATIONS
     : WINNING_APPLICATIONS.filter((app) => app.program === selectedProgram);
 
-  const handleCompareAnswer = (e: React.FormEvent) => {
+  const handleCompareAnswer = async (e: React.FormEvent) => {
     e.preventDefault();
     const input = founderAnswerInput.trim();
-    if (!input) {
-      toast("Please enter your answer to compare against this YC benchmark", {
+    if (input.length < 10) {
+      toast.error("Please enter at least 10 characters to compare against this YC benchmark", {
+        id: "vault-benchmark-eval",
         description: "Type 1-2 sentences explaining what your company makes or why it will be huge.",
       });
       return;
     }
 
     setIsComparing(true);
-    toast.loading("Benchmarking your answer against verified YC winning answers...", {
-      id: "vault-benchmark-eval",
+
+    const benchmarkPromise = fetch("/api/roast", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "yc-benchmark",
+        answer: input,
+        promptQuestion: selectedApp.promptQuestion,
+        benchmarkCompany: selectedApp.companyName,
+        winningAnswer: selectedApp.winningAnswer,
+      }),
+    }).then(async (res) => {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || "Could not benchmark your answer right now.");
+      }
+      return data as {
+        score: number;
+        verdict: string;
+        critique: string;
+        suggestedFix: string;
+        aiMetadata?: { model?: string };
+      };
     });
 
-    setTimeout(() => {
-      setIsComparing(false);
-      const isWeak = input.toLowerCase().includes("all-in-one") ||
-        input.toLowerCase().includes("ai-powered") ||
-        input.toLowerCase().includes("disrupting") ||
-        input.length < 35;
-
-      const score = isWeak ? 58 : 86;
-      const verdict = isWeak ? "Needs Narrative Grip" : "High Conviction Standard";
-      const critique = isWeak
-        ? "Your answer relies on category buzzwords rather than a concrete wedge. VCs evaluate how quickly they understand your exact user workflow, not broad visionary claims."
-        : "Strong specificity. Your answer highlights a concrete user problem and implies technical execution velocity. Elevate it further with exact unit traction numbers.";
-
-      const suggestedFix = isWeak
-        ? "State the exact user, their immediate manual bottleneck, and the measurable outcome: 'We replace X manual spreadsheets for Y operators, cutting workflow latency by 80%.'"
-        : "Lead with the exact metric: '3 paying design partners run 10,000+ operations/day with 0 customer churn.'";
-
-      setComparisonResult({ score, verdict, critique, suggestedFix });
-
-      toast.success(`Benchmark evaluation complete: ${score}/100 (${verdict})`, {
-        id: "vault-benchmark-eval",
+    toast.promise(benchmarkPromise, {
+      id: "vault-benchmark-eval",
+      loading: `Benchmarking your answer against ${selectedApp.companyName}...`,
+      success: (data) => ({
+        message: `Benchmark evaluation complete: ${data.score}/100 (${data.verdict})`,
         description: "Review the partner critique and suggested rewrite below.",
+      }),
+      error: (err) => (err instanceof Error ? err.message : "Benchmark evaluation failed. Please retry."),
+    });
+
+    try {
+      const data = await benchmarkPromise;
+      setComparisonResult({
+        score: data.score,
+        verdict: data.verdict,
+        critique: data.critique,
+        suggestedFix: data.suggestedFix,
+        model: data.aiMetadata?.model,
       });
-    }, 600);
+    } catch {
+      // Failure surfaced via Sonner toast.promise
+    } finally {
+      setIsComparing(false);
+    }
   };
 
   return (
@@ -108,7 +126,7 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
                 key={tab.id}
                 type="button"
                 onClick={() => setSelectedProgram(tab.id)}
-                className={`relative px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                className={`relative min-h-11 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b3d] focus-visible:ring-offset-2 ${
                   isSelected
                     ? "bg-[#171513] text-white shadow-xs"
                     : "bg-white border border-[#171513]/[0.08] text-[#645d54] hover:text-[#171513]"
@@ -127,13 +145,15 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
             {filteredApps.map((app) => {
               const isSelected = selectedApp.id === app.id;
               return (
-                <div
+                <button
                   key={app.id}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => {
                     setSelectedApp(app);
                     setComparisonResult(null);
                   }}
-                  className={`p-5 rounded-2xl border transition-all cursor-pointer text-left ${
+                  className={`w-full min-h-11 p-5 rounded-2xl border transition-all cursor-pointer text-left block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b3d] focus-visible:ring-offset-2 ${
                     isSelected
                       ? "bg-white border-[#ff6b3d] shadow-[0_8px_30px_rgba(255,107,61,0.12)] ring-1 ring-[#ff6b3d]"
                       : "bg-white/80 border-[#171513]/[0.08] hover:border-[#171513]/[0.18] hover:bg-white shadow-2xs"
@@ -141,20 +161,20 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="font-extrabold text-base text-[#171513]">{app.companyName}</span>
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6b3d]/10 text-[#ff6b3d]">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6b3d]/10 text-[#b1401b]">
                       {app.batchOrGrant}
                     </span>
                   </div>
-                  <div className="text-xs font-medium text-[#8a8276] mb-3">{app.category}</div>
+                  <div className="text-xs font-medium text-[#645d54] mb-3">{app.category}</div>
                   <div className="flex items-center gap-3 text-xs text-[#171513] font-semibold">
                     <span className="inline-flex items-center gap-1">
                       <TrendingUp className="h-3.5 w-3.5 text-[#107e3e]" />
                       {app.checkSize}
                     </span>
-                    <span>•</span>
+                    <span aria-hidden="true">•</span>
                     <span className="text-[#645d54] truncate">{app.keyMetric}</span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -163,7 +183,7 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
           <div className="lg:col-span-7 bg-white rounded-3xl border border-[#171513]/[0.08] p-6 sm:p-8 shadow-xs">
             <div className="flex items-center justify-between gap-4 border-b border-[#171513]/[0.08] pb-4 mb-6">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-[#ff6b3d]">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#b1401b]">
                   {selectedApp.batchOrGrant} Teardown
                 </span>
                 <h3 className="text-xl sm:text-2xl font-extrabold text-[#171513]">
@@ -171,14 +191,14 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
                 </h3>
               </div>
               <div className="text-right">
-                <span className="text-xs font-bold text-[#8a8276] block">Verified Backing</span>
+                <span className="text-xs font-bold text-[#645d54] block">Verified Backing</span>
                 <span className="text-sm font-extrabold text-[#107e3e]">{selectedApp.checkSize}</span>
               </div>
             </div>
 
             {/* Application Question Prompt */}
             <div className="mb-6">
-              <span className="text-xs font-bold uppercase tracking-wider text-[#8a8276] block mb-1.5">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#645d54] block mb-1.5">
                 The Application Prompt
               </span>
               <p className="text-sm font-bold text-[#171513] bg-[#fcfaf7] p-3 rounded-xl border border-[#171513]/[0.06]">
@@ -203,7 +223,7 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
             <div className="mb-6">
               <div className="flex items-center gap-2 mb-2">
                 <Sparkles className="h-4 w-4 text-[#ff6b3d]" />
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#ff6b3d]">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#b1401b]">
                   Why Partners Backed It (The Unvarnished Truth)
                 </span>
               </div>
@@ -215,37 +235,38 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
             {/* Fatal Trap to Avoid */}
             <div className="mb-8">
               <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle className="h-4 w-4 text-[#d9381e]" />
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#d9381e]">
+                <AlertTriangle className="h-4 w-4 text-[#b72812]" />
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#b72812]">
                   The Fatal Founder Trap to Avoid
                 </span>
               </div>
-              <p className="text-sm text-[#d9381e] leading-relaxed bg-[#fef5f4] p-4 rounded-xl border border-[#d9381e]/20">
+              <p className="text-sm text-[#a1220f] leading-relaxed bg-[#fef5f4] p-4 rounded-xl border border-[#d9381e]/20">
                 {selectedApp.fatalFounderTrap}
               </p>
             </div>
 
             {/* Interactive "Compare My Answer" Form */}
             <form onSubmit={handleCompareAnswer} className="border-t border-[#171513]/[0.08] pt-6">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#171513] block mb-2">
+              <label htmlFor="vault-founder-answer" className="text-xs font-extrabold uppercase tracking-wider text-[#171513] block mb-2">
                 Compare My Answer to the {selectedApp.companyName} Standard
-              </span>
-              <p className="text-xs text-[#8a8276] mb-3">
+              </label>
+              <p className="text-xs text-[#645d54] mb-3">
                 Paste your answer to: &quot;{selectedApp.promptQuestion}&quot;
               </p>
               <textarea
+                id="vault-founder-answer"
                 value={founderAnswerInput}
                 onChange={(e) => setFounderAnswerInput(e.target.value)}
-                placeholder="Describe your company or unique insight in 2-3 sentences..."
+                placeholder="Describe your company, exact buyer, and measurable traction in 2-3 sentences..."
                 rows={3}
-                className="w-full text-xs sm:text-sm text-[#171513] placeholder:text-[#8a8276] p-3 rounded-xl bg-[#fcfaf7] border border-[#171513]/[0.12] focus:border-[#ff6b3d] outline-none transition-all resize-none mb-3"
+                className="w-full text-base sm:text-sm text-[#171513] placeholder:text-[#746b61] p-3.5 rounded-xl bg-[#fcfaf7] border border-[#171513]/[0.12] focus:border-[#ff6b3d] outline-none transition-all resize-none mb-3"
               />
               <button
                 type="submit"
                 disabled={isComparing}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#171513] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-black active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-xl bg-[#171513] px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-black active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff6b3d] focus-visible:ring-offset-2"
               >
-                <span>{isComparing ? "Evaluating Against YC Standard..." : "Compare My Answer"}</span>
+                <span>{isComparing ? "Evaluating Against YC Standard..." : "Compare My Answer to YC Standard"}</span>
                 <ArrowRight className="h-4 w-4 text-[#ff6b3d]" />
               </button>
             </form>
@@ -253,25 +274,42 @@ export function WinningApplicationsVault({ onClaimFreeFiling }: WinningApplicati
             {/* Interactive Result Card */}
             {comparisonResult && (
               <div className="mt-6 p-5 rounded-2xl bg-[#fcfaf7] border border-[#171513]/[0.1] shadow-2xs text-left animate-in fade-in duration-300">
-                <div className="flex items-center justify-between gap-2 mb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#8a8276]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#645d54]">
                       Readiness Score:
                     </span>
                     <span className="text-lg font-extrabold text-[#ff6b3d]">
                       {comparisonResult.score}/100
                     </span>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6b3d]/10 text-[#ff6b3d]">
-                    {comparisonResult.verdict}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {comparisonResult.model ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-[#171513]/[0.08] text-[#645d54]">
+                        {comparisonResult.model}
+                      </span>
+                    ) : null}
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ff6b3d]/10 text-[#b1401b]">
+                      {comparisonResult.verdict}
+                    </span>
+                  </div>
                 </div>
-                <p className="text-xs text-[#645d54] mb-3 leading-relaxed">
-                  <strong>Partner Verdict:</strong> {comparisonResult.critique}
+                <p className="text-xs text-[#5f584f] mb-3 leading-relaxed">
+                  <strong className="text-[#171513]">Partner Verdict:</strong> {comparisonResult.critique}
                 </p>
                 <p className="text-xs text-[#171513] font-medium bg-white p-3 rounded-xl border border-[#171513]/[0.08]">
                   <strong className="text-[#107e3e]">Suggested Rewrite:</strong> {comparisonResult.suggestedFix}
                 </p>
+                {onClaimFreeFiling ? (
+                  <button
+                    type="button"
+                    onClick={onClaimFreeFiling}
+                    className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-xs font-bold text-[#b1401b] hover:text-[#171513] transition-colors cursor-pointer"
+                  >
+                    <span>Get full slide-by-slide deck roast free</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
               </div>
             )}
           </div>

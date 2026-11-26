@@ -99,6 +99,25 @@ function normalizeDirectAssessment(session: GrillSession, userName: string | nul
   };
 }
 
+async function tryRecordShareReferralConversion(params: {
+  referralCode: string | null;
+  referredUserId: string;
+  claimToken?: string | null;
+}) {
+  if (!params.referralCode && !params.claimToken) return;
+  try {
+    const db = getDatabase();
+    if (typeof db.record_share_referral_conversion !== "function") return;
+    await db.record_share_referral_conversion({
+      p_referral_code: params.referralCode,
+      p_referred_user_id: params.referredUserId,
+      p_claim_token: params.claimToken ?? null,
+    });
+  } catch {
+    console.warn("Share referral conversion could not be recorded.");
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const { userId } = await auth();
@@ -119,9 +138,16 @@ export async function POST(req: Request) {
     const body = await req.json() as {
       claimToken?: string;
       session?: GrillSession;
+      referralCode?: string;
     };
 
     const claimToken = body.claimToken?.trim();
+    const referralCode =
+      typeof body.referralCode === "string" && body.referralCode.trim()
+        ? body.referralCode.trim().slice(0, 80)
+        : typeof body.session?.earlyAccess?.referralCode === "string" && body.session.earlyAccess.referralCode.trim()
+          ? body.session.earlyAccess.referralCode.trim().slice(0, 80)
+          : null;
     const hasDirectReport = body.session?.report != null;
     const directAssessment = body.session && hasDirectReport
       ? normalizeDirectAssessment(body.session, userName)
@@ -153,7 +179,13 @@ export async function POST(req: Request) {
           eventName: "assessment_saved",
           clerkUserId: userId,
         });
-        
+
+        await tryRecordShareReferralConversion({
+          referralCode,
+          referredUserId: userId,
+          claimToken,
+        });
+
         const assessmentId = result.assessmentId || result.assessment?.id;
         if (assessmentId) {
           await sendFirstSaveEmail({
@@ -182,7 +214,13 @@ export async function POST(req: Request) {
         eventName: "assessment_saved",
         clerkUserId: userId,
       });
-      
+
+      await tryRecordShareReferralConversion({
+        referralCode,
+        referredUserId: userId,
+        claimToken: effectiveToken,
+      });
+
       if (saved.id) {
         await sendFirstSaveEmail({
           assessmentId: saved.id,

@@ -7,8 +7,10 @@ import {
   BadgeIndianRupee,
   Building2,
   Check,
+  Copy,
   Download,
   FileText,
+  Gift,
   Globe2,
   Landmark,
   Rocket,
@@ -32,7 +34,7 @@ import {
   PREVIEW_MATCH_CATEGORIES,
   PREVIEW_OPPORTUNITY_COUNT,
 } from "@/lib/assessment/preview-matches";
-import { serializeReport, shareReport } from "@/lib/assessment/share";
+import { createPreviewReferralCode, serializeReport, shareReport } from "@/lib/assessment/share";
 import type { DimensionScore } from "@/lib/assessment/types";
 import { earliestValidRoute } from "@/lib/assessment/validation";
 import { trackClientEvent } from "@/lib/analytics/client";
@@ -136,6 +138,8 @@ export function FundingReadinessReport({ viewerId, identityResolved }: { viewerI
   const accountMatches = viewerId === activeViewerId;
   const report = identityResolved && accountMatches ? reportForViewer(session.report, session.reportOwnerId, viewerId) : null;
   const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [resolvedShareUrl, setResolvedShareUrl] = useState<string | null>(null);
+  const [copiedScorecardLink, setCopiedScorecardLink] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const authTriggerRef = useRef<HTMLButtonElement>(null);
@@ -211,6 +215,27 @@ export function FundingReadinessReport({ viewerId, identityResolved }: { viewerI
     }
   }, [report]);
 
+  useEffect(() => {
+    const claimToken = session.claimToken;
+    if (!report || !claimToken || typeof fetch !== "function") return;
+    let active = true;
+    fetch("/api/assessment/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ claimToken }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.ok && typeof data.shareUrl === "string") {
+          setResolvedShareUrl(data.shareUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [report, session.claimToken]);
+
   if (!identityResolved || (hasHydrated && !accountMatches)) {
     return <div className="mx-auto max-w-xl rounded-[24px] border border-[var(--border)] bg-white p-8 text-center" role="alert"><p className="font-semibold">Account check unavailable</p><p className="mt-2 text-sm">Refresh this page to open your assessment safely.</p></div>;
   }
@@ -243,11 +268,49 @@ export function FundingReadinessReport({ viewerId, identityResolved }: { viewerI
     URL.revokeObjectURL(url);
   }
 
-  async function share() {
+  function getScorecardShareUrl(): string {
+    if (typeof window === "undefined") return "https://tryfundme.in";
+    if (resolvedShareUrl) {
+      return new URL(resolvedShareUrl, window.location.origin).href;
+    }
+    const referralCode = createPreviewReferralCode(viewerId || session.claimToken || displayName);
+    return `${window.location.origin}/assessment?ref=${encodeURIComponent(referralCode)}`;
+  }
+
+  function handleShareOnX() {
+    if (typeof window === "undefined" || !report) return;
+    const targetUrl = getScorecardShareUrl();
+    const copy = `Got ${displayName}'s pitch deck audited on FundMe: ${report.readinessScore}/100 (${report.verdict}). Strongest signal: ${strongest?.label ?? "Narrative"}. Audit yours free:`;
+    const intentUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(copy)}&url=${encodeURIComponent(targetUrl)}`;
+    window.open(intentUrl, "_blank", "noopener,noreferrer");
+    trackClientEvent("assessment_shared", { channel: "x" });
+    setShareStatus("Opened X share composer.");
+  }
+
+  function handleShareOnLinkedIn() {
+    if (typeof window === "undefined") return;
+    const targetUrl = getScorecardShareUrl();
+    const intentUrl = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(targetUrl)}`;
+    window.open(intentUrl, "_blank", "noopener,noreferrer");
+    trackClientEvent("assessment_shared", { channel: "linkedin" });
+    setShareStatus("Opened LinkedIn share dialog.");
+  }
+
+  async function handleCopyScorecardLink() {
     try {
+      const targetUrl = getScorecardShareUrl();
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(targetUrl);
+        setCopiedScorecardLink(true);
+        setShareStatus("Scorecard link copied.");
+        trackClientEvent("assessment_shared", { channel: "copy" });
+        setTimeout(() => setCopiedScorecardLink(false), 2200);
+        return;
+      }
       const result = await shareReport({
         title: `FundMe readiness — ${displayName}`,
         text: portableReport,
+        url: targetUrl,
         share: navigator.share ? (data) => navigator.share(data) : undefined,
         writeText: (text) => navigator.clipboard.writeText(text),
       });
@@ -357,14 +420,43 @@ export function FundingReadinessReport({ viewerId, identityResolved }: { viewerI
             </dl>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--surface-elevated)] px-6 py-3 text-[13px] text-[var(--text-secondary)] sm:px-8">
-            <span>{report.completionState === "complete" ? "Complete assessment" : "Partial assessment"} · {report.confidence} confidence</span>
-            <div className="flex items-center gap-3">
-              <button className="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 font-semibold hover:text-[#171513] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]" onClick={share} type="button">
-                <Share2 className="size-3.5" />
-                Share
+          <div className="flex flex-col gap-3 border-t border-[var(--border)] bg-[var(--surface-elevated)] px-6 py-4 text-[13px] text-[var(--text-secondary)] sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span>{report.completionState === "complete" ? "Complete assessment" : "Partial assessment"} · {report.confidence} confidence</span>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#ff6b3d]/25 bg-[#fff4ee] px-2.5 py-1 text-[12px] font-semibold text-[#963b1a]"
+                title="Share your scorecard or invite a founder — earn +1 submission credit when they save their assessment"
+              >
+                <Gift aria-hidden="true" className="size-3.5" />
+                Referral Bonus (+1 Free Filing)
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[#171513] transition-colors hover:border-[#ff6b3d]/50 hover:text-[#963b1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer"
+                onClick={handleShareOnX}
+                type="button"
+              >
+                <Share2 aria-hidden="true" className="size-3.5" />
+                Share on X
               </button>
-              {shareStatus ? <span role="status">{shareStatus}</span> : null}
+              <button
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[#171513] transition-colors hover:border-[#ff6b3d]/50 hover:text-[#963b1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer"
+                onClick={handleShareOnLinkedIn}
+                type="button"
+              >
+                <Globe2 aria-hidden="true" className="size-3.5" />
+                Share on LinkedIn
+              </button>
+              <button
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-white px-3 text-xs font-semibold text-[#171513] transition-colors hover:border-[#ff6b3d]/50 hover:text-[#963b1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer"
+                onClick={handleCopyScorecardLink}
+                type="button"
+              >
+                {copiedScorecardLink ? <Check aria-hidden="true" className="size-3.5 text-[var(--status-positive)]" /> : <Copy aria-hidden="true" className="size-3.5" />}
+                {copiedScorecardLink ? "Copied Scorecard Link" : "Copy Scorecard Link"}
+              </button>
+              {shareStatus ? <span className="text-xs font-medium text-[var(--status-positive)]" role="status">{shareStatus}</span> : null}
             </div>
           </div>
         </section>
