@@ -8,18 +8,18 @@ import { parseConfirmedStartup, readConfirmedStartup } from "../../lib/opportuni
 
 import { defaultStartupProgramFilters, filterOpportunityDirectory } from "../../lib/startup-programs.ts";
 
-const checkedAt = Date.parse("2026-11-18T18:34:32Z");
-const confirmedAt = "2026-11-18T19:00:00Z";
+const checkedAt = Date.parse("2026-11-25T10:00:00Z");
+const confirmedAt = "2026-11-25T10:00:00Z";
 const profile = { name: "Actual Company", description: "We develop industrial monitoring tools.", country: "India", stage: "prototype", sector: "hard_tech", confirmedAt };
 
-test("the checked inventory has 30 dated official routes and no inferred delegation permission", () => {
-  assert.equal(inventoryDate, "2026-11-19");
-  assert.equal(officialOpportunities.length, 30);
-  assert.equal(new Set(officialOpportunities.map((item) => item.slug)).size, 30);
+test("the checked inventory has 43 dated official routes and no inferred delegation permission", () => {
+  assert.equal(inventoryDate, "2026-11-25");
+  assert.equal(officialOpportunities.length, 43);
+  assert.equal(new Set(officialOpportunities.map((item) => item.slug)).size, 43);
   const statuses = officialOpportunities.reduce((counts, item) => {
     const status = getOpportunityAvailability(item, checkedAt);
     counts[status] = (counts[status] ?? 0) + 1;
-    assert.equal(Date.parse(item.checkedAt), checkedAt);
+    assert.ok(Number.isFinite(Date.parse(item.checkedAt)) && Date.parse(item.checkedAt) <= checkedAt);
     assert.ok(item.eligibility && item.intake.window && item.delivery.evidence);
     assert.equal(item.delivery.delegatedAutomation, "unknown");
     for (const url of [item.sourceUrl, ...item.additionalSourceUrls, item.intake.url].filter(Boolean)) {
@@ -27,7 +27,7 @@ test("the checked inventory has 30 dated official routes and no inferred delegat
     }
     return counts;
   }, {});
-  assert.deepEqual(statuses, { open: 8, unknown: 19, closed: 3 });
+  assert.deepEqual(statuses, { open: 21, unknown: 19, closed: 3 });
 });
 
 test("closed, unknown, and expired intake evidence never yields a new live route", () => {

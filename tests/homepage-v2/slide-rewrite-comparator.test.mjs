@@ -40,10 +40,13 @@ test("slide rewrite comparator component enforces Emil springs and zero AI slop"
   assert.match(content, /EMIL_SPRINGS\.pillSnap/, "Must use EMIL_SPRINGS.pillSnap for pill tabs");
   assert.match(content, /EMIL_SPRINGS\.tactileTap/, "Must use EMIL_SPRINGS.tactileTap for micro-interactions");
 
-  // View modes
+  // View modes & accessible pill indicator
   assert.match(content, /side-by-side/, "Must support side-by-side view mode");
   assert.match(content, /Ghosted/, "Must support Ghosted view mode");
   assert.match(content, /Partner-Ready/, "Must support Partner-Ready view mode");
+  assert.match(content, /<motion\.span[\s\S]*layoutId="comparatorViewModeIndicator"/, "Must render pill indicator inside active button via motion.span");
+  assert.doesNotMatch(content, /33\.33%|66\.66%/, "Must not use hardcoded 33.33%/66.66% pill offsets that break on mobile");
+  assert.match(content, /min-h-11/, "Buttons must preserve >=44px touch targets");
 
   // Zero AI slop
   assert.doesNotMatch(content, /supercharge|seamless|leverage|tapestry|empower|cutting-edge/i, "Must have zero AI slop");

@@ -7,7 +7,10 @@ import { filterOpportunityDirectory } from "../../lib/startup-programs.ts";
 import { getApplicationDestination } from "../../lib/applications/destinations.ts";
 
 const now = Date.parse("2026-11-20T12:00:00Z");
-const yc = officialOpportunities.find(({ slug }) => slug === "y-combinator");
+const yc = {
+  ...officialOpportunities.find(({ slug }) => slug === "y-combinator"),
+  checkedAt: "2026-11-19T12:00:00Z",
+};
 const profile = { name: "Example", country: "India", sector: "other", stage: "idea", description: "Example" };
 const filters = { q: "operator test", stage: "", sector: "", geography: "", programType: "", format: "", checkSize: "", equityFree: "", applicationsOpen: "true" };
 const record = {

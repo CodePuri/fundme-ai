@@ -45,7 +45,7 @@ export default function ProcessingPage() {
 
   return (
     <main className="min-h-screen bg-[var(--bg)] text-[var(--text-primary)]" data-theme="app">
-      <TopNavbar rightSlot={<div className="text-[13px] text-[var(--text-muted)]">Flowstate AI</div>} />
+      <TopNavbar rightSlot={<div className="text-[13px] text-[var(--text-muted)]">FundMe Readiness</div>} />
 
       <div className="fixed inset-x-0 top-0 z-20 h-0.5 bg-[var(--border)]">
         <motion.div animate={{ width: `${(elapsed / 5000) * 100}%` }} className="h-full bg-[var(--accent-amber)]" initial={{ width: 0 }} />
@@ -62,7 +62,7 @@ export default function ProcessingPage() {
 
       <div className="flex min-h-[calc(100vh-74px)] items-center justify-center px-4">
         <div className="w-full max-w-[760px] text-center">
-          <div className="text-[12px] text-[var(--text-muted)]">Flowstate AI</div>
+          <div className="text-[12px] text-[var(--text-muted)]">FundMe Readiness</div>
           <motion.h1
             animate={{ opacity: 1, y: 0 }}
             className="mt-4 text-[52px] font-semibold tracking-[-0.05em] sm:text-[62px]"

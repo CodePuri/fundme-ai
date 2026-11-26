@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertTriangle,
@@ -36,6 +36,25 @@ export function SlideRewriteComparator({
   const [activeSlideId, setActiveSlideId] = useState<string>("tam");
   const [viewMode, setViewMode] = useState<"side-by-side" | "before" | "after">("side-by-side");
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const syncMobileViewMode = () => {
+      if (mq.matches) {
+        setViewMode((current) => (current === "side-by-side" ? "after" : current));
+      }
+    };
+    syncMobileViewMode();
+    mq.addEventListener("change", syncMobileViewMode);
+    return () => mq.removeEventListener("change", syncMobileViewMode);
+  }, []);
+
+  const viewModeOptions = [
+    { id: "before" as const, label: "Ghosted", mobileHidden: false },
+    { id: "side-by-side" as const, label: "Side-by-Side", mobileHidden: true },
+    { id: "after" as const, label: "Partner-Ready", mobileHidden: false },
+  ];
+
   const currentSlide =
     SLIDE_REWRITE_DATA.find((s) => s.id === activeSlideId) || SLIDE_REWRITE_DATA[0];
 
@@ -58,50 +77,35 @@ export function SlideRewriteComparator({
 
         {/* View Mode Switcher (Mobile/Desktop) */}
         <div className="flex items-center gap-2">
-          <div className="relative inline-flex items-center rounded-xl bg-white/[0.06] p-1 border border-white/[0.08]">
-            <button
-              type="button"
-              onClick={() => setViewMode("before")}
-              className={`relative z-10 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                viewMode === "before" ? "text-white" : "text-[#fcfaf7]/[0.6] hover:text-white"
-              }`}
-            >
-              Ghosted
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("side-by-side")}
-              className={`relative z-10 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer hidden sm:inline-block ${
-                viewMode === "side-by-side" ? "text-white" : "text-[#fcfaf7]/[0.6] hover:text-white"
-              }`}
-            >
-              Side-by-Side
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("after")}
-              className={`relative z-10 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
-                viewMode === "after" ? "text-white" : "text-[#fcfaf7]/[0.6] hover:text-white"
-              }`}
-            >
-              Partner-Ready
-            </button>
-
-            {/* Sliding Pill Indicator */}
-            <motion.div
-              layoutId="comparatorViewModeIndicator"
-              className="absolute inset-y-1 rounded-lg bg-[#ff6b3d] shadow-sm -z-0"
-              style={{
-                left:
-                  viewMode === "before"
-                    ? "4px"
-                    : viewMode === "side-by-side"
-                    ? "calc(33.33% + 2px)"
-                    : "calc(66.66% - 1px)",
-                width: "calc(33.33% - 4px)",
-              }}
-              transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.pillSnap}
-            />
+          <div
+            role="group"
+            aria-label="Slide comparison view mode"
+            className="relative inline-flex items-center rounded-xl bg-white/[0.06] p-1 border border-white/[0.08]"
+          >
+            {viewModeOptions.map((tab) => {
+              const isActive = viewMode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setViewMode(tab.id)}
+                  className={`relative min-h-11 items-center justify-center rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                    tab.mobileHidden ? "hidden sm:inline-flex" : "inline-flex"
+                  } ${isActive ? "text-white" : "text-[#fcfaf7]/[0.6] hover:text-white"}`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="comparatorViewModeIndicator"
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-lg bg-[#ff6b3d] shadow-sm"
+                      transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.pillSnap}
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -114,8 +118,9 @@ export function SlideRewriteComparator({
             <button
               key={slide.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => setActiveSlideId(slide.id)}
-              className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all shrink-0 cursor-pointer border ${
+              className={`relative inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all shrink-0 cursor-pointer border ${
                 isActive
                   ? "bg-white/[0.12] border-white/[0.2] text-white shadow-xs"
                   : "bg-white/[0.02] border-white/[0.06] text-[#fcfaf7]/[0.6] hover:bg-white/[0.05] hover:text-white"
@@ -291,7 +296,7 @@ export function SlideRewriteComparator({
         <button
           type="button"
           onClick={onClaimFreeFiling}
-          className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+          className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
         >
           <span>Get My Deck Re-Written Free</span>
           <ArrowRight className="h-4 w-4" />

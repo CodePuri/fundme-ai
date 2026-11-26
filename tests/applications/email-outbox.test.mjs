@@ -32,7 +32,7 @@ test("marketing jobs require consent and only use current, confirmed opportuniti
   const ef = items.find(({ slug }) => slug === "entrepreneurs-first");
   assert.equal(ef?.deadline, "2026-12-04");
   assert.ok(!digestOpportunities({ ...optedIn, city: "Delhi" }, profile, date).some(({ slug }) => slug === "entrepreneurs-first"));
-  assert.ok(!digestOpportunities(optedIn, profile, Date.parse("2026-12-22T08:00:00Z")).length);
+  assert.ok(!digestOpportunities(optedIn, profile, Date.parse("2026-12-26T08:00:00Z")).length);
   assert.equal(emailSchedule(date).week, "2026-11-30");
   assert.ok(!updateJobs(defaultEmailPreferences, items, emailSchedule(date).week).length);
   assert.deepEqual(updateJobs(optedIn, [ef], emailSchedule(date).week), [

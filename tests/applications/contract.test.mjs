@@ -4,7 +4,7 @@ import test from "node:test";
 import { isApplicationUuid, parseApplicationChange, PACKET_MAX_LENGTH, RECEIPT_MAX_LENGTH } from "../../lib/applications/contract.ts";
 import { getApplicationDestination, getApplicationDestinationForOpportunity } from "../../lib/applications/destinations.ts";
 
-const checkedAt = Date.parse("2026-11-18T18:34:32Z");
+const checkedAt = Date.parse("2026-11-25T10:00:00Z");
 const requestId = "f2c52a64-42a9-40eb-929e-731151e62758";
 const approveUrl = "https://example.test/apply";
 const approval = { action: "approve", destinationUrl: approveUrl, version: 0, requestId, content: "  Packet text  " };

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }}
           />
           <Suspense fallback={null}><PostHogProvider /></Suspense>
+          <Suspense fallback={null}><GoogleAnalytics /></Suspense>
           <DemoProvider>
             <MotionProvider>
               <AssessmentProvider>
