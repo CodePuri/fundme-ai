@@ -1,10 +1,16 @@
 import type { Application, ApplicationList, ApplicationSummary } from "../applications/contract.ts";
+import type {
+  CreateSubmitatorBatchResult,
+  PublicDocketProof,
+  RecordPartnerReplyResult,
+  TrackerDocketsResult,
+} from "../applications/submitator.ts";
 import { json, type DatabaseExecutor } from "./server.ts";
 
 export function filingsRepository({ rows, first, scalar }: DatabaseExecutor) {
   return {
     application_credit_balance(p: { p_owner: string | null }) {
-      return scalar<{ credits: number; free: string; subscription?: { status?: string } }>("application_credit_balance",
+      return scalar<{ credits: number; free: string; reserved?: number; used?: number; subscription?: { status?: string } }>("application_credit_balance",
         "SELECT public.application_credit_balance($1::text) AS value",
         [p.p_owner]);
     },
@@ -42,6 +48,16 @@ export function filingsRepository({ rows, first, scalar }: DatabaseExecutor) {
         "SELECT public.create_catalog_funding_application($1::text, $2::text, $3::text, $4::text, $5::text, $6::uuid) AS value",
         [p.p_owner, p.p_opportunity, p.p_name, p.p_workflow, p.p_destination, p.p_catalog_version]);
     },
+    create_submitator_batch(p: {
+      p_owner: string | null;
+      p_payload: unknown;
+      p_targets: unknown;
+      p_request_id?: string | null;
+    }) {
+      return scalar<CreateSubmitatorBatchResult>("create_submitator_batch",
+        "SELECT public.create_submitator_batch($1::text, $2::jsonb, $3::jsonb, $4::uuid) AS value",
+        [p.p_owner, json(p.p_payload), json(p.p_targets), p.p_request_id ?? null]);
+    },
     get_funding_application(p: { p_owner: string | null; p_opportunity: string | null }) {
       return scalar<ApplicationSummary>("get_funding_application",
         "SELECT public.get_funding_application($1::text, $2::text) AS value",
@@ -52,6 +68,11 @@ export function filingsRepository({ rows, first, scalar }: DatabaseExecutor) {
         "SELECT public.get_funding_application_by_id($1::text, $2::uuid) AS value",
         [p.p_owner, p.p_application_id]);
     },
+    get_public_docket_proof(p: { p_docket_code: string | null }) {
+      return scalar<PublicDocketProof>("get_public_docket_proof",
+        "SELECT public.get_public_docket_proof($1::text) AS value",
+        [p.p_docket_code]);
+    },
     list_application_operator_queue(p: { p_actor: string | null; p_after_at: string | null; p_after_id: string | null }) {
       return scalar<Array<{ id: string; updated_at: string }>>("list_application_operator_queue",
         "SELECT public.list_application_operator_queue($1::text, $2::timestamptz, $3::uuid) AS value",
@@ -60,6 +81,11 @@ export function filingsRepository({ rows, first, scalar }: DatabaseExecutor) {
     list_funding_applications(p: { p_owner: string | null }) {
       return scalar<ApplicationList>("list_funding_applications",
         "SELECT public.list_funding_applications($1::text) AS value",
+        [p.p_owner]);
+    },
+    list_tracker_dockets(p: { p_owner: string | null }) {
+      return scalar<TrackerDocketsResult>("list_tracker_dockets",
+        "SELECT public.list_tracker_dockets($1::text) AS value",
         [p.p_owner]);
     },
     publish_fundme_opportunity(p: {
@@ -92,6 +118,27 @@ export function filingsRepository({ rows, first, scalar }: DatabaseExecutor) {
       return scalar<unknown>("recheck_fundme_opportunity",
         "SELECT public.recheck_fundme_opportunity($1::text, $2::uuid, $3::text, $4::uuid, $5::jsonb) AS value",
         [p.p_actor, p.p_request, p.p_slug, p.p_expected, json(p.p_observation)]);
+    },
+    record_partner_reply(p: {
+      p_application_id?: string | null;
+      p_docket_code?: string | null;
+      p_sender_email: string;
+      p_subject?: string | null;
+      p_snippet?: string | null;
+      p_sentiment?: string | null;
+      p_provider_message_id?: string | null;
+    }) {
+      return scalar<RecordPartnerReplyResult>("record_partner_reply",
+        "SELECT public.record_partner_reply($1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text) AS value",
+        [
+          p.p_application_id ?? null,
+          p.p_docket_code ?? null,
+          p.p_sender_email,
+          p.p_subject ?? "",
+          p.p_snippet ?? "",
+          p.p_sentiment ?? "receipt",
+          p.p_provider_message_id ?? null,
+        ]);
     },
     run_application_operator_action(p: { p_actor: string | null; p_request: string | null; p_operation: string | null; p_details: unknown }) {
       return scalar<unknown>("run_application_operator_action",

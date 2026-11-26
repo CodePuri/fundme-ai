@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
+
+import type { ApplicationSummary } from "@/lib/applications/contract";
+import type { PartnerReplyRecord, SubmitatorBatchSummary, SubmitatorDocket } from "@/lib/applications/submitator";
 import { getDatabase } from "@/lib/db/database";
 
 export const dynamic = "force-dynamic";
@@ -17,39 +20,76 @@ export async function GET() {
     if (userId) {
       try {
         const db = getDatabase();
-        const userAppsResult = await db.list_funding_applications({ p_owner: userId });
-        if (!userAppsResult.error && userAppsResult.data) {
-          const userApps = Array.isArray(userAppsResult.data.applications)
+        const [userAppsResult, trackerDocketsResult] = await Promise.all([
+          db.list_funding_applications({ p_owner: userId }),
+          db.list_tracker_dockets({ p_owner: userId }),
+        ]);
+
+        const appsReady = !userAppsResult.error && Boolean(userAppsResult.data);
+        const docketsReady = !trackerDocketsResult.error && Boolean(trackerDocketsResult.data);
+
+        if (appsReady || docketsReady) {
+          const userApps: ApplicationSummary[] = appsReady && Array.isArray(userAppsResult.data?.applications)
             ? userAppsResult.data.applications
             : [];
-          return NextResponse.json({
-            ok: true,
-            authenticated: true,
-            totalApplications: userApps.length,
-            stats: {
-              preFlightPassed: userApps.filter(
-                (a) => a.status === "draft" || a.status === "founder_action_required",
+          const dockets: SubmitatorDocket[] = docketsReady && Array.isArray(trackerDocketsResult.data?.dockets)
+            ? trackerDocketsResult.data.dockets
+            : [];
+          const batches: SubmitatorBatchSummary[] = docketsReady && Array.isArray(trackerDocketsResult.data?.batches)
+            ? trackerDocketsResult.data.batches
+            : [];
+          const replies: PartnerReplyRecord[] = docketsReady && Array.isArray(trackerDocketsResult.data?.replies)
+            ? trackerDocketsResult.data.replies
+            : [];
+
+          const unlinkedVerifiedApps = userApps.filter(
+            (a) => a.status === "delivery_verified" && !replies.some((r) => r.applicationId === a.id),
+          ).length;
+
+          const stats = {
+            preFlightPassed:
+              userApps.filter((a) => a.status === "draft" || a.status === "founder_action_required").length
+              + dockets.filter((d) => d.status === "queued" || d.status === "processing").length,
+            docketsGenerated:
+              userApps.filter((a) => a.status === "founder_reported" || a.status === "delivery_verified").length
+              + dockets.length,
+            awaitingReview:
+              userApps.filter((a) => a.status === "founder_action_required" || a.status === "founder_reported").length
+              + dockets.filter((d) =>
+                d.status === "queued"
+                || d.status === "processing"
+                || d.status === "submitted"
+                || d.status === "action_needed",
               ).length,
-              docketsGenerated: userApps.filter(
-                (a) => a.status === "founder_reported" || a.status === "delivery_verified",
-              ).length,
-              awaitingReview: userApps.filter(
-                (a) => a.status === "founder_action_required" || a.status === "founder_reported",
-              ).length,
-              repliesReceived: userApps.filter((a) => a.status === "delivery_verified").length,
+            repliesReceived: replies.length + unlinkedVerifiedApps,
+          };
+
+          return NextResponse.json(
+            {
+              ok: true,
+              authenticated: true,
+              isSampleBenchmark: false,
+              hasStartup: appsReady ? Boolean(userAppsResult.data?.hasStartup) : dockets.length > 0,
+              totalApplications: userApps.length + dockets.length,
+              stats,
+              applications: userApps.slice(0, 20),
+              dockets: dockets.slice(0, 30),
+              batches: batches.slice(0, 10),
+              replies: replies.slice(0, 25),
             },
-            applications: userApps.slice(0, 10),
-          });
+            { headers: { "Cache-Control": "private, no-store" } },
+          );
         }
       } catch {
-        // Fall back to preview summary below
+        // Return clean unconfigured/fallback payload below if DB is unreachable
       }
     }
 
-    // Default institutional preview summary for public landing page
+    // Clearly labelled illustrative institutional benchmark example for signed-out public preview
     return NextResponse.json({
       ok: true,
       authenticated: false,
+      isSampleBenchmark: true,
       totalApplications: 6,
       stats: {
         preFlightPassed: 6,
@@ -63,12 +103,16 @@ export async function GET() {
         vcs: { count: 1, totalCheckUsd: "$250k" },
         directories: { count: 1, domainAuthorityAvg: 91 },
       },
+      applications: [],
+      dockets: [],
+      batches: [],
+      replies: [],
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Failed to load tracker summary";
     return NextResponse.json(
       { ok: false, error: message },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

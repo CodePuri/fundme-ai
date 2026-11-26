@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useUser } from "@clerk/nextjs";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { PageShell } from "@/components/app/page-shell";
 import { StartupProgramLogo } from "@/components/startup-programs/startup-program-logo";
@@ -17,6 +18,13 @@ import {
   type Application,
   type ApplicationList,
 } from "@/lib/applications/contract";
+import {
+  DOCKET_STATUS_META,
+  type PartnerReplyRecord,
+  type ReplySentiment,
+  type SubmitatorBatchSummary,
+  type SubmitatorDocket,
+} from "@/lib/applications/submitator";
 import { OpportunityEvidence } from "@/components/startup-programs/opportunity-evidence";
 import { opportunityIdentity, type OfficialOpportunity } from "@/lib/opportunities/inventory";
 import { reopenPacketDraft, startPreparedPacket, type PreparedPacket } from "@/lib/applications/packet-editor";
@@ -35,6 +43,25 @@ type WorkspaceData = {
 type WorkspaceProps = { opportunity: OfficialOpportunity; applicationId?: never }
   | { opportunity?: never; applicationId: string };
 type ApplicationAction = "approve" | "report" | "release" | "rebind";
+
+type TrackerSummaryData = {
+  stats?: {
+    preFlightPassed: number;
+    docketsGenerated: number;
+    awaitingReview: number;
+    repliesReceived: number;
+  };
+  dockets?: SubmitatorDocket[];
+  batches?: SubmitatorBatchSummary[];
+  replies?: PartnerReplyRecord[];
+};
+
+const SENTIMENT_BADGE: Record<ReplySentiment, { label: string; tone: "green" | "amber" | "neutral" | "blue" }> = {
+  interested: { label: "Partner Interested", tone: "green" },
+  info_requested: { label: "Info Requested", tone: "amber" },
+  passed: { label: "Passed", tone: "neutral" },
+  receipt: { label: "Portal Receipt", tone: "blue" },
+};
 
 export function LoadingError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
@@ -56,49 +83,192 @@ export function StartupRequired() {
 }
 
 export function ApplicationListView({ tracker = false }: { tracker?: boolean }) {
+  const { user } = useUser();
   const { state, retry } = useApplicationLoad<ApplicationList>("");
+  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
+  const [trackerSummary, setTrackerSummary] = useState<TrackerSummaryData | null>(null);
+
+  useEffect(() => {
+    if (!tracker || !user?.id) return;
+    const controller = new AbortController();
+    fetch("/api/applications/tracker-summary", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && data?.ok) {
+          setTrackerSummary({
+            stats: data.stats,
+            dockets: Array.isArray(data.dockets) ? data.dockets : [],
+            batches: Array.isArray(data.batches) ? data.batches : [],
+            replies: Array.isArray(data.replies) ? data.replies : [],
+          });
+        }
+      })
+      .catch(() => {
+        // Primary application list still loads independently
+      });
+    return () => controller.abort();
+  }, [tracker, user?.id, summaryRefreshKey]);
+
+  const dockets = trackerSummary?.dockets ?? [];
+  const replies = trackerSummary?.replies ?? [];
+  const applications = state?.data?.applications ?? [];
+  const hasAnyTrackerItems = applications.length > 0 || dockets.length > 0 || replies.length > 0;
 
   return (
     <PageShell>
       <div>
         <h1 className="text-[38px] font-semibold leading-none tracking-[-0.04em]">{tracker ? "Tracker" : "Applications"}</h1>
         <p className="mt-4 text-sm text-[var(--text-muted)]">
-          {tracker ? "Follow your applications from packet approval to delivery verification." : "Prepare your application packets and file with each program yourself."}
+          {tracker
+            ? "Follow every direct application, Submitator batch docket, 48-hour SLA proof receipt, and partner reply in one place."
+            : "Prepare your application packets and file with each program yourself."}
         </p>
       </div>
       {!state ? <p role="status">Loading applications…</p> : null}
-      {state?.error ? <LoadingError message={state.error} onRetry={retry} /> : null}
-      {state?.data?.hasStartup === false ? <StartupRequired /> : null}
-      {state?.data?.hasStartup && state.data.applications.length === 0 ? (
+      {state?.error ? (
+        <LoadingError
+          message={state.error}
+          onRetry={() => {
+            retry();
+            setSummaryRefreshKey((k) => k + 1);
+          }}
+        />
+      ) : null}
+
+      {tracker && trackerSummary?.stats ? (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Panel className="p-4">
+            <div className="text-xs text-[var(--text-muted)]">Pre-Flight Passed</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{trackerSummary.stats.preFlightPassed}</div>
+          </Panel>
+          <Panel className="p-4">
+            <div className="text-xs text-[var(--text-muted)]">Dockets Generated</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{trackerSummary.stats.docketsGenerated}</div>
+          </Panel>
+          <Panel className="p-4">
+            <div className="text-xs text-[var(--text-muted)]">Awaiting Review</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{trackerSummary.stats.awaitingReview}</div>
+          </Panel>
+          <Panel className="p-4">
+            <div className="text-xs text-[var(--text-muted)]">Partner Replies</div>
+            <div className="mt-1 text-2xl font-bold tabular-nums">{trackerSummary.stats.repliesReceived}</div>
+          </Panel>
+        </div>
+      ) : null}
+
+      {state?.data?.hasStartup === false && !hasAnyTrackerItems ? <StartupRequired /> : null}
+      {state?.data?.hasStartup && !hasAnyTrackerItems ? (
         <Panel>
           <PanelTitle>No applications yet</PanelTitle>
-          <PanelDescription>Choose a program and start an application to track it here.</PanelDescription>
-          <Link className="mt-4 inline-block text-sm font-medium underline" href="/app/matches">Find opportunities</Link>
+          <PanelDescription>Choose a program or queue a Submitator batch to track live proof dockets here.</PanelDescription>
+          <div className="mt-4 flex flex-wrap gap-4">
+            <Link className="inline-block text-sm font-medium underline" href="/app/matches">Find opportunities</Link>
+            <Link className="inline-block text-sm font-medium underline" href="/#directory-engine">Launch Submitator batch</Link>
+          </div>
         </Panel>
       ) : null}
-      <ul className="grid gap-3">
-        {state?.data?.applications.map((application) => (
-          <li key={application.id}>
-            <Panel className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <StartupProgramLogo name={application.opportunity_name} size={36} slug={application.opportunity_slug} />
-                <div>
-                  <PanelTitle>{application.opportunity_name}</PanelTitle>
-                  <time className="mt-1 block text-sm text-[var(--text-muted)]" dateTime={application.updated_at}>
-                    {new Date(application.updated_at).toLocaleDateString()}
-                  </time>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <Badge>{applicationStatusLabels[application.status]}</Badge>
-                <Link className="text-sm font-medium underline" href={`/app/applications/${application.id}`}>
-                  Open application<span className="sr-only"> for {application.opportunity_name}</span>
-                </Link>
-              </div>
-            </Panel>
-          </li>
-        ))}
-      </ul>
+
+      {tracker && dockets.length > 0 ? (
+        <section aria-label="Queued Submitator dockets" className="space-y-3">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Submitator Batch Dockets</h2>
+          <ul className="grid gap-3">
+            {dockets.map((docket) => {
+              const meta = DOCKET_STATUS_META[docket.status] ?? DOCKET_STATUS_META.queued;
+              return (
+                <li key={docket.id}>
+                  <Panel className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <StartupProgramLogo name={docket.targetName} size={36} slug={docket.targetSlug} />
+                      <div>
+                        <PanelTitle>{docket.targetName}</PanelTitle>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span className="font-mono font-semibold text-[#bd4e28]">{docket.docketCode}</span>
+                          <span>•</span>
+                          <span>SLA: {docket.guaranteeStatus?.replace(/_/g, " ") ?? "active"}</span>
+                          <span>•</span>
+                          <time dateTime={docket.updatedAt}>{new Date(docket.updatedAt).toLocaleDateString()}</time>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Badge tone={meta.tone}>{meta.label}</Badge>
+                      <Link className="inline-flex min-h-11 items-center text-sm font-medium underline" href={docket.proofUrl || `/proof/${docket.docketCode}`}>
+                        Verify proof
+                      </Link>
+                    </div>
+                  </Panel>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {tracker && replies.length > 0 ? (
+        <section aria-label="Partner and portal replies" className="space-y-3">
+          <h2 className="text-lg font-semibold tracking-[-0.02em]">Partner &amp; Portal Replies</h2>
+          <ul className="grid gap-3">
+            {replies.map((reply) => {
+              const sentiment = SENTIMENT_BADGE[reply.sentiment] ?? SENTIMENT_BADGE.receipt;
+              return (
+                <li key={reply.id}>
+                  <Panel className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[var(--text-primary)]">{reply.targetName}</span>
+                          {reply.docketCode ? (
+                            <Link className="font-mono text-xs font-semibold text-[#bd4e28] underline" href={`/proof/${reply.docketCode}`}>
+                              {reply.docketCode}
+                            </Link>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          From {reply.senderEmail} · {new Date(reply.receivedAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <Badge tone={sentiment.tone}>{sentiment.label}</Badge>
+                    </div>
+                    {reply.subject ? <p className="text-sm font-medium text-[var(--text-primary)]">{reply.subject}</p> : null}
+                    {reply.snippet ? <p className="text-sm text-[var(--text-muted)]">{reply.snippet}</p> : null}
+                  </Panel>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {applications.length > 0 ? (
+        <section aria-label="Direct program applications" className="space-y-3">
+          {tracker && (dockets.length > 0 || replies.length > 0) ? (
+            <h2 className="text-lg font-semibold tracking-[-0.02em]">Direct Program Applications</h2>
+          ) : null}
+          <ul className="grid gap-3">
+            {applications.map((application) => (
+              <li key={application.id}>
+                <Panel className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <StartupProgramLogo name={application.opportunity_name} size={36} slug={application.opportunity_slug} />
+                    <div>
+                      <PanelTitle>{application.opportunity_name}</PanelTitle>
+                      <time className="mt-1 block text-sm text-[var(--text-muted)]" dateTime={application.updated_at}>
+                        {new Date(application.updated_at).toLocaleDateString()}
+                      </time>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4">
+                    <Badge>{applicationStatusLabels[application.status]}</Badge>
+                    <Link className="inline-flex min-h-11 items-center text-sm font-medium underline" href={`/app/applications/${application.id}`}>
+                      Open application<span className="sr-only"> for {application.opportunity_name}</span>
+                    </Link>
+                  </div>
+                </Panel>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </PageShell>
   );
 }
