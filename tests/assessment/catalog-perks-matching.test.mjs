@@ -155,6 +155,10 @@ test("funding-pillars resolves SISFS closed contradiction, includes startup perk
   assert.match(pillarsData + pillarsMatcher, /closed/i, "Must explicitly surface SISFS closed cycle status");
   assert.match(pillarsData, /iDEX Open Challenge|Karnataka ELEVATE/, "Must spotlight verified active grants alongside SISFS");
 
-  const previewSlice = previewDash.split("\n").slice(530, 586).join("\n");
+  const previewSlice = previewDash.split("\n").slice(530, 680).join("\n");
   assert.ok(previewSlice.includes("/app/matches"), "Authenticated/claim preview cards must route to /app/matches");
+  assert.ok(previewDash.includes("/api/assessment/latest?claim_token="), "Unclaimed preview must fetch /api/assessment/latest?claim_token=...");
+  assert.ok(previewDash.includes("/sign-up?redirect_url="), "Unclaimed preview must prompt sign-up with claim redirect");
+  assert.ok(previewDash.includes("raw_session?.report?.slideTeardowns"), "Preview must map slideTeardowns from raw_session");
+  assert.ok(previewDash.includes("Slide-by-slide teardown"), "Preview #diagnostic must render slideTeardowns when present");
 });

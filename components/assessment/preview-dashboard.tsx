@@ -96,12 +96,25 @@ export function PreviewDashboard() {
   const serverAssessment = activeServerRecord?.assessment ?? null;
   const serverFounder = activeServerRecord?.founder ?? null;
   const serverStartup = activeServerRecord?.startup ?? null;
+  const [unclaimedRecord, setUnclaimedRecord] = useState<{
+    claimToken: string;
+    assessment: any;
+    founder: any;
+    startup: any;
+  } | null>(null);
+  const [loadingUnclaimed, setLoadingUnclaimed] = useState(false);
   const [loadingServer, setLoadingServer] = useState(false);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const syncRequestRef = useRef(0);
   const completedSaveRef = useRef<string | null>(null);
   const urlClaimToken = searchParams.get("claim_token");
+  const activeUnclaimedRecord = !isSignedIn && urlClaimToken && unclaimedRecord?.claimToken === urlClaimToken
+    ? unclaimedRecord
+    : null;
+  const activeAssessment = serverAssessment ?? activeUnclaimedRecord?.assessment ?? null;
+  const activeFounder = serverFounder ?? activeUnclaimedRecord?.founder ?? null;
+  const activeStartup = serverStartup ?? activeUnclaimedRecord?.startup ?? null;
   const sessionPayload = useMemo(() => session.report ? JSON.stringify(session) : null, [session]);
   const [shareRecord, setShareRecord] = useState<{ ownerId: string; url: string } | null>(null);
   const shareUrl = forOwner(shareRecord, user?.id)?.url ?? null;
@@ -271,57 +284,108 @@ export function PreviewDashboard() {
     };
   }, [finalizeAnonymousSessionSave, assessmentHydrated, clerkLoaded, isSignedIn, session.claimToken, session.report, session.reportOwnerId, sessionPayload, urlClaimToken, user?.id]);
 
+  // Load unclaimed roast preview when an unauthenticated founder arrives with ?claim_token=...
+  useEffect(() => {
+    if ((clerkConfigured && !clerkLoaded) || isSignedIn || !urlClaimToken) return;
+    let active = true;
+    setLoadingUnclaimed(true);
+    setSaveError(null);
+
+    const claimEndpoint = "/api/assessment/latest?claim_token=" + encodeURIComponent(urlClaimToken);
+    fetch(claimEndpoint, { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (!active) return;
+        if (response.ok && data?.ok && data.hasAssessment && data.assessment) {
+          setUnclaimedRecord({
+            claimToken: urlClaimToken,
+            assessment: data.assessment,
+            founder: data.founder ?? null,
+            startup: data.startup ?? null,
+          });
+        } else {
+          setSaveError(data?.error || "We could not load this roast preview.");
+        }
+      })
+      .catch(() => {
+        if (active) setSaveError("We could not load this roast preview. Refresh to retry.");
+      })
+      .finally(() => {
+        if (active) setLoadingUnclaimed(false);
+      });
+
+    return () => { active = false; };
+  }, [clerkConfigured, clerkLoaded, isSignedIn, urlClaimToken]);
+
   if (!demoHydrated || (clerkConfigured && !clerkLoaded) || (isSignedIn && !assessmentHydrated)
-    || (isSignedIn && loadingServer && !serverAssessment)) {
+    || (isSignedIn && loadingServer && !serverAssessment)
+    || (!isSignedIn && Boolean(urlClaimToken) && loadingUnclaimed && !activeUnclaimedRecord && !saveError)) {
     return <div className="premium-card p-8 text-[15px] text-[var(--text-secondary)]">Opening your saved assessment workspace…</div>;
   }
 
   // Determine active report and names
-  const report: FundingReadinessReport | null = serverAssessment ? {
-    rubricVersion: serverAssessment.rubric_version || "fundme-demo-rubric@1",
-    generatedAt: serverAssessment.created_at,
-    readinessScore: serverAssessment.readiness_score,
-    verdict: serverAssessment.verdict,
-    conciseVerdict: serverAssessment.concise_verdict || serverAssessment.verdict,
-    evidenceCoverage: serverAssessment.evidence_coverage,
-    confidence: serverAssessment.confidence,
-    completionState: serverAssessment.completion_state,
-    tractionState: serverAssessment.traction_state,
-    strongestDimension: serverAssessment.strongest_dimension,
-    weakestDimension: serverAssessment.weakest_dimension,
-    dimensions: serverAssessment.dimensions || [],
-    evidence: serverAssessment.evidence || [],
-    findings: serverAssessment.findings || [],
-    founderReview: serverAssessment.founder_review || { credibility: "", founderMarketFit: "", profilePositioning: "" },
-    startupReview: serverAssessment.startup_review || { problem: "", solution: "", market: "", differentiation: "", traction: "", fundingNarrative: "" },
-    deckReview: serverAssessment.deck_review || { status: "not-provided", summary: "", findings: [] },
-    actions: serverAssessment.actions || [],
+  const report: FundingReadinessReport | null = activeAssessment ? {
+    rubricVersion: activeAssessment.rubric_version || "fundme-demo-rubric@1",
+    generatedAt: activeAssessment.created_at,
+    readinessScore: activeAssessment.readiness_score,
+    verdict: activeAssessment.verdict,
+    conciseVerdict: activeAssessment.concise_verdict || activeAssessment.verdict,
+    evidenceCoverage: activeAssessment.evidence_coverage,
+    confidence: activeAssessment.confidence,
+    completionState: activeAssessment.completion_state,
+    tractionState: activeAssessment.traction_state,
+    strongestDimension: activeAssessment.strongest_dimension,
+    weakestDimension: activeAssessment.weakest_dimension,
+    dimensions: activeAssessment.dimensions || [],
+    evidence: activeAssessment.evidence || [],
+    findings: activeAssessment.findings || [],
+    founderReview: activeAssessment.founder_review || { credibility: "", founderMarketFit: "", profilePositioning: "" },
+    startupReview: activeAssessment.startup_review || { problem: "", solution: "", market: "", differentiation: "", traction: "", fundingNarrative: "" },
+    deckReview: activeAssessment.deck_review || { status: "not-provided", summary: "", findings: [] },
+    slideTeardowns: Array.isArray(activeAssessment.slide_teardowns)
+      ? activeAssessment.slide_teardowns
+      : Array.isArray(activeAssessment.raw_session?.report?.slideTeardowns)
+        ? activeAssessment.raw_session.report.slideTeardowns
+        : undefined,
+    actions: activeAssessment.actions || [],
   } : localReportForViewer(session.report, isSignedIn, session.reportOwnerId);
 
-  const founderName = serverFounder?.name
-    || serverAssessment?.founder_name
+  const founderName = activeFounder?.name
+    || activeAssessment?.founder_name
     || user?.fullName
     || user?.firstName
     || (!isSignedIn ? session.input.founderName.trim() : "")
     || "Founder";
 
-  const startupName = serverStartup?.startup_name
-    || serverAssessment?.startup_name
+  const startupName = activeStartup?.startup_name
+    || activeAssessment?.startup_name
     || (!isSignedIn ? session.input.startupName.trim() : "")
     || "Your startup";
 
   const isAuthenticated = state.isAuthenticated || isSignedIn;
 
-  if (!isAuthenticated && !serverAssessment) {
+  if (!isAuthenticated && !activeAssessment) {
     return (
       <section className="premium-card mx-auto max-w-xl p-6 text-center sm:p-8">
         <LockKeyhole className="mx-auto size-6 text-[#ff6b3d]" />
         <h1 className="type-section-title mt-3">Save this assessment first.</h1>
-        <p className="mt-3 text-[15px] leading-6 text-[var(--text-secondary)]">Return to your result to continue into the Preview workspace.</p>
-        <Button className="mt-5" onClick={() => window.location.assign("/assessment/result")}>
-          Return to assessment
-          <ArrowRight className="size-4" />
-        </Button>
+        <p className="mt-3 text-[15px] leading-6 text-[var(--text-secondary)]">
+          {saveError ?? "Return to your result to continue into the Preview workspace."}
+        </p>
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+          <Button onClick={() => window.location.assign("/assessment/result")}>
+            Return to assessment
+            <ArrowRight className="size-4" />
+          </Button>
+          {urlClaimToken ? (
+            <Link
+              href="/#roast"
+              className="inline-flex min-h-11 items-center rounded-full border border-[var(--border)] px-4 text-sm font-semibold text-[var(--foreground)] hover:bg-black/5"
+            >
+              Run a fresh roast
+            </Link>
+          ) : null}
+        </div>
       </section>
     );
   }
@@ -355,7 +419,7 @@ export function PreviewDashboard() {
         <div className="flex items-center gap-3">
           <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#246b48]/20 bg-[#f3fbf6] px-3 py-1.5 text-[13px] font-semibold text-[var(--status-positive)]">
             <ShieldCheck aria-hidden="true" className="size-3.5" />
-            {serverAssessment ? "Saved to account" : "Preview assessment (this browser)"}
+            {serverAssessment ? "Saved to account" : activeUnclaimedRecord ? "Unclaimed roast preview" : "Preview assessment (this browser)"}
           </span>
           {isSignedIn ? (
             <button
@@ -369,6 +433,24 @@ export function PreviewDashboard() {
           ) : null}
         </div>
       </header>
+
+      {!isSignedIn && activeUnclaimedRecord && urlClaimToken ? (
+        <section className="flex flex-col gap-3 rounded-2xl border border-[#ff6b3d]/30 bg-[#fff8f4] p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-[#171513]">Your roast preview is ready to claim.</p>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Create your free account to attach this report permanently and match against verified grants, VCs, and cloud perks.
+            </p>
+          </div>
+          <Link
+            href={`/sign-up?redirect_url=${encodeURIComponent(`/app/preview?claim_token=${urlClaimToken}`)}`}
+            className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#171513] px-5 text-xs font-semibold text-white hover:bg-[#302d29]"
+          >
+            <span>Sign up to save report &amp; unlock matched funds</span>
+            <ArrowRight className="size-3.5 text-[#ff6b3d]" />
+          </Link>
+        </section>
+      ) : null}
 
       {saveStatus ? (
         <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 flex items-center gap-2">
@@ -468,6 +550,39 @@ export function PreviewDashboard() {
           <div className="rounded-xl border border-[var(--border)] p-4"><h3 className="font-semibold">Startup</h3>{Object.values(report.startupReview).filter(Boolean).map((detail, index) => <p className="mt-2 text-sm text-[var(--text-secondary)]" key={index}>{detail}</p>)}</div>
           <div className="rounded-xl border border-[var(--border)] p-4"><h3 className="font-semibold">Pitch deck</h3><p className="mt-2 text-sm text-[var(--text-secondary)]">{report.deckReview.summary}</p>{report.deckReview.findings.map((finding, index) => <p className="mt-2 text-sm text-[var(--text-secondary)]" key={index}>{finding}</p>)}</div>
         </div>
+        {report.slideTeardowns && report.slideTeardowns.length > 0 ? (
+          <div className="mt-5">
+            <h3 className="font-semibold">Slide-by-slide teardown</h3>
+            <div className="mt-2 grid gap-3 md:grid-cols-2">
+              {report.slideTeardowns.map((slide) => (
+                <article className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] p-4" key={slide.slideIndex}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-[var(--foreground)]">
+                      Slide {slide.slideIndex}: {slide.title}
+                    </p>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
+                        slide.grade === "strong"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : slide.grade === "fatal"
+                            ? "bg-red-100 text-red-800"
+                            : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {slide.grade}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-sm text-[var(--text-secondary)]">{slide.vcCritique}</p>
+                  {slide.rewritePrompt ? (
+                    <p className="mt-2 text-xs font-medium text-[var(--foreground)]">
+                      Fix: <span className="font-normal text-[var(--text-secondary)]">{slide.rewritePrompt}</span>
+                    </p>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <h3 className="mt-5 font-semibold">Action plan</h3>
         <ol className="mt-2 space-y-2 text-sm text-[var(--text-secondary)]">
           {report.actions.map((action, index) => <li key={`${action.horizon}-${index}`}><span className="font-medium text-[var(--text-primary)]">{action.title}:</span> {action.detail}</li>)}
