@@ -562,8 +562,11 @@ DECLARE
   v_sentiment text;
   v_provider_id text;
   v_existing_id uuid;
-  v_docket record;
-  v_app record;
+  v_docket_id uuid := NULL;
+  v_docket_owner text := NULL;
+  v_docket_status text := NULL;
+  v_app_id uuid := NULL;
+  v_app_owner text := NULL;
   v_owner text;
   v_reply_id uuid;
 BEGIN
@@ -587,20 +590,20 @@ BEGIN
 
   IF p_docket_code IS NOT NULL AND btrim(p_docket_code) <> '' THEN
     SELECT id, owner_clerk_id, status
-    INTO v_docket
+    INTO v_docket_id, v_docket_owner, v_docket_status
     FROM public.submission_dockets
     WHERE docket_code = upper(regexp_replace(btrim(p_docket_code), '^#', ''));
   END IF;
 
   IF p_application_id IS NOT NULL THEN
     SELECT f.id, s.clerk_user_id
-    INTO v_app
+    INTO v_app_id, v_app_owner
     FROM public.funding_applications f
     JOIN public.startup_profiles s ON s.id = f.startup_id
     WHERE f.id = p_application_id;
   END IF;
 
-  v_owner := COALESCE(v_docket.owner_clerk_id, v_app.clerk_user_id);
+  v_owner := COALESCE(v_docket_owner, v_app_owner);
   IF v_owner IS NULL THEN
     RETURN jsonb_build_object('ok', false, 'matched', false, 'reason', 'No matching docket or application found.');
   END IF;
@@ -615,8 +618,8 @@ BEGIN
     sentiment,
     provider_message_id
   ) VALUES (
-    v_app.id,
-    v_docket.id,
+    v_app_id,
+    v_docket_id,
     v_owner,
     v_sender,
     left(btrim(COALESCE(p_subject, '')), 300),
@@ -626,11 +629,11 @@ BEGIN
   )
   RETURNING id INTO v_reply_id;
 
-  IF v_docket.id IS NOT NULL THEN
-    IF v_sentiment = 'info_requested' AND v_docket.status IN ('queued', 'processing', 'submitted') THEN
-      UPDATE public.submission_dockets SET status = 'action_needed', updated_at = now() WHERE id = v_docket.id;
-    ELSIF v_sentiment IN ('receipt', 'interested') AND v_docket.status = 'submitted' THEN
-      UPDATE public.submission_dockets SET status = 'delivery_verified', updated_at = now() WHERE id = v_docket.id;
+  IF v_docket_id IS NOT NULL THEN
+    IF v_sentiment = 'info_requested' AND v_docket_status IN ('queued', 'processing', 'submitted') THEN
+      UPDATE public.submission_dockets SET status = 'action_needed', updated_at = now() WHERE id = v_docket_id;
+    ELSIF v_sentiment IN ('receipt', 'interested') AND v_docket_status = 'submitted' THEN
+      UPDATE public.submission_dockets SET status = 'delivery_verified', updated_at = now() WHERE id = v_docket_id;
     END IF;
   END IF;
 
@@ -639,8 +642,8 @@ BEGIN
     'matched', true,
     'duplicate', false,
     'replyId', v_reply_id,
-    'docketId', v_docket.id,
-    'applicationId', v_app.id
+    'docketId', v_docket_id,
+    'applicationId', v_app_id
   );
 END;
 $$;

@@ -549,23 +549,46 @@ function stripHtmlToText(input: string): string {
     .trim();
 }
 
-function extractSenderEmail(item: Record<string, unknown>): string | null {
-  const candidates: unknown[] = [
-    item.senderEmail,
-    item.sender_email,
-    item.from,
-    item.sender,
-    (item.From as Record<string, unknown> | undefined)?.Address,
-    item.From,
-    item.Email,
-  ];
-  for (const candidate of candidates) {
-    if (typeof candidate !== "string") continue;
+function extractEmailString(candidate: unknown): string | null {
+  if (typeof candidate === "string") {
     const angleMatch = candidate.match(/<([^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)>/);
     const email = (angleMatch ? angleMatch[1] : candidate).trim().toLowerCase();
     if (email && email.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       return email;
     }
+    return null;
+  }
+  if (Array.isArray(candidate)) {
+    for (const entry of candidate) {
+      const extracted = extractEmailString(entry);
+      if (extracted) return extracted;
+    }
+    return null;
+  }
+  if (candidate && typeof candidate === "object") {
+    const obj = candidate as Record<string, unknown>;
+    for (const key of ["email", "Email", "address", "Address"]) {
+      const extracted = extractEmailString(obj[key]);
+      if (extracted) return extracted;
+    }
+  }
+  return null;
+}
+
+function extractSenderEmail(item: Record<string, unknown>): string | null {
+  const candidates: unknown[] = [
+    item.senderEmail,
+    item.sender_email,
+    item.sender,
+    item.Sender,
+    item.from,
+    item.From,
+    item.email,
+    item.Email,
+  ];
+  for (const candidate of candidates) {
+    const email = extractEmailString(candidate);
+    if (email) return email;
   }
   return null;
 }

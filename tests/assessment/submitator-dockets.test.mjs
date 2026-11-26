@@ -34,6 +34,12 @@ test("Neon migration 005 defines RLS-protected tables and grants SECURITY DEFINE
     assert.ok(sql.includes(`public.${fn}`), `Missing RPC ${fn} in 005 migration`);
   }
   assert.ok(sql.includes("TO fundme_runtime"), "Must grant execute permissions to fundme_runtime");
+  assert.ok(
+    !sql.includes("v_docket record") && !sql.includes("v_app record"),
+    "record_partner_reply must use typed scalar variables instead of unassigned record variables (SQLSTATE 55000)",
+  );
+  assert.ok(sql.includes("v_docket_id uuid := NULL"));
+  assert.ok(sql.includes("v_app_id uuid := NULL"));
 });
 
 test("parseSubmitBatchPayload validates tagline length <= 60, URL, and target slugs", () => {
@@ -154,6 +160,38 @@ test("parseInboundReplyPayload extracts docketCode/applicationId and classifies 
   assert.equal(replies[0].senderEmail, "partner@surge.example");
   assert.equal(replies[1].applicationId, "22222222-2222-4222-8222-222222222222");
   assert.equal(replies[1].sentiment, "info_requested");
+
+  const nestedSenders = parseInboundReplyPayload({
+    items: [
+      {
+        sender: { email: "partner@ycombinator.com" },
+        subject: "Re: Startup Application [FD-SUB-TEST9999]",
+        text: "Thank you for applying...",
+        "message-id": "<judge-test-inbound@example.com>",
+      },
+      {
+        Sender: { Address: "Accelerator Desk <desk@techstars.example>" },
+        subject: "Re: Application FD-SUB-ABCD1234",
+        text: "Received your pitch.",
+        "message-id": "<ts-inbound@example.com>",
+      },
+      {
+        from: { address: "grants@birac.example" },
+        applicationId: "33333333-3333-4333-8333-333333333333",
+        subject: "BIRAC acknowledgement",
+        text: "Application logged.",
+      },
+    ],
+  });
+
+  assert.equal(nestedSenders.length, 3);
+  assert.equal(nestedSenders[0].senderEmail, "partner@ycombinator.com");
+  assert.equal(nestedSenders[0].docketCode, "FD-SUB-TEST9999");
+  assert.equal(nestedSenders[0].providerMessageId, "<judge-test-inbound@example.com>");
+  assert.equal(nestedSenders[1].senderEmail, "desk@techstars.example");
+  assert.equal(nestedSenders[1].docketCode, "FD-SUB-ABCD1234");
+  assert.equal(nestedSenders[2].senderEmail, "grants@birac.example");
+  assert.equal(nestedSenders[2].applicationId, "33333333-3333-4333-8333-333333333333");
 });
 
 test("tracker-summary, inbound-reply, /proof/[docketId], and SubmitatorEngine use real DB/API contracts", () => {
@@ -464,5 +502,49 @@ test("HTTP routes: submit-batch, inbound-reply, and tracker-summary enforce auth
   assert.equal(okInboundBody.matched, 1);
   assert.equal(recordedReplies.length, 1);
   assert.equal(recordedReplies[0].p_docket_code, "FD-SUB-A1B2C3D4");
+  assert.equal(recordedReplies[0].p_application_id, null);
   assert.equal(recordedReplies[0].p_sentiment, "interested");
+
+  // 7. Inbound reply accepts object-shaped { sender: { email } } and application-only null docketCode
+  const objectSenderInbound = await inboundReplyRoute.POST(
+    new Request("https://tryfundme.in/api/email/inbound-reply", {
+      method: "POST",
+      headers: { authorization: `Bearer ${testEnv.BREVO_WEBHOOK_SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        sender: { email: "partner@ycombinator.com" },
+        subject: "Re: Startup Application [FD-SUB-TEST9999]",
+        text: "Thank you for applying...",
+        "message-id": "<judge-test-inbound@example.com>",
+      }),
+    }),
+  );
+  assert.equal(objectSenderInbound.status, 200);
+  const objectSenderBody = await objectSenderInbound.json();
+  assert.equal(objectSenderBody.ok, true);
+  assert.equal(objectSenderBody.processed, 1);
+  assert.equal(objectSenderBody.matched, 1);
+  assert.equal(recordedReplies.length, 2);
+  assert.equal(recordedReplies[1].p_sender_email, "partner@ycombinator.com");
+  assert.equal(recordedReplies[1].p_docket_code, "FD-SUB-TEST9999");
+  assert.equal(recordedReplies[1].p_application_id, null);
+
+  const appOnlyInbound = await inboundReplyRoute.POST(
+    new Request("https://tryfundme.in/api/email/inbound-reply", {
+      method: "POST",
+      headers: { authorization: `Bearer ${testEnv.BREVO_WEBHOOK_SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        Sender: { Address: "grant-office@nidhi.example" },
+        applicationId: "44444444-4444-4444-8444-444444444444",
+        subject: "Grant review update",
+        text: "Thank you for applying.",
+      }),
+    }),
+  );
+  assert.equal(appOnlyInbound.status, 200);
+  const appOnlyBody = await appOnlyInbound.json();
+  assert.equal(appOnlyBody.processed, 1);
+  assert.equal(recordedReplies.length, 3);
+  assert.equal(recordedReplies[2].p_sender_email, "grant-office@nidhi.example");
+  assert.equal(recordedReplies[2].p_docket_code, null);
+  assert.equal(recordedReplies[2].p_application_id, "44444444-4444-4444-8444-444444444444");
 });
