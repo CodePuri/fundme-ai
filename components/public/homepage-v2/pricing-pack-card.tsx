@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useUser } from "@clerk/nextjs";
 import { motion } from "framer-motion";
 import {
-  Check,
   ShieldCheck,
   ArrowRight,
   Sparkles,
@@ -12,7 +12,6 @@ import {
   Flame,
   CheckCircle2,
   Clock,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { EMIL_SPRINGS } from "./motion-primitives";
@@ -28,6 +27,7 @@ export function PricingPackCard({
   onCurrencyChange,
   onClaimFreeFiling,
 }: PricingPackCardProps) {
+  const { isSignedIn } = useUser();
   const [internalCurrency, setInternalCurrency] = useState<"inr" | "usd">("inr");
   const activeCurrency = propsCurrency ?? internalCurrency;
   const setCurrency = onCurrencyChange ?? setInternalCurrency;
@@ -35,6 +35,11 @@ export function PricingPackCard({
   const proPrice = activeCurrency === "inr" ? "₹3,000" : "$35";
   const perFilingAmount = activeCurrency === "inr" ? "₹200" : "$2.30";
   const refundAmount = activeCurrency === "inr" ? "₹200" : "$2.30";
+
+  const checkoutTarget = `/app/settings?checkout=pack&currency=${activeCurrency}`;
+  const checkoutHref = isSignedIn
+    ? checkoutTarget
+    : `/sign-up?redirect_url=${encodeURIComponent(checkoutTarget)}`;
 
   const handleCurrencyToggle = (c: "inr" | "usd") => {
     setCurrency(c);
@@ -46,9 +51,8 @@ export function PricingPackCard({
   const handleProClick = () => {
     toast.success("Opening Pro Investor Launch Pack...", {
       id: "pro-investor-pack",
-      description: `Get 15 Filings for ${proPrice} with 100% money-back guarantee.`,
+      description: `Unlock 15 Submissions for ${proPrice} with 48h 100% money-back SLA.`,
     });
-    if (onClaimFreeFiling) onClaimFreeFiling();
   };
 
   return (
@@ -64,7 +68,7 @@ export function PricingPackCard({
             Start free. Upgrade when ready.
           </h2>
           <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            Get your deck grilled with zero credit card required. When you want full slide-by-slide rewrites and direct investor intros, unlock the Pro Launch Pack.
+            Upload your PDF deck for a slide-by-slide partner teardown with zero credit card required. Unlock the 15-Submission Launch Pack when you are ready to file across accelerators, VCs, grants, and startup directories.
           </p>
 
           {/* Currency Toggle */}
@@ -73,7 +77,7 @@ export function PricingPackCard({
               <button
                 type="button"
                 onClick={() => handleCurrencyToggle("inr")}
-                className={`relative z-10 px-3.5 py-1 text-xs font-bold transition-colors ${
+                className={`relative z-10 min-h-11 px-4 py-1 text-xs font-bold transition-colors ${
                   activeCurrency === "inr" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
                 }`}
               >
@@ -82,7 +86,7 @@ export function PricingPackCard({
               <button
                 type="button"
                 onClick={() => handleCurrencyToggle("usd")}
-                className={`relative z-10 px-3.5 py-1 text-xs font-bold transition-colors ${
+                className={`relative z-10 min-h-11 px-4 py-1 text-xs font-bold transition-colors ${
                   activeCurrency === "usd" ? "text-white" : "text-[#645d54] hover:text-[#171513]"
                 }`}
               >
@@ -126,22 +130,22 @@ export function PricingPackCard({
                 </span>
               </div>
 
-              <ul className="space-y-3.5 text-xs sm:text-sm text-[#171513]">
+              <ul className="space-y-3.5 text-sm text-[#171513]">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#107e3e] shrink-0" />
-                  <span>1 Complete Pitch Deck Roast & Teardown</span>
+                  <span>Real PDF &amp; URL Slide-by-Slide Deck Roast</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#107e3e] shrink-0" />
-                  <span>Simulated Partner Readiness Score (0–100)</span>
+                  <span>AI Partner Readiness Score (0–100) + Fatal Red Flags</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#107e3e] shrink-0" />
-                  <span>Top 3 fatal partner red flags identified</span>
+                  <span>1st Verified Program Filing Included Free</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#107e3e] shrink-0" />
-                  <span>Confidentiality & full NDA protection</span>
+                  <span>Private workspace scorecard + shareable link</span>
                 </li>
               </ul>
             </div>
@@ -150,7 +154,7 @@ export function PricingPackCard({
               <button
                 type="button"
                 onClick={onClaimFreeFiling}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white border-2 border-[#171513] px-5 py-3.5 text-sm font-bold text-[#171513] hover:bg-[#171513] hover:text-white transition-all cursor-pointer"
+                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-white border-2 border-[#171513] px-5 py-3.5 text-base sm:text-sm font-bold text-[#171513] hover:bg-[#171513] hover:text-white transition-all cursor-pointer"
               >
                 <span>Claim 1st Filing Free</span>
                 <ArrowRight className="h-4 w-4" />
@@ -167,13 +171,13 @@ export function PricingPackCard({
             </div>
 
             <div>
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-[#ff6b3d]">
                   Pro Launch Pack
                 </span>
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff9900]">
-                  <Users className="h-3 w-3" />
-                  <span>4 of 15 slots remaining capacity</span>
+                  <Clock className="h-3 w-3" />
+                  <span>48h Filing SLA · Verified Capacity</span>
                 </span>
               </div>
 
@@ -181,7 +185,7 @@ export function PricingPackCard({
                 15 Submissions Pack
               </h3>
               <p className="text-xs text-white/70 mt-1.5 mb-6">
-                Complete narrative overhaul + 15 tailored submissions across accelerators and VCs.
+                Slide-by-slide teardown + 4-pillar niche matching + 15 Submitator filings with verifiable receipts.
               </p>
 
               <div className="mb-6 pb-6 border-b border-white/10">
@@ -198,44 +202,44 @@ export function PricingPackCard({
                 </p>
               </div>
 
-              <ul className="space-y-3.5 text-xs sm:text-sm text-white/90">
+              <ul className="space-y-3.5 text-sm text-white/90">
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
-                  <span className="font-semibold">Full Slide-by-Slide Deck Teardown & Rewrite Plan</span>
+                  <span className="font-semibold">Real PDF Slide-by-Slide Roast &amp; Rewrite Plan</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
-                  <span>Partner Memo Simulation (what partners argue)</span>
+                  <span>4-Pillar Niche Matching (VCs, Grants, Accelerators + Startup Perks)</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
-                  <span>15 Submissions across accelerators, VCs, and directories</span>
+                  <span>15 Submitator Launch Filings + Public /proof/[docketId] Receipts</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
-                  <span>Direct introductions to sector-matched check-writers</span>
+                  <span>Partner Reply &amp; Batch Status Tracking in Central Tracker</span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
-                  <span className="font-semibold text-[#107e3e] bg-[#107e3e]/20 px-2 py-0.5 rounded-md">
-                    100% Money-Back Guarantee: {refundAmount} refunded per unsubmitted entry
+                  <span className="font-semibold text-[#6ee7b7] bg-[#107e3e]/25 px-2 py-0.5 rounded-md">
+                    48h 100% Money-Back Guarantee: {refundAmount} refunded per unsubmitted entry
                   </span>
                 </li>
               </ul>
             </div>
 
             <div className="mt-8">
-              <button
-                type="button"
+              <Link
+                href={checkoutHref}
                 onClick={handleProClick}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-base sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
               >
                 <span>Get 15 Filings for {proPrice}</span>
                 <ArrowRight className="h-4 w-4" />
-              </button>
-              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-white/50 text-center">
+              </Link>
+              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-white/60 text-center">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#107e3e]" />
-                <span>Full refund if you don&apos;t discover at least 3 critical blindspots</span>
+                <span>48h SLA money-back guarantee on every unverified submission</span>
               </div>
             </div>
           </div>

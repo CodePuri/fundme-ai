@@ -1,9 +1,8 @@
 import { getDatabase } from "@/lib/db/database";
 import { applicationJson } from "@/lib/applications/server";
 import { authorizedEmailRequest, validEmailSecret } from "@/lib/email/security";
-import { billingSaleConfig } from "@/lib/billing/razorpay";
+import { billingSaleConfig, subscriptionIntent } from "@/lib/billing/razorpay";
 import { reconcileSubscription } from "@/lib/billing/server";
-import { subscriptionIntent } from "@/lib/billing/razorpay";
 
 export const maxDuration = 60;
 
@@ -17,13 +16,33 @@ export async function GET(request: Request) {
   }
 
   const config = billingSaleConfig();
-  if (!config) {
-    return applicationJson({ status: "billing_dormant", scanned: 0, reconciled: 0 });
+  if (!config && !process.env.DATABASE_URL) {
+    return applicationJson({
+      status: "billing_dormant",
+      scanned: 0,
+      reconciled: 0,
+      sla: { fulfilledCount: 0, flaggedCount: 0, flaggedBatchIds: [] },
+    });
   }
 
   try {
     const db = getDatabase();
-    // Query active or pending subscription intents that are due for reconciliation
+    const slaResult = await db.flag_due_submission_batch_sla();
+    if (slaResult.error) {
+      console.error("Failed to flag due submission batch SLA", slaResult.error.code);
+      return applicationJson({ error: "Billing reconciliation failed." }, 503);
+    }
+    const sla = slaResult.data ?? { fulfilledCount: 0, flaggedCount: 0, flaggedBatchIds: [] };
+
+    if (!config) {
+      return applicationJson({
+        status: "billing_dormant",
+        scanned: 0,
+        reconciled: 0,
+        sla,
+      });
+    }
+
     const result = await db.list_due_fundme_subscription_intents(50);
     if (result.error) {
       console.error("Failed to list due subscription intents", result.error.code);
@@ -48,7 +67,8 @@ export async function GET(request: Request) {
     return applicationJson({
       status: "ok",
       scanned: rows.length,
-      reconciled: reconciledCount
+      reconciled: reconciledCount,
+      sla,
     });
   } catch (failure) {
     console.error("Scheduled billing reconciliation worker failed.", failure);

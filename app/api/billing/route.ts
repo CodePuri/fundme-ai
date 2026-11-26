@@ -1,17 +1,57 @@
 import { createHash } from "node:crypto";
 import { required } from "@/lib/billing/validation";
-import { billingTopupConfig, topupQuote } from "@/lib/billing/topup-config";
+import {
+  billingTopupConfig,
+  billingTopupConfigForCurrency,
+  billingTopupQuotes,
+  isAllowlistedTopupCurrency,
+  topupQuote,
+  type TopupConfig,
+} from "@/lib/billing/topup-config";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 import {
-  billingSaleConfig, hostedCheckoutUrl, provider, RazorpayHttpError, subscriptionEntity, subscriptionIntent, verifyProviderPlan,
+  billingSaleConfig,
+  hostedCheckoutUrl,
+  provider,
+  RazorpayHttpError,
+  subscriptionEntity,
+  subscriptionIntent,
+  verifyProviderPlan,
 } from "@/lib/billing/razorpay";
 import { bindSubscription, localSubscription, requestSubscriptionCancellation, reconcileSubscription } from "@/lib/billing/server";
 
-function publicTopup() {
-  const config = billingTopupConfig();
+function sanitizeTopup(config: TopupConfig | null) {
   if (!config) return null;
   const { amount, currency, credits, terms, expiry } = config;
   return { amount, currency, credits, terms, expiry, quoteId: topupQuote(config) };
+}
+
+function publicTopups() {
+  const quotes = billingTopupQuotes();
+  const stripAccount = (quote: NonNullable<typeof quotes.inr> | null) =>
+    quote
+      ? {
+          amount: quote.amount,
+          currency: quote.currency,
+          credits: quote.credits,
+          terms: quote.terms,
+          expiry: quote.expiry,
+          quoteId: quote.quoteId,
+        }
+      : null;
+  return {
+    inr: stripAccount(quotes.inr),
+    usd: stripAccount(quotes.usd),
+  };
+}
+
+function publicTopup(requestedCurrency?: string | null) {
+  const normalized = requestedCurrency?.trim().toUpperCase();
+  if (normalized) {
+    if (!isAllowlistedTopupCurrency(normalized)) return null;
+    return sanitizeTopup(billingTopupConfigForCurrency(normalized));
+  }
+  return sanitizeTopup(billingTopupConfigForCurrency() ?? billingTopupConfig());
 }
 
 function publicOffer() {
@@ -22,12 +62,22 @@ function publicOffer() {
   return { amount, currency, allowance, period, interval, cycles, terms, expiry, rollover, graceDays, quoteId };
 }
 
-export function GET() {
+export function GET(request: Request) {
   return applicationRequest(async (owner, db) => {
+    const requestedCurrency = typeof request?.url === "string" ? new URL(request.url).searchParams.get("currency") : null;
+    if (requestedCurrency !== null && !isAllowlistedTopupCurrency(requestedCurrency.trim().toUpperCase())) {
+      return applicationJson({ error: "Unsupported currency. Choose INR or USD." }, 400);
+    }
     const balance = await db.application_credit_balance({ p_owner: owner });
     if (balance.error) return applicationResult(balance, "billing_balance");
     const offer = publicOffer();
-    return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });
+    return applicationJson({
+      balance: balance.data,
+      checkoutEnabled: Boolean(offer),
+      offer,
+      topup: publicTopup(requestedCurrency),
+      topups: publicTopups(),
+    });
   });
 }
 
@@ -90,6 +140,12 @@ export function POST(request: Request) {
     const balance = await db.application_credit_balance({ p_owner: owner });
     if (balance.error) return applicationResult(balance, "billing_balance");
     const offer = publicOffer();
-    return applicationJson({ balance: balance.data, checkoutEnabled: Boolean(offer), offer, topup: publicTopup() });
+    return applicationJson({
+      balance: balance.data,
+      checkoutEnabled: Boolean(offer),
+      offer,
+      topup: publicTopup(),
+      topups: publicTopups(),
+    });
   });
 }

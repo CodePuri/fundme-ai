@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { useUser } from "@clerk/nextjs";
 
 import { PageShell } from "@/components/app/page-shell";
@@ -29,7 +30,22 @@ export default function SettingsPage() {
 
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <div className="flex flex-col gap-6">
-          <BillingSettings />
+          <Suspense
+            fallback={
+              <Panel>
+                <PanelHeader className="block">
+                  <PanelTitle>Submission Credits & Packages</PanelTitle>
+                </PanelHeader>
+                <PanelBody>
+                  <p className="text-base sm:text-sm text-[var(--text-muted)]" role="status">
+                    Loading filing credits…
+                  </p>
+                </PanelBody>
+              </Panel>
+            }
+          >
+            <BillingSettings />
+          </Suspense>
           <EmailPreferencesSettings />
         </div>
 
@@ -42,15 +58,15 @@ export default function SettingsPage() {
             <PanelBody className="grid gap-5">
               <Field>
                 <FieldLabel>Full Name</FieldLabel>
-                <Input readOnly value={userName} />
+                <Input className="text-base sm:text-sm" readOnly value={userName} />
               </Field>
 
               <Field>
                 <FieldLabel>Primary Email</FieldLabel>
-                <Input readOnly value={userEmail} />
+                <Input className="text-base sm:text-sm" readOnly value={userEmail} />
               </Field>
 
-              <div className="rounded-[8px] bg-[var(--surface-subtle)] p-3 text-[13px] text-[var(--text-muted)] leading-relaxed">
+              <div className="rounded-[8px] bg-[var(--surface-subtle)] p-3 text-base sm:text-[13px] text-[var(--text-muted)] leading-relaxed">
                 Your profile facts, pitch deck, and traction data are safely stored in your dedicated startup profile and only shared in approved application packets.
               </div>
             </PanelBody>
@@ -76,7 +92,7 @@ export default function SettingsPage() {
                   />
                   <div>
                     <div className="text-[15px] font-medium text-[var(--text-primary)]">Email & Inbox Sync</div>
-                    <div className="mt-1 text-[13px] text-[var(--text-muted)]">
+                    <div className="mt-1 text-base sm:text-[13px] text-[var(--text-muted)]">
                       Application deadline digests and receipts are dispatched directly via Brevo. Automated inbox scraping is disabled to guarantee zero data leakage.
                     </div>
                   </div>
@@ -93,7 +109,7 @@ export default function SettingsPage() {
                   />
                   <div>
                     <div className="text-[15px] font-medium text-[var(--text-primary)]">Public Profiles</div>
-                    <div className="mt-1 text-[13px] text-[var(--text-muted)]">
+                    <div className="mt-1 text-base sm:text-[13px] text-[var(--text-muted)]">
                       LinkedIn and website references are verified during intake and pinned to your confirmed startup dossier.
                     </div>
                   </div>

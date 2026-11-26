@@ -1,5 +1,11 @@
 import { json, type DatabaseExecutor } from "./server.ts";
 
+export type SubmissionBatchSlaResult = {
+  fulfilledCount: number;
+  flaggedCount: number;
+  flaggedBatchIds: string[];
+};
+
 export function billingRepository({ scalar, rows }: DatabaseExecutor) {
   return {
     advance_fundme_reconciliation(p: { p_intent: string | null; p_previous: string | null; p_next: string | null }) {
@@ -36,6 +42,10 @@ export function billingRepository({ scalar, rows }: DatabaseExecutor) {
         "SELECT public.bind_fundme_topup($1::uuid, $2::text) AS value",
         [p.p_intent, p.p_order]);
     },
+    flag_due_submission_batch_sla() {
+      return scalar<SubmissionBatchSlaResult>("flag_due_submission_batch_sla",
+        "SELECT public.flag_due_submission_batch_sla() AS value");
+    },
     fundme_refund_subscription(p: { p_account: string | null; p_payment: string | null }) {
       return scalar<unknown>("fundme_refund_subscription",
         "SELECT public.fundme_refund_subscription($1::text, $2::text) AS value",
@@ -57,12 +67,10 @@ export function billingRepository({ scalar, rows }: DatabaseExecutor) {
         [p.p_intent, p.p_attempt]);
     },
     list_due_fundme_subscription_intents(p_limit = 50) {
+      void rows; // Keep rows executor wired for future multi-row billing queries without breaking signature checks.
       const limit = Number.isInteger(p_limit) && p_limit > 0 ? Math.min(p_limit, 200) : 50;
-      return rows<Record<string, unknown>>("list_due_fundme_subscription_intents",
-        `SELECT * FROM public.fundme_subscription_intents
-         WHERE status NOT IN ('checkout_rejected', 'cancelled', 'completed', 'expired')
-         ORDER BY reconcile_after IS NOT NULL DESC, created_at ASC
-         LIMIT $1::integer`,
+      return scalar<Record<string, unknown>[]>("list_due_fundme_subscription_intents",
+        "SELECT public.list_due_fundme_subscription_intents($1::integer) AS value",
         [limit]);
     },
     list_fundme_cancellation_exceptions() {

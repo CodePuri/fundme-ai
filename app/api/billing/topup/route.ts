@@ -2,7 +2,12 @@ import { isApplicationUuid } from "@/lib/applications/contract";
 import { applicationJson, applicationRequest, applicationResult, isApplicationJson } from "@/lib/applications/server";
 import { provider, validProviderSignature } from "@/lib/billing/razorpay";
 import { localTopup, matchesTopupOrder, reconcileTopup, topupIntent } from "@/lib/billing/topup";
-import { billingTopupConfig, topupQuote } from "@/lib/billing/topup-config";
+import {
+  billingTopupConfigForCurrency,
+  isAllowlistedTopupCurrency,
+  TOPUP_PACK_ALLOWLIST,
+  topupQuote,
+} from "@/lib/billing/topup-config";
 import { object, providerId, required } from "@/lib/billing/validation";
 
 export function POST(request: Request) {
@@ -11,9 +16,41 @@ export function POST(request: Request) {
     const input = object(await request.json().catch(() => null));
     if (!input || !isApplicationUuid(input.intent)) return applicationJson({ error: "Invalid checkout request." }, 400);
     if (input.action === "checkout") {
-      const config = billingTopupConfig();
+      const rawCurrency = input.currency;
+      let requestedCurrency: string | undefined;
+      if (rawCurrency !== undefined) {
+        if (typeof rawCurrency !== "string") {
+          return applicationJson({ error: "Unsupported currency. Choose INR or USD." }, 400);
+        }
+        const normalized = rawCurrency.trim().toUpperCase();
+        if (!isAllowlistedTopupCurrency(normalized)) {
+          return applicationJson({ error: "Unsupported currency. Choose INR or USD." }, 400);
+        }
+        requestedCurrency = normalized;
+      }
+
+      const config = billingTopupConfigForCurrency(requestedCurrency);
       if (!config) return applicationJson({ error: "Credit top-ups are currently unavailable." }, 503);
-      if (topupQuote(config) !== input.quoteId) return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
+
+      const allowlisted = isAllowlistedTopupCurrency(config.currency)
+        ? TOPUP_PACK_ALLOWLIST[config.currency]
+        : null;
+      if (!allowlisted || config.amount !== allowlisted.amount || config.credits !== allowlisted.credits) {
+        return applicationJson({ error: "Credit pack configuration is invalid." }, 503);
+      }
+
+      // Enforce zero client price or credit tampering against server-side allowlist.
+      if (
+        (input.amount !== undefined && input.amount !== allowlisted.amount) ||
+        (input.credits !== undefined && input.credits !== allowlisted.credits)
+      ) {
+        return applicationJson({ error: "Invalid top-up amount or credit count." }, 400);
+      }
+
+      if (topupQuote(config) !== input.quoteId) {
+        return applicationJson({ error: "This offer changed. Reload settings before continuing." }, 409);
+      }
+
       let intent = await localTopup(db, owner, input.intent, null);
       if (!intent) {
         const created = await db.begin_fundme_topup({
@@ -34,8 +71,13 @@ export function POST(request: Request) {
       if (!intent.provider_id || intent.amount !== config.amount || intent.currency !== config.currency || intent.credits !== config.credits) {
         return applicationJson({ error: "Checkout was interrupted or the offer changed. Start a new checkout." }, 409);
       }
-      return applicationJson({ orderId: intent.provider_id, key: process.env.FUNDME_RAZORPAY_KEY_ID,
-        amount: intent.amount, currency: intent.currency });
+      return applicationJson({
+        orderId: intent.provider_id,
+        key: process.env.FUNDME_RAZORPAY_KEY_ID,
+        amount: intent.amount,
+        currency: intent.currency,
+        credits: intent.credits,
+      });
     }
 
     if (input.action !== "verify" || !providerId(input.payment, "pay") || typeof input.signature !== "string") {
