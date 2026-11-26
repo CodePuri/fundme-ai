@@ -1,12 +1,24 @@
 # FundMe Project State
 
-Status: LIVE IN PRODUCTION (https://tryfundme.in); Canonical Release Baseline Verified End-to-End
-Last verified: 2026-08-31 Asia/Kolkata
-Evidence root: `/Users/totem/Desktop/Code/Fundme-archive/verification/20260831_014000`
+Status: LIVE IN PRODUCTION (https://tryfundme.in, baseline `main` @ `c465064`); Concierge Launch Candidate Ready for Cutover on `cx/fundme-concierge-launch`
+Last verified: 2026-11-26 Asia/Kolkata
+Evidence root: `/Users/totem/Desktop/Code/Fundme-archive/verification/20260831_014000` (baseline) & `docs/audits/launch-readiness-runbook.md` (concierge launch)
 
 ## Verified Baselines
 
-### Production Environment (LIVE)
+### Concierge Launch Candidate (`cx/fundme-concierge-launch`)
+| Item | Verified value |
+|---|---|
+| Active Worktree | `/Users/totem/Desktop/Code/Fundme/.worktrees/concierge-launch` (`cx/fundme-concierge-launch`) |
+| Root `/` Surface | `HomepageV2` promoted to `app/page.tsx` with live PDF/URL `/api/roast`, 4-pillar matcher, YC Benchmark API, Submitator batch engine, and INR/USD pack CTA |
+| Database Provider | Neon PostgreSQL (`001`–`004` via `migrate.sh`; `005-submitator-dockets-and-perks.sql` + `006-viral-share-referrals.sql` via `fundme_migrator`, runtime via `fundme_runtime` `SECURITY DEFINER` RPCs) |
+| Catalog Inventory | 43 audited records (`21 open`, `3 closed`, `19 unknown`, dated `2026-11-25`) covering grants, accelerators, VCs, `cloud_credits` perks, and `directory` launch routes |
+| Auth & Security | Clerk auth fail-closed across `/app/*` (except `/app/preview`), `DemoProvider` auth bypass retired, Cloudflare Turnstile helper fail-closed when configured, `tsc --noEmit` & `eslint` enforced |
+| Monetization & Cron | Razorpay 15-submission pack (`₹3,000` INR / `$35` USD server allowlist) + `/api/cron/billing` (48h SLA breach flagging & subscription intent reconciliation) |
+| Viral Growth | Dynamic `1200x630` `next/og` scorecard (`/share/[shareToken]/opengraph-image`), 1-click social sharing, and `+1` referral credit attribution |
+| Launch Runbook | `docs/audits/launch-readiness-runbook.md` (cutover env vars, Neon `001`–`006` sequence, webhooks/crons, and smoke checklist) |
+
+### Production Environment (LIVE Baseline Prior to Cutover)
 | Item | Verified value |
 |---|---|
 | Production Domain | `https://tryfundme.in` (HTTP/2 200, Vercel Anycast) |

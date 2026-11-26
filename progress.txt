@@ -62,3 +62,9 @@
 - Memory Updated: `BRAIN.md` updated with REA Node 22 runtime, Sonner toast, and Brevo/PostHog invariants; `DECISIONS.md` updated with D-012 and D-013.
 - Final Verification: 59/59 homepage-v2 unit tests PASS (100%), 87/87 assessment regression tests PASS (100%), Next.js production build exits 0.
 - Signed off by @genius_judge with combined score 98.5/100.
+
+[2026-11-26 20:24] Completed: Wave 3 (Task 8) - UI/Layout Polish, Full Test Suite Reconciliation, Launch Runbook & State Sync on `cx/fundme-concierge-launch`
+- Polished `components/public/homepage-v2/slide-rewrite-comparator.tsx`: replaced hardcoded `33.33%`/`66.66%` indicator offsets with `<motion.span layoutId="comparatorViewModeIndicator">` inside the active `<button>`, added post-mount `< sm` mobile fallback from `side-by-side` to `after`, and enforced `min-h-11` touch targets.
+- Mounted `<Suspense fallback={null}><GoogleAnalytics /></Suspense>` in `app/layout.tsx` (no-op when `NEXT_PUBLIC_GA_MEASUREMENT_ID` is unset; preserved font `<link>` tokens) and replaced `"Flowstate AI"` labels in `app/processing/page.tsx` with `"FundMe Readiness"`.
+- Reconciled legacy stale catalog/date snapshot expectations (`tests/applications/contract.test.mjs`, `tests/applications/email-outbox.test.mjs`, `tests/applications/opportunities.test.mjs`, `tests/opportunities/catalog.test.mjs`) to match the verified 43-record `2026-11-25` inventory without relaxing any security, billing, or fail-closed checks.
+- Created `docs/audits/launch-readiness-runbook.md` and synced `.agent-os/FUNDME MD OS/fundme_project_os/PROJECT_STATE.md`, `DECISIONS.md` (`D-014`), `BRAIN.md`, and `PRD.md`.

@@ -96,3 +96,15 @@ Eliminate the generic and discredited "15 guaranteed investor meetings" copy. Po
 
 **Consequence:** No PR, commit, or task is closed without explicit verification and sign-off from the genius observer agent.
 
+## 2026-11-26 — D-014: Launch Readiness, Root `/` Cutover, 43-Program Catalog, Submitator Dockets & Viral Scorecards
+
+**Decision:** Promote the productionized concierge launch line (`cx/fundme-concierge-launch`) as the cutover candidate for `tryfundme.in`, replacing simulated client flows with verified Neon + API-backed pipelines:
+1. **Root `/` Cutover:** `app/page.tsx` renders `HomepageV2` directly (with `/v2` preserved/synced), removing legacy placeholder landing copy.
+2. **43-Record Verified Catalog & Niche Matching:** `lib/opportunities/official-inventory.json` expands to 43 audited records (`21 open`, `3 closed`, `19 unknown` at `2026-11-25`) covering `cloud_credits` perks (`aws-activate`, `google-cloud-startups`, `microsoft-for-startups`, `notion-startups`, `stripe-atlas-perks`), `directory` launch routes (`product-hunt`, `betalist`, `indie-hackers`, `f6s`, `saashub`, `wellfound`, `launching-next`, `microlaunch`), accelerators, grants (keeping SISFS explicitly `closed` while highlighting active grants like iDEX and Karnataka ELEVATE), and venture funds.
+3. **Live PDF Roast & Unified Clerk Auth:** `/api/roast` parses real multi-slide PDFs (`pdf-parse` + balanced-paren extractor, <=10 MB) and URLs via Turnstile + Groq/Gemini synthesis; `/app/*` (except `/app/preview`) enforces Clerk auth fail-closed in middleware and `DashboardFrame`, retiring `DemoProvider.state.isAuthenticated` and fixture personas.
+4. **Submitator Dockets, Inbound Replies & INR/USD Monetization:** Neon migrations `005` (`submission_batches`, `submission_dockets`, `partner_replies`, `flag_due_submission_batch_sla`) and `006` (`share_referral_conversions`, `record_share_referral_conversion`) power real batch filing, public `/proof/[docketId]` verification receipts, Brevo inbound reply matching (`/api/email/inbound-reply`), 48h SLA refund flagging (`/api/cron/billing`), and server-allowlisted ₹3,000 INR / $35 USD 15-submission launch pack checkout.
+5. **Viral `next/og` Scorecards & Referral Credits:** `/share/[shareToken]/opengraph-image` generates dynamic `1200x630` PNG scorecards without PII leakage, paired with 1-click social sharing and `+1` referral credit attribution on assessment save.
+
+**Consequence:** Legacy `30`-record / `2026-11-18` snapshot test assertions are reconciled to `2026-11-25` / `43`-record catalog truth without relaxing any security, BOLA/IDOR, billing, or fail-closed invariants. Live Vercel/DNS traffic cutover requires executing `docs/audits/launch-readiness-runbook.md` (production env vars, Neon migrations `001`–`006` as `fundme_migrator`, and live E2E smoke checks).
+
+
