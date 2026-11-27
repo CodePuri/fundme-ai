@@ -11,6 +11,7 @@ import {
   Sparkles,
   CheckCircle2,
   ExternalLink,
+  Check,
 } from "lucide-react";
 import { EMIL_SPRINGS } from "./motion-primitives";
 import { FundBrandMark } from "./venture-syndicate-matcher";
@@ -273,12 +274,12 @@ export function InvestorMatchModal({
                   <h3 className="text-xl font-extrabold text-[#171513] tracking-tight">
                     {fund.name}
                   </h3>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-[#645d54]">
+                  <div className="mt-1 flex items-center gap-3 text-xs text-[#5f584f]">
                     <span>
-                      Check Size: <strong className="text-[#171513] font-mono">{checkAmount}</strong>
+                      Check Size: <strong className="text-[#171513] tabular-nums">{checkAmount}</strong>
                     </span>
                     <span>•</span>
-                    <span className="text-[#8a8276]">{fund.portfolioCount}</span>
+                    <span className="text-[#5f584f]">{fund.portfolioCount}</span>
                   </div>
                 </div>
               </div>
@@ -287,7 +288,7 @@ export function InvestorMatchModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="rounded-xl p-1.5 text-[#8a8276] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
+                className="rounded-xl p-1.5 text-[#5f584f] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -298,17 +299,17 @@ export function InvestorMatchModal({
               {/* Partner Investment Thesis & Stage Match */}
               <div>
                 <div className="flex items-center gap-2 mb-2.5">
-                  <Sparkles className="h-4 w-4 text-[#ff6b3d]" />
+                  <Sparkles className="h-4 w-4 text-[#bd4e28]" />
                   <h4 className="text-sm font-bold text-[#171513] uppercase tracking-wider">
                     Partner Investment Thesis & Stage Match
                   </h4>
                 </div>
-                <div className="rounded-2xl bg-white p-4 border border-[#171513]/[0.08] shadow-2xs space-y-3">
-                  <p className="text-xs sm:text-sm text-[#4a453e] leading-relaxed">
+                <div className="rounded-2xl bg-white p-4 border border-[#171513]/[0.08] shadow-2xs divide-y divide-[#171513]/[0.07]">
+                  <p className="text-xs sm:text-sm text-[#4a453e] leading-relaxed pb-3">
                     {detail.thesisSummary}
                   </p>
-                  <div className="rounded-xl bg-[#faf5ee] p-3 text-xs text-[#645d54] border border-[#b15d37]/[0.15]">
-                    <strong className="text-[#b15d37]">Stage Alignment: </strong>
+                  <div className="pt-3 text-xs text-[#5f584f]">
+                    <strong className="text-[#a33b1d]">Stage Alignment: </strong>
                     {detail.stageMatchNote}
                   </div>
                 </div>
@@ -317,22 +318,19 @@ export function InvestorMatchModal({
               {/* Deal Killers & Fatal Red Flags */}
               <div>
                 <div className="flex items-center gap-2 mb-2.5">
-                  <AlertTriangle className="h-4 w-4 text-[#e11d48]" />
+                  <AlertTriangle className="h-4 w-4 text-[#a33b1d]" />
                   <h4 className="text-sm font-bold text-[#171513] uppercase tracking-wider">
                     Deal Killers & Fatal Red Flags
                   </h4>
                 </div>
-                <div className="space-y-2.5">
+                <div className="rounded-2xl bg-white px-4 border border-[#a33b1d]/[0.18] shadow-2xs divide-y divide-[#171513]/[0.07]">
                   {detail.dealKillers.map((dk, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-2xl bg-white p-3.5 border border-[#e11d48]/[0.18] shadow-2xs"
-                    >
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#e11d48] mb-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#e11d48]" />
+                    <div key={idx} className="py-3">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#a33b1d] mb-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#a33b1d]" />
                         <span>{dk.flag}</span>
                       </div>
-                      <p className="text-xs text-[#645d54] leading-relaxed pl-3.5">
+                      <p className="text-xs text-[#5f584f] leading-relaxed pl-3.5">
                         {dk.explanation}
                       </p>
                     </div>
@@ -356,7 +354,7 @@ export function InvestorMatchModal({
                         className="flex items-start gap-2.5 text-xs text-[#171513]"
                       >
                         <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#107e3e]/10 text-[#107e3e] mt-0.5">
-                          ✓
+                          <Check className="h-3 w-3" aria-hidden="true" />
                         </span>
                         <span>{signal}</span>
                       </li>
@@ -372,7 +370,7 @@ export function InvestorMatchModal({
                 <span className="block text-xs font-bold text-[#171513]">
                   100% Free Partner Readiness Check
                 </span>
-                <span className="block text-[11px] text-[#8a8276]">
+                <span className="block text-[11px] text-[#5f584f]">
                   Evaluates your deck against {fund.name}&apos;s partner rubric. Zero credit card.
                 </span>
               </div>
@@ -385,7 +383,7 @@ export function InvestorMatchModal({
                     onRoastForFund(fund);
                   }
                 }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#bd4e28] px-6 py-3 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#a64122] active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
               >
                 <span>Roast My Deck for {fund.name}</span>
                 <ArrowRight className="h-4 w-4" />

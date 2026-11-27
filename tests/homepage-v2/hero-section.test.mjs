@@ -31,5 +31,7 @@ test("header navigation is clean, focused, and uncrowded", async () => {
   assert.doesNotMatch(content, /href="#security"/i, "Must remove IP security link from navbar");
   assert.doesNotMatch(content, /href="#scoreboard"/i, "Must remove scoreboard link from navbar");
   assert.match(content, /The Roast/i, "Must include The Roast nav link");
-  assert.match(content, /How It Works/i, "Must include How It Works nav link");
+  assert.match(content, /Grants & Funds/i, "Must include Grants & Funds nav link");
+  assert.match(content, /Winning Vault/i, "Must include Winning Vault nav link");
+  assert.match(content, /Pricing/i, "Must include Pricing nav link");
 });

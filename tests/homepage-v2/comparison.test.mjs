@@ -74,7 +74,7 @@ test("comparison scoreboard and pricing card support interactive slider and curr
   assert.match(pricingContent, /₹200/, "Pricing card must state ₹200 per filing");
   assert.match(pricingContent, /\$2\.30/, "Pricing card must state $2.30 per filing in USD");
   assert.match(pricingContent, /100% Money-Back/, "Pricing card must emphasize 100% Money-Back guarantee");
-  assert.match(pricingContent, /capacity|slots remaining|urgency/i, "Pricing card must feature cohort urgency capacity indicator");
+  assert.match(pricingContent, /48h Filing SLA|Credits Never Expire/i, "Pricing card must display honest 48h SLA & non-expiring credits");
   assert.match(pricingContent, /Claim 1st Filing Free/, "Pricing card must include Claim 1st Filing Free CTA");
   assert.match(pricingContent, /Get 15 Filings for/, "Pricing card must include Get 15 Filings CTA");
 });

@@ -48,34 +48,34 @@ export const WINNING_APPLICATIONS: WinningApplication[] = [
   },
   {
     id: "modern-agent-yc",
-    companyName: "Veritas AI Agents",
+    companyName: "Veritas AI Agents (Illustrative)",
     program: "y-combinator",
-    batchOrGrant: "YC W25",
+    batchOrGrant: "Illustrative YC Pattern",
     category: "Enterprise AI & Autonomous Workflows",
-    checkSize: "$500,000 (Standard YC Deal)",
+    checkSize: "$500,000 (Standard YC Deal Structure)",
     promptQuestion: "What is your company going to make? What is your unique technical insight?",
     winningAnswer:
-      "Enterprise autonomous workflows fail at runtime edge cases. We do not prompt an LLM; we build deterministic verification guards over structured API schema contracts that drop tool-call hallucination from 18.2% to 0.04%. 3 enterprise logistics companies currently process 140,000 daily dispatch orders through our runtime.",
+      "Enterprise workflows fail at runtime edge cases. Instead of brittle prompting, we enforce deterministic schema contracts that cut tool-call error rates from 18.2% to 0.04% across pilot dispatch flows.",
     whyPartnersBackedIt:
-      "Partners saw verified production API telemetry and clear unit economics rather than a thin wrapper. The founders had daily commit cadence, customer pull, and commercial contracts signed before applying.",
+      "Evaluators prioritize verifiable execution telemetry and signed customer contracts over thin API wrappers.",
     fatalFounderTrap:
       "Claiming to be 'the AI employee for enterprise operations' with zero deterministic telemetry or production pilot data.",
-    keyMetric: "140,000 daily production API calls with 0.04% error rate",
+    keyMetric: "Illustrative benchmark · Deterministic contract verification",
   },
   {
     id: "sisfs-coldchain",
-    companyName: "ThermaKisan",
+    companyName: "ThermaKisan (Illustrative)",
     program: "government-grants",
-    batchOrGrant: "Startup India SISFS (DST)",
+    batchOrGrant: "Illustrative SISFS Grant Pattern",
     category: "AgriTech & Cold Chain Logistics",
-    checkSize: "₹50 Lakhs (Non-Dilutive Grant)",
+    checkSize: "Up to ₹50 Lakhs (Non-Dilutive Pattern)",
     promptQuestion: "How does the proposed technology solve an urgent domestic bottleneck?",
     winningAnswer:
-      "Cold-chain milk spoilage causes 24% post-harvest wastage across tier-2 dairy cooperatives due to erratic 6-hour rural power outages. Our solar-thermal thermal-storage chiller maintains sub-4°C holding temperatures for 14 hours without diesel generators, cutting cooperative spoilage to <1.2% and saving ₹8.4 Lakhs per collection center annually.",
+      "Cold-chain milk spoilage causes 24% post-harvest wastage across tier-2 cooperatives due to rural outages. Our solar-thermal storage unit holds sub-4°C for 14 hours without diesel generators, saving ₹8.4 Lakhs per center annually.",
     whyPartnersBackedIt:
-      "The expert committee approved the full ₹50 Lakh grant because the project directly solved an urgent national food-security priority, presented verified pilot telemetry from 4 field cooperatives, and had a proven 9-month capital expenditure payback period.",
+      "Grant committees fund verifiable domestic hardware prototypes paired with cooperative pilot metrics and allowable R&D budget breakdowns.",
     fatalFounderTrap:
       "Requesting grant money for digital marketing expenses, general software developer salaries, or unvalidated conceptual ideas lacking prototype data.",
-    keyMetric: "₹8.4 Lakhs annual recurring savings per collection center",
+    keyMetric: "Illustrative benchmark · Hardware & R&D grant structure",
   },
 ];

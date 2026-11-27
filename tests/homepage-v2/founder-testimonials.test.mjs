@@ -49,18 +49,11 @@ test("founder testimonials component enforces Emil springs and zero AI slop", as
   assert.doesNotMatch(content, /supercharge|seamless|leverage|tapestry|empower|cutting-edge/i, "Must have zero AI slop");
 });
 
-test("homepage-v2 integrates FounderTestimonials between investors and pricing", async () => {
+test("homepage-v2 omits fabricated testimonials in favor of honest product proof", async () => {
   const homeFile = resolvePath("components/public/homepage-v2/homepage-v2.tsx");
   assert.ok(fs.existsSync(homeFile), "homepage-v2.tsx must exist");
   const content = fs.readFileSync(homeFile, "utf8");
 
-  assert.match(content, /FounderTestimonials/, "homepage-v2 must import and render FounderTestimonials");
-  assert.match(content, /id="testimonials"/, "homepage-v2 must provide #testimonials anchor");
-
-  const investorsIdx = content.indexOf('id="investors"');
-  const testimonialsIdx = content.indexOf('id="testimonials"');
-  const pricingIdx = content.indexOf('id="pricing"');
-
-  assert.ok(investorsIdx < testimonialsIdx, "testimonials must come after investors section");
-  assert.ok(testimonialsIdx < pricingIdx, "testimonials must come before pricing section");
+  assert.doesNotMatch(content, /<FounderTestimonials/, "homepage-v2 must not render unverified customer testimonials");
+  assert.match(content, /WinningApplicationsVault/, "homepage-v2 must surface real benchmark applications instead");
 });

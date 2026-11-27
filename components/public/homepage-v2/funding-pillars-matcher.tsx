@@ -15,6 +15,8 @@ import {
   ShieldCheck,
   Clock,
   Sparkles,
+  Check,
+  X,
 } from "lucide-react";
 import { EMIL_SPRINGS } from "./motion-primitives";
 import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
@@ -71,19 +73,15 @@ export function FundingPillarsMatcher({
     FUNDING_PILLARS.find((p) => p.id === activePillarId) || FUNDING_PILLARS[0];
 
   return (
-    <section id="funding-pillars" className="py-20 sm:py-28 bg-[#fcfaf7] border-t border-[#171513]/[0.06]">
-      <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-        {/* Section Header */}
-        <div className="mx-auto max-w-3xl text-center mb-12 sm:mb-16">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 border border-[#ff6b3d]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff6b3d] mb-3">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Verified Capital &amp; Startup Perks</span>
-          </span>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513] leading-tight">
-            Target the exact capital that matches your stage.
+    <section id="funding-pillars" className="py-16 sm:py-24 bg-[#fcfaf7] border-b border-[#e7ddd0]">
+      <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
+        {/* Clean Editorial Header */}
+        <div className="mx-auto max-w-2xl text-center mb-10 sm:mb-12">
+          <h2 className="text-3xl sm:text-[44px] font-bold tracking-[-0.035em] text-[#171513] leading-[1.08] text-balance">
+            Target capital matched to your stage.
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            From 0% equity government grants to accelerator cohorts, seed VCs, and $450k+ in verified cloud perks. Every window status is checked against official portals.
+          <p className="mt-4 text-base sm:text-[17px] text-[#5f584f] leading-[1.65]">
+            Zero-equity government grants, accelerator cohorts, seed VCs, and verified cloud perks. Every window status is checked against official portals.
           </p>
         </div>
 
@@ -108,8 +106,8 @@ export function FundingPillarsMatcher({
                   <Icon className="h-4 w-4 shrink-0" />
                   <span>{pillar.label}</span>
                   <span
-                    className={`hidden sm:inline-block text-[10px] rounded-full px-2 py-0.5 font-mono ${
-                      isActive ? "bg-white/20 text-white" : "bg-[#171513]/[0.05] text-[#8a8276]"
+                    className={`hidden sm:inline-block text-[10px] rounded-full px-2 py-0.5 tabular-nums ${
+                      isActive ? "bg-white/20 text-white" : "bg-[#171513]/[0.05] text-[#5f584f]"
                     }`}
                   >
                     {pillar.statBadge}
@@ -170,8 +168,8 @@ export function FundingPillarsMatcher({
                 >
                   <div>
                     {/* Header Row: Program Mark + Title + Check Badge */}
-                    <div className="flex items-start justify-between gap-4 mb-4">
-                      <div className="flex items-center gap-3.5">
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 mb-4">
+                      <div className="flex items-start gap-3.5 min-w-0">
                         <ProgramMark
                           program={{
                             id: opp.id,
@@ -182,11 +180,11 @@ export function FundingPillarsMatcher({
                           size={44}
                           className="shadow-2xs shrink-0"
                         />
-                        <div>
+                        <div className="min-w-0">
                           <h4 className="text-base sm:text-lg font-extrabold text-[#171513] leading-snug">
                             {opp.name}
                           </h4>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             <span className="inline-flex items-center rounded-md bg-[#faf5ee] px-2 py-0.5 text-[10px] font-bold text-[#b15d37] border border-[#b15d37]/[0.12]">
                               {opp.badge}
                             </span>
@@ -201,8 +199,8 @@ export function FundingPillarsMatcher({
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
-                        <span className="text-sm sm:text-base font-black text-[#171513] font-mono block">
+                      <div className="sm:text-right shrink-0 pl-[58px] sm:pl-0">
+                        <span className="text-sm sm:text-base font-bold text-[#171513] tabular-nums block">
                           {checkLabel}
                         </span>
                         <span className="text-[10px] font-bold text-[#107e3e] uppercase tracking-wider block mt-0.5">
@@ -212,56 +210,54 @@ export function FundingPillarsMatcher({
                     </div>
 
                     {isClosed && opp.cycleNote ? (
-                      <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 text-[11px] font-semibold text-amber-900">
+                      <div className="mb-4 rounded-xl border border-amber-600/25 bg-[#faf5ee] px-3 py-2 text-xs font-semibold text-amber-900">
                         {opp.cycleNote}
                       </div>
                     ) : null}
 
                     {/* Turnaround & Eligibility Meta */}
-                    <div className="flex flex-wrap items-center gap-2 py-2.5 text-[11px] text-[#645d54] border-y border-[#171513]/[0.06] mb-4">
+                    <div className="flex flex-wrap items-center gap-2 py-2.5 text-xs text-[#5f584f] border-y border-[#171513]/[0.06] mb-4">
                       <div className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5 text-[#8a8276]" />
+                        <Clock className="h-3.5 w-3.5 text-[#5f584f]" />
                         <span>Timeline: <strong className="text-[#171513]">{opp.turnaroundSla}</strong></span>
                       </div>
-                      <span className="text-[#8a8276]">•</span>
+                      <span className="text-[#5f584f]">•</span>
                       <div>
                         <span>Eligible: <strong className="text-[#171513]">{opp.eligibility}</strong></span>
                       </div>
                     </div>
 
                     {/* Partner Thesis */}
-                    <p className="text-xs sm:text-sm text-[#3d3834] leading-relaxed mb-4">
+                    <p className="text-xs sm:text-sm text-[#3d3834] leading-relaxed mb-5">
                       {opp.partnerThesis}
                     </p>
 
-                    {/* Deal Killers & Winning Signals Columns */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs mb-6">
-                      {/* Deal Killers */}
-                      <div className="rounded-2xl bg-red-500/[0.04] border border-red-500/15 p-3">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-500 mb-1.5">
+                    {/* Deal Killers & Winning Signals Columns (hairline divided, no nested boxes) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-[#171513]/[0.07] text-xs mb-6">
+                      <div>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#a33b1d] mb-1.5">
                           <AlertTriangle className="h-3 w-3" />
                           Fatal Deal-Killers:
                         </span>
-                        <ul className="space-y-1 text-[11px] text-red-950/80 leading-snug">
+                        <ul className="space-y-1 text-[11px] text-[#5f584f] leading-snug">
                           {opp.dealKillers.slice(0, 2).map((item, idx) => (
                             <li key={idx} className="flex items-start gap-1.5">
-                              <span className="text-red-400 font-bold shrink-0">✕</span>
+                              <X className="h-3.5 w-3.5 text-[#a33b1d] shrink-0 mt-0.5" aria-hidden="true" />
                               <span>{item}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
 
-                      {/* Winning Signals */}
-                      <div className="rounded-2xl bg-[#107e3e]/[0.04] border border-[#107e3e]/15 p-3">
+                      <div>
                         <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#107e3e] mb-1.5">
                           <CheckCircle2 className="h-3 w-3" />
                           Partner Conviction Signals:
                         </span>
-                        <ul className="space-y-1 text-[11px] text-emerald-950/80 leading-snug">
+                        <ul className="space-y-1 text-[11px] text-[#5f584f] leading-snug">
                           {opp.winningSignals.slice(0, 2).map((item, idx) => (
                             <li key={idx} className="flex items-start gap-1.5">
-                              <span className="text-[#107e3e] font-bold shrink-0">✓</span>
+                              <Check className="h-3.5 w-3.5 text-[#107e3e] shrink-0 mt-0.5" aria-hidden="true" />
                               <span>{item}</span>
                             </li>
                           ))}
@@ -277,13 +273,13 @@ export function FundingPillarsMatcher({
                         href={opp.officialUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[#8a8276] hover:text-[#171513] transition-colors"
+                        className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-[#5f584f] hover:text-[#171513] transition-colors"
                       >
                         <span>Official Portal</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     ) : (
-                      <span className="text-xs text-[#8a8276]">Direct Concierge Track</span>
+                      <span className="text-xs text-[#5f584f]">Direct Concierge Track</span>
                     )}
 
                     <button
@@ -298,7 +294,7 @@ export function FundingPillarsMatcher({
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#171513] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[#2e2a27] active:scale-[0.98] transition-all cursor-pointer"
                     >
                       <span>{isClosed ? "Match Active Alternatives" : "Check Match & Roast"}</span>
-                      <ArrowRight className="h-3.5 w-3.5 text-[#ff6b3d]" />
+                      <ArrowRight className="h-3.5 w-3.5 text-[#e57249]" />
                     </button>
                   </div>
                 </motion.div>
@@ -307,30 +303,6 @@ export function FundingPillarsMatcher({
           </motion.div>
         </AnimatePresence>
 
-        {/* Global Pillar Callout Banner */}
-        <div className="mt-14 rounded-3xl bg-[#171513] text-white p-7 sm:p-10 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
-          <div className="max-w-xl">
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/[0.1] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff6b3d] mb-3">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              <span>Multi-Track Execution Protocol</span>
-            </div>
-            <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              One startup dossier. Grants, accelerators, VCs, and perks matched.
-            </h3>
-            <p className="text-xs sm:text-sm text-[#fcfaf7]/[0.7] mt-2 leading-relaxed">
-              We format and pre-flight your narrative once, then match across active non-dilutive grants, accelerators, seed VCs, and verified cloud credit programs with portal receipts.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClaimFreeFiling}
-            className="w-full md:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-6 py-3.5 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer shrink-0"
-          >
-            <span>Start With Free Deck Roast</span>
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </div>
       </div>
     </section>
   );

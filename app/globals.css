@@ -130,8 +130,13 @@ textarea {
 }
 
 ::selection {
-  background: rgba(255, 107, 61, 0.18);
+  background: rgba(189, 78, 40, 0.18);
   color: var(--text-primary);
+}
+
+[data-theme="public"] {
+  caret-color: #bd4e28;
+  scrollbar-color: #c9beb2 #f6f1ea;
 }
 
 :focus-visible {

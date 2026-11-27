@@ -56,19 +56,15 @@ export function PricingPackCard({
   };
 
   return (
-    <section id="pricing" className="relative w-full py-20 sm:py-28 bg-[#fcfaf7] border-t border-[#171513]/[0.06]">
+    <section id="pricing" className="relative w-full py-16 sm:py-24 bg-[#faf5ee] border-y border-[#e7ddd0]">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#171513]/[0.08] bg-white px-3.5 py-1 text-xs font-bold text-[#171513] shadow-2xs mb-4">
-            <Zap className="h-3.5 w-3.5 text-[#ff6b3d]" />
-            <span>Transparent, Risk-Free Pricing</span>
-          </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513]">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <h2 className="text-3xl sm:text-[44px] font-bold tracking-[-0.035em] text-[#171513] leading-[1.08] text-balance">
             Start free. Upgrade when ready.
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            Upload your PDF deck for a slide-by-slide partner teardown with zero credit card required. Unlock the 15-Submission Launch Pack when you are ready to file across accelerators, VCs, grants, and startup directories.
+          <p className="mt-4 text-base sm:text-[17px] text-[#5f584f] leading-[1.65]">
+            Upload your PDF deck for a slide-by-slide teardown with zero credit card required. Unlock the 15-Submission Launch Pack when you are ready to file across accelerators, VCs, grants, and startup directories.
           </p>
 
           {/* Currency Toggle */}
@@ -110,22 +106,18 @@ export function PricingPackCard({
           {/* Tier 1: Free Deck Roast */}
           <div className="rounded-3xl bg-white border border-[#171513]/[0.08] p-8 shadow-[0_4px_20px_rgba(18,15,11,0.04)] flex flex-col justify-between">
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#171513]/[0.05] px-3 py-1 text-xs font-bold text-[#171513] mb-4">
-                <Flame className="h-3.5 w-3.5 text-[#ff6b3d]" />
-                <span>Free Deck Roast Tier</span>
-              </div>
               <h3 className="text-2xl font-extrabold text-[#171513]">
                 Free Deck Roast
               </h3>
-              <p className="text-xs text-[#645d54] mt-1.5 mb-6">
+              <p className="text-xs text-[#5f584f] mt-1.5 mb-6">
                 Find your deck&apos;s blind spots before you waste your one shot with investors.
               </p>
 
               <div className="mb-6 pb-6 border-b border-[#171513]/[0.08]">
-                <span className="text-4xl sm:text-5xl font-black text-[#171513]">
+                <span className="text-4xl sm:text-5xl font-black text-[#171513] tabular-nums">
                   {activeCurrency === "inr" ? "₹0" : "$0"}
                 </span>
-                <span className="text-xs font-semibold text-[#8a8276] ml-2">
+                <span className="text-xs font-semibold text-[#5f584f] ml-2">
                   No credit card required
                 </span>
               </div>
@@ -162,65 +154,55 @@ export function PricingPackCard({
             </div>
           </div>
 
-          {/* Tier 2: Pro Investor Launch Pack (Featured) */}
-          <div className="relative rounded-3xl bg-[#171513] text-white p-8 shadow-[0_20px_50px_rgba(18,15,11,0.2)] flex flex-col justify-between border-2 border-[#ff6b3d]">
-            {/* Top highlight ribbon */}
-            <div className="absolute -top-3.5 right-6 inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d] px-3.5 py-1 text-xs font-black uppercase tracking-wider text-white shadow-xs">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Most Popular</span>
-            </div>
-
+          {/* Tier 2: Pro Launch Pack (Featured) */}
+          <div className="relative rounded-3xl bg-[#171513] text-white p-8 shadow-[0_20px_50px_rgba(18,15,11,0.16)] flex flex-col justify-between border border-[#bd4e28]/60">
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-[#ff6b3d]">
-                  Pro Launch Pack
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#ff9900]">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="text-2xl font-extrabold text-white">
+                  15 Submissions Pack
+                </h3>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#fbbf24]">
                   <Clock className="h-3 w-3" />
-                  <span>48h Filing SLA · Verified Capacity</span>
+                  <span>48h Filing SLA · Credits Never Expire</span>
                 </span>
               </div>
-
-              <h3 className="text-2xl font-extrabold text-white">
-                15 Submissions Pack
-              </h3>
-              <p className="text-xs text-white/70 mt-1.5 mb-6">
-                Slide-by-slide teardown + 4-pillar niche matching + 15 Submitator filings with verifiable receipts.
+              <p className="text-xs text-white/75 mb-6">
+                Pro Launch Pack: Slide-by-slide teardown, 4-pillar niche matching, and 15 Submitator filings with verifiable receipts.
               </p>
 
               <div className="mb-6 pb-6 border-b border-white/10">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-4xl sm:text-5xl font-black text-white">
+                  <span className="text-4xl sm:text-5xl font-black text-white tabular-nums">
                     {proPrice}
                   </span>
-                  <span className="text-xs font-semibold text-white/60">
+                  <span className="text-xs font-semibold text-white/70">
                     one-time ({perFilingAmount} per filing)
                   </span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-1">
-                  Non-expiring credits • Zero recurring subscription
+                <p className="text-[11px] text-white/60 mt-1">
+                  Non-expiring credits · Zero recurring subscription
                 </p>
               </div>
 
               <ul className="space-y-3.5 text-sm text-white/90">
                 <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#e57249] shrink-0" />
                   <span className="font-semibold">Real PDF Slide-by-Slide Roast &amp; Rewrite Plan</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#e57249] shrink-0" />
                   <span>4-Pillar Niche Matching (VCs, Grants, Accelerators + Startup Perks)</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#e57249] shrink-0" />
                   <span>15 Submitator Launch Filings + Public /proof/[docketId] Receipts</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#e57249] shrink-0" />
                   <span>Partner Reply &amp; Batch Status Tracking in Central Tracker</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="h-4 w-4 text-[#ff6b3d] shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[#e57249] shrink-0" />
                   <span className="font-semibold text-[#6ee7b7] bg-[#107e3e]/25 px-2 py-0.5 rounded-md">
                     48h 100% Money-Back Guarantee: {refundAmount} refunded per unsubmitted entry
                   </span>
@@ -232,13 +214,13 @@ export function PricingPackCard({
               <Link
                 href={checkoutHref}
                 onClick={handleProClick}
-                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-base sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3.5 text-base sm:text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform] cursor-pointer"
               >
                 <span>Get 15 Filings for {proPrice}</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-white/60 text-center">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#107e3e]" />
+              <div className="mt-3 flex items-center justify-center gap-2 text-[11px] text-white/70 text-center">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#34d399]" />
                 <span>48h SLA money-back guarantee on every unverified submission</span>
               </div>
             </div>

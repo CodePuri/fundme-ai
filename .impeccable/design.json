@@ -1,0 +1,387 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-27T15:30:00Z",
+  "title": "Design System: FundMe",
+  "extensions": {
+    "colorMeta": {
+      "terracotta-primary": {
+        "role": "primary",
+        "displayName": "Terracotta Primary",
+        "canonical": "#bd4e28",
+        "tonalRamp": ["#2d1108", "#4f1e0e", "#762e16", "#9a3d1e", "#bd4e28", "#d46f4c", "#e69c82", "#f7dfd6"]
+      },
+      "terracotta-hover": {
+        "role": "primary",
+        "displayName": "Terracotta Hover",
+        "canonical": "#a64122",
+        "tonalRamp": ["#270e06", "#46190c", "#6a2713", "#8b351b", "#a64122", "#c35f40", "#dc8f77", "#f4dad2"]
+      },
+      "terracotta-tag": {
+        "role": "secondary",
+        "displayName": "Terracotta Tag",
+        "canonical": "#b15d37",
+        "tonalRamp": ["#2a150b", "#4a2515", "#6e3820", "#914b2c", "#b15d37", "#c77d5b", "#dea990", "#f4e3db"]
+      },
+      "obsidian-ink": {
+        "role": "neutral",
+        "displayName": "Obsidian Ink",
+        "canonical": "#171513",
+        "tonalRamp": ["#0b0a09", "#171513", "#2b2724", "#443e39", "#5f584f", "#847c71", "#b4aca1", "#ebe7e1"]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#5f584f",
+        "tonalRamp": ["#191714", "#2c2824", "#423d37", "#5f584f", "#7a7267", "#999186", "#bfb8ae", "#ebe8e3"]
+      },
+      "secondary-ink": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#645d54",
+        "tonalRamp": ["#1a1816", "#2f2b27", "#48423c", "#645d54", "#81796f", "#a0988d", "#c5beb4", "#ece9e4"]
+      },
+      "parchment-paper": {
+        "role": "neutral",
+        "displayName": "Parchment Paper",
+        "canonical": "#f6f1ea",
+        "tonalRamp": ["#2c2720", "#494136", "#6b6051", "#8f816f", "#b3a593", "#d1c5b5", "#e8dfd3", "#f6f1ea"]
+      },
+      "warm-white": {
+        "role": "neutral",
+        "displayName": "Warm White",
+        "canonical": "#fcfaf7",
+        "tonalRamp": ["#2b2824", "#48433c", "#6a6359", "#8e8679", "#b2aa9d", "#d0c9be", "#eae5dd", "#fcfaf7"]
+      },
+      "pure-white": {
+        "role": "neutral",
+        "displayName": "Pure White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["#262626", "#404040", "#5e5e5e", "#808080", "#a3a3a3", "#c4c4c4", "#e3e3e3", "#ffffff"]
+      },
+      "roast-parchment": {
+        "role": "neutral",
+        "displayName": "Roast Parchment",
+        "canonical": "#f8f3ec",
+        "tonalRamp": ["#2b261f", "#484035", "#6a5f50", "#8e806d", "#b2a491", "#d1c5b5", "#ebe2d7", "#f8f3ec"]
+      },
+      "cream-tint": {
+        "role": "neutral",
+        "displayName": "Cream Tint",
+        "canonical": "#faf5ee",
+        "tonalRamp": ["#2b2620", "#494136", "#6b6051", "#8f816f", "#b3a593", "#d3c8b9", "#ede5da", "#faf5ee"]
+      },
+      "sand-recessed": {
+        "role": "neutral",
+        "displayName": "Recessed Sand",
+        "canonical": "#eee3d6",
+        "tonalRamp": ["#2d251b", "#4b3e2e", "#6e5c45", "#927c5f", "#b69f82", "#d0bea7", "#e3d6c7", "#eee3d6"]
+      },
+      "clay-warm": {
+        "role": "neutral",
+        "displayName": "Warm Clay",
+        "canonical": "#f1e8dc",
+        "tonalRamp": ["#2d261d", "#4b4031", "#6d5e49", "#917f65", "#b4a288", "#d0c1ab", "#e5dacb", "#f1e8dc"]
+      },
+      "hairline-border": {
+        "role": "neutral",
+        "displayName": "Hairline Border",
+        "canonical": "rgba(23, 21, 19, 0.08)",
+        "tonalRamp": ["#171513", "#322e2a", "#524c46", "#756e66", "#9a928a", "#bdb6ae", "#dcd7d1", "#f4f1ee"]
+      },
+      "border-parchment": {
+        "role": "neutral",
+        "displayName": "Parchment Border",
+        "canonical": "#e7ddd0",
+        "tonalRamp": ["#2c261f", "#493f34", "#6a5d4d", "#8d7d69", "#b09f8a", "#ccc0b0", "#e7ddd0", "#f6f2ec"]
+      },
+      "border-sand": {
+        "role": "neutral",
+        "displayName": "Sand Border",
+        "canonical": "#e3d6c7",
+        "tonalRamp": ["#2c241b", "#493d2f", "#6a5946", "#8d7860", "#b09b82", "#cbb9a4", "#e3d6c7", "#f5efe8"]
+      },
+      "border-clay": {
+        "role": "neutral",
+        "displayName": "Clay Border",
+        "canonical": "#d9cebf",
+        "tonalRamp": ["#2a241c", "#463d30", "#665947", "#887861", "#aa9980", "#c4b6a2", "#d9cebf", "#f2ede6"]
+      },
+      "crimson-critical": {
+        "role": "secondary",
+        "displayName": "Critical Crimson",
+        "canonical": "#a33b1d",
+        "tonalRamp": ["#280d06", "#48170b", "#6c2411", "#8d3118", "#a33b1d", "#c25c3f", "#dc8d76", "#f5dbd3"]
+      },
+      "emerald-verified": {
+        "role": "secondary",
+        "displayName": "Verification Emerald",
+        "canonical": "#107e3e",
+        "tonalRamp": ["#052211", "#083d1e", "#0c5b2d", "#107e3e", "#2b9c5a", "#5ec086", "#9bddb5", "#dcf5e6"]
+      },
+      "emerald-bright": {
+        "role": "secondary",
+        "displayName": "Bright Emerald on Dark",
+        "canonical": "#34d399",
+        "tonalRamp": ["#09291e", "#0f4734", "#17694d", "#218f69", "#34d399", "#6ae2b6", "#a3eed2", "#dcf9ee"]
+      },
+      "amber-warning": {
+        "role": "secondary",
+        "displayName": "Caution Amber",
+        "canonical": "#d97706",
+        "tonalRamp": ["#2b1602", "#4c2804", "#713c05", "#985206", "#d97706", "#e89838", "#f3bc78", "#fbe6cb"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Headline",
+        "purpose": "Primary hero headline first line and architectural footer closing statement."
+      },
+      "display-serif": {
+        "displayName": "Display Editorial Serif",
+        "purpose": "Single contrasting italic editorial clause inside the hero and footer headlines."
+      },
+      "headline": {
+        "displayName": "Section Headline",
+        "purpose": "Centered band H2 headings rendered with balanced wrapping and zero kicker pills."
+      },
+      "title": {
+        "displayName": "Card & Panel Title",
+        "purpose": "Opportunity card names, modal headers, tier headings, and summary columns."
+      },
+      "body": {
+        "displayName": "Body Copy",
+        "purpose": "Section introductions, roast critiques, partner theses, and FAQ explanations."
+      },
+      "label": {
+        "displayName": "UI & Metadata Label",
+        "purpose": "Navigation links, segmented controls, micro-labels, and table headers."
+      },
+      "metric": {
+        "displayName": "Tabular Metric",
+        "purpose": "Stats strip figures, pricing tiers, readiness dial scores, and domain ratings."
+      },
+      "mono": {
+        "displayName": "Docket Monospace",
+        "purpose": "Docket verification codes, slide numbers, stat badges, and /proof/[docketId] URLs."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-subtle",
+        "value": "0 4px 20px rgba(18, 15, 11, 0.04)",
+        "purpose": "Resting elevation on white pricing tiers and opportunity cards."
+      },
+      {
+        "name": "marquee-pill",
+        "value": "0 6px 20px rgba(18, 15, 11, 0.04)",
+        "purpose": "Soft resting depth for ecosystem program cards on the sand marquee."
+      },
+      {
+        "name": "floating-badge",
+        "value": "0 10px 28px rgba(18, 15, 11, 0.07)",
+        "purpose": "Tilted peripheral hero accelerator badges (expands to 0 16px 40px rgba(18,15,11,0.11) on hover)."
+      },
+      {
+        "name": "hero-composer",
+        "value": "0 14px 40px rgba(18, 15, 11, 0.08)",
+        "purpose": "Elevation of the hero pitch deck URL/PDF input bar."
+      },
+      {
+        "name": "workbench-card",
+        "value": "0 16px 40px rgba(18, 15, 11, 0.06)",
+        "purpose": "Active teardown card, readiness score panel, and hovered opportunity cards."
+      },
+      {
+        "name": "pro-pack-elevated",
+        "value": "0 20px 50px rgba(18, 15, 11, 0.16)",
+        "purpose": "Emphasis depth beneath the dark #171513 Pro Launch Pack tier card."
+      },
+      {
+        "name": "main-bottom-lift",
+        "value": "0 24px 60px rgba(18, 15, 11, 0.08)",
+        "purpose": "Architectural curved bottom edge of <main> lifting cleanly over the recessed sand footer."
+      }
+    ],
+    "motion": [
+      {
+        "name": "tactileTap",
+        "value": "spring(stiffness: 450, damping: 28, mass: 0.8)",
+        "purpose": "Hover lifts, card clicks, and micro-interactions settling under 200ms."
+      },
+      {
+        "name": "pillSnap",
+        "value": "spring(stiffness: 380, damping: 30, mass: 0.9)",
+        "purpose": "Segmented indicator morphs across currency switchers and funding pillar tabs."
+      },
+      {
+        "name": "gaugeSpring",
+        "value": "spring(stiffness: 140, damping: 18, mass: 1.2)",
+        "purpose": "Smooth mechanical arc sweep for the 0-100 partner readiness gauge."
+      },
+      {
+        "name": "drawerSlide",
+        "value": "spring(stiffness: 260, damping: 26, mass: 1)",
+        "purpose": "Modal entrance and exit transitions."
+      },
+      {
+        "name": "particleFlutter",
+        "value": "spring(stiffness: 180, damping: 14, mass: 0.6)",
+        "purpose": "Soft organic flutter spring token."
+      },
+      {
+        "name": "briskOut",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Exponential ease-out for fade-in-up reveals."
+      },
+      {
+        "name": "smoothSettle",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Smooth deceleration curve for state reveals."
+      },
+      {
+        "name": "faqExpand",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "200ms FAQ grid-template-rows and opacity transition."
+      },
+      {
+        "name": "marqueeScroll",
+        "value": "logo-rail 60s linear infinite",
+        "purpose": "Continuous horizontal ecosystem marquee disabled cleanly under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Terracotta Pill CTA",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast primary conversion button used in header, hero composer, guarantee strip, and footer close.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><span>Get Grilled Free</span><svg class=\"ds-btn-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 24px; border-radius: 9999px; border: none; background: var(--button-primary-bg, #bd4e28); color: #ffffff; font-family: 'Geist Sans', Inter, sans-serif; font-size: 14px; font-weight: 600; line-height: 1.25; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; } .ds-btn-primary:hover { background: var(--button-primary-bg-hover, #a64122); } .ds-btn-primary:active { transform: scale(0.97); } .ds-btn-primary:focus-visible { outline: 2px solid #bd4e28; outline-offset: 2px; } .ds-btn-icon { flex-shrink: 0; }"
+    },
+    {
+      "name": "Obsidian Segmented Currency Toggle",
+      "kind": "nav",
+      "refersTo": "button-ink",
+      "description": "Two-option pill switcher for INR/USD pricing or workbench mode switches.",
+      "html": "<div class=\"ds-segmented\" role=\"group\" aria-label=\"Currency\"><button type=\"button\" class=\"ds-segmented-btn ds-segmented-btn--active\">₹ INR</button><button type=\"button\" class=\"ds-segmented-btn\">$ USD</button></div>",
+      "css": ".ds-segmented { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 12px; border: 1px solid rgba(23, 21, 19, 0.1); background: #ffffff; box-shadow: 0 1px 2px rgba(18, 15, 11, 0.05); } .ds-segmented-btn { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: none; background: transparent; color: #5f584f; font-family: 'Geist Sans', Inter, sans-serif; font-size: 11px; font-weight: 700; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; } .ds-segmented-btn:hover { color: #171513; } .ds-segmented-btn--active { background: #171513; color: #ffffff; } .ds-segmented-btn--active:hover { color: #ffffff; } .ds-segmented-btn:focus-visible { outline: 2px solid #bd4e28; outline-offset: 2px; }"
+    },
+    {
+      "name": "Hero URL & PDF Composer Bar",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Elevated single-row pill input uniting URL/summary entry, PDF attachment trigger, and primary CTA.",
+      "html": "<form class=\"ds-hero-composer\"><div class=\"ds-hero-composer-field\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#645d54\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/></svg><input type=\"text\" class=\"ds-hero-input\" placeholder=\"Paste deck URL or summary...\" aria-label=\"Startup URL or summary\" /><button type=\"button\" class=\"ds-pdf-chip\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#5f584f\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48\"/></svg><span>PDF</span></button></div><button type=\"submit\" class=\"ds-composer-submit\"><span>Get Grilled Free</span></button></form>",
+      "css": ".ds-hero-composer { display: flex; align-items: center; gap: 8px; max-width: 640px; padding: 6px; border-radius: 9999px; border: 1px solid rgba(23, 21, 19, 0.11); background: #ffffff; box-shadow: 0 14px 40px rgba(18, 15, 11, 0.08); transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-hero-composer:focus-within { border-color: rgba(189, 78, 40, 0.45); box-shadow: 0 14px 40px rgba(18, 15, 11, 0.08), 0 0 0 4px rgba(189, 78, 40, 0.08); } .ds-hero-composer-field { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 12px; } .ds-hero-input { width: 100%; border: none; background: transparent; color: #171513; font-family: 'Geist Sans', Inter, sans-serif; font-size: 14px; outline: none; } .ds-hero-input::placeholder { color: #645d54; } .ds-pdf-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 4px 10px; border-radius: 9999px; border: 1px solid rgba(23, 21, 19, 0.09); background: #fcfaf7; color: #171513; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-pdf-chip:hover { background: #eee3d6; } .ds-composer-submit { min-height: 44px; padding: 10px 24px; border-radius: 9999px; border: none; background: #bd4e28; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; } .ds-composer-submit:hover { background: #a64122; } .ds-composer-submit:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Hairline Docket Opportunity Card",
+      "kind": "card",
+      "refersTo": "card-surface",
+      "description": "White opportunity card using hairline borders and divide-y internal rows without nested boxes.",
+      "html": "<article class=\"ds-opp-card\"><div class=\"ds-opp-header\"><div class=\"ds-opp-title-group\"><div class=\"ds-mark-badge\">YC</div><div><h4 class=\"ds-opp-title\">Y Combinator</h4><span class=\"ds-tag-chip\">Accelerator</span></div></div><div class=\"ds-opp-amount\"><strong>$500K</strong><span>7% Standard</span></div></div><div class=\"ds-opp-meta\">Timeline: <strong>Batch Cycle</strong> · Eligible: <strong>Global Pre-Seed</strong></div><p class=\"ds-opp-thesis\">Backs technical founders shipping fast with direct customer proof.</p><div class=\"ds-opp-footer\"><a href=\"#\" class=\"ds-opp-link\">Official Portal</a><button type=\"button\" class=\"ds-opp-cta\">Check Match &amp; Roast →</button></div></article>",
+      "css": ".ds-opp-card { display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 24px; border: 1px solid rgba(23, 21, 19, 0.08); background: #ffffff; color: #171513; font-family: 'Geist Sans', Inter, sans-serif; box-shadow: 0 4px 24px rgba(18, 15, 11, 0.04); transition: transform 180ms ease, box-shadow 180ms ease; } .ds-opp-card:hover { transform: translateY(-4px); box-shadow: 0 16px 40px rgba(18, 15, 11, 0.08); } .ds-opp-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; } .ds-opp-title-group { display: flex; align-items: flex-start; gap: 12px; } .ds-mark-badge { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; border: 1px solid rgba(23, 21, 19, 0.08); background: #fff7ed; color: #ff7a00; font-size: 13px; font-weight: 800; } .ds-opp-title { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #171513; } .ds-tag-chip { display: inline-block; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(177, 93, 55, 0.12); background: #faf5ee; color: #b15d37; font-size: 10px; font-weight: 700; } .ds-opp-amount { text-align: right; font-variant-numeric: tabular-nums; } .ds-opp-amount strong { display: block; font-size: 15px; font-weight: 700; } .ds-opp-amount span { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #107e3e; } .ds-opp-meta { padding: 10px 0; border-top: 1px solid rgba(23, 21, 19, 0.06); border-bottom: 1px solid rgba(23, 21, 19, 0.06); font-size: 12px; color: #5f584f; } .ds-opp-thesis { margin: 0; font-size: 13px; line-height: 1.55; color: #3d3834; } .ds-opp-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid rgba(23, 21, 19, 0.06); } .ds-opp-link { font-size: 12px; font-weight: 600; color: #5f584f; text-decoration: none; } .ds-opp-link:hover { color: #171513; } .ds-opp-cta { min-height: 44px; padding: 8px 16px; border-radius: 12px; border: none; background: #171513; color: #ffffff; font-size: 12px; font-weight: 700; cursor: pointer; } .ds-opp-cta:hover { background: #2e2a27; }"
+    },
+    {
+      "name": "Pro Launch Pack Dark Card",
+      "kind": "card",
+      "refersTo": "card-pro-dark",
+      "description": "High-contrast #171513 obsidian tier card featuring tabular pricing, bright emerald SLA guarantee, and terracotta CTA.",
+      "html": "<div class=\"ds-pro-card\"><div><div class=\"ds-pro-head\"><h3 class=\"ds-pro-title\">15 Submissions Pack</h3><span class=\"ds-pro-sla\">48h Filing SLA · Credits Never Expire</span></div><p class=\"ds-pro-sub\">Slide-by-slide teardown, 4-pillar matching, and 15 curated filings.</p><div class=\"ds-pro-price-row\"><span class=\"ds-pro-price\">₹3,000</span><span class=\"ds-pro-unit\">one-time (₹200 per filing)</span></div><ul class=\"ds-pro-list\"><li>Real PDF Slide-by-Slide Roast &amp; Rewrite Plan</li><li class=\"ds-pro-guarantee\">48h 100% Money-Back Guarantee</li></ul></div><button type=\"button\" class=\"ds-pro-cta\">Get 15 Filings for ₹3,000 →</button></div>",
+      "css": ".ds-pro-card { display: flex; flex-direction: column; justify-content: space-between; gap: 28px; padding: 32px; border-radius: 24px; border: 1px solid rgba(189, 78, 40, 0.6); background: #171513; color: #ffffff; font-family: 'Geist Sans', Inter, sans-serif; box-shadow: 0 20px 50px rgba(18, 15, 11, 0.16); } .ds-pro-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; } .ds-pro-title { margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; } .ds-pro-sla { font-size: 11px; font-weight: 600; color: #fbbf24; } .ds-pro-sub { margin: 0 0 24px; font-size: 12px; color: rgba(255, 255, 255, 0.75); } .ds-pro-price-row { display: flex; align-items: baseline; gap: 8px; padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); } .ds-pro-price { font-size: 44px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; } .ds-pro-unit { font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, 0.7); } .ds-pro-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(255, 255, 255, 0.9); } .ds-pro-guarantee { display: inline-block; padding: 4px 8px; border-radius: 6px; background: rgba(16, 126, 62, 0.25); color: #6ee7b7; font-weight: 600; } .ds-pro-cta { min-height: 44px; width: 100%; padding: 14px 20px; border-radius: 16px; border: none; background: #bd4e28; color: #ffffff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, transform 150ms ease; } .ds-pro-cta:hover { background: #a64122; } .ds-pro-cta:active { transform: scale(0.97); }"
+    },
+    {
+      "name": "Semantic Verification & Risk Chips",
+      "kind": "chip",
+      "refersTo": "chip-status-verified",
+      "description": "High-legibility 10% tint status badges for live teardown confirmation, verified availability, and red-flag count.",
+      "html": "<div class=\"ds-chip-row\"><span class=\"ds-chip ds-chip--verified\">Open at last check</span><span class=\"ds-chip ds-chip--critical\">3 Red Flags</span><span class=\"ds-chip ds-chip--tag\">Active Grants</span></div>",
+      "css": ".ds-chip-row { display: inline-flex; flex-wrap: wrap; gap: 8px; font-family: 'Geist Sans', Inter, sans-serif; } .ds-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-chip--verified { background: rgba(16, 126, 62, 0.1); color: #107e3e; } .ds-chip--critical { background: rgba(163, 59, 29, 0.1); color: #a33b1d; } .ds-chip--tag { border-radius: 6px; border: 1px solid rgba(177, 93, 55, 0.12); background: #faf5ee; color: #b15d37; font-size: 10px; }"
+    },
+    {
+      "name": "ProgramMark Tilted Hero Badge",
+      "kind": "custom",
+      "refersTo": "card-surface",
+      "description": "Peripheral tilted accelerator badge pairing a proportional ProgramMark squircle emblem with crisp program metadata.",
+      "html": "<div class=\"ds-floating-badge\"><div class=\"ds-program-mark\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" aria-hidden=\"true\"><path d=\"M5 19L10.2 5H13.8L19 19H15.6L14.4 15.4H9.6L8.4 19H5ZM10.5 12.6H13.5L12 8.2L10.5 12.6Z\" fill=\"currentColor\"/></svg></div><div><div class=\"ds-floating-title\">Antler</div><div class=\"ds-floating-sub\">Program</div></div></div>",
+      "css": ".ds-floating-badge { display: inline-flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 18px; border: 1px solid rgba(23, 21, 19, 0.08); background: rgba(255, 255, 255, 0.94); font-family: 'Geist Sans', Inter, sans-serif; box-shadow: 0 10px 28px rgba(18, 15, 11, 0.07); transform: rotate(-4deg); transition: transform 180ms ease, box-shadow 180ms ease; } .ds-floating-badge:hover { transform: rotate(-4deg) translateY(-6px) scale(1.04); box-shadow: 0 16px 40px rgba(18, 15, 11, 0.11); } .ds-program-mark { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; border: 1px solid rgba(0, 0, 0, 0.08); background: #ff6c59; color: #ffffff; } .ds-floating-title { font-size: 13px; font-weight: 600; letter-spacing: -0.02em; color: #171513; } .ds-floating-sub { margin-top: 2px; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.14em; color: #645d54; }"
+    },
+    {
+      "name": "Sticky Parchment Header Bar",
+      "kind": "nav",
+      "refersTo": "nav-header",
+      "description": "64px translucent parchment top bar framing brand lockup, anchor links, currency pill, and terracotta CTA.",
+      "html": "<header class=\"ds-header\"><div class=\"ds-header-inner\"><span class=\"ds-brand\">fundme</span><nav class=\"ds-nav\"><a href=\"#roast\">The Roast</a><a href=\"#funding-pillars\">Grants &amp; Funds</a><a href=\"#winning-vault\">Winning Vault</a><a href=\"#pricing\">Pricing (₹3,000)</a></nav><button type=\"button\" class=\"ds-header-cta\">Roast My Deck Free →</button></div></header>",
+      "css": ".ds-header { width: 100%; border-bottom: 1px solid #e7ddd0; background: rgba(246, 241, 234, 0.95); backdrop-filter: blur(12px); font-family: 'Geist Sans', Inter, sans-serif; } .ds-header-inner { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 1240px; height: 64px; margin: 0 auto; padding: 0 24px; } .ds-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.04em; color: #171513; } .ds-nav { display: flex; align-items: center; gap: 28px; font-size: 13.5px; font-weight: 600; color: #5f584f; } .ds-nav a { color: inherit; text-decoration: none; transition: color 150ms ease; } .ds-nav a:hover { color: #171513; } .ds-header-cta { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 9999px; border: none; background: #bd4e28; color: #ffffff; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-header-cta:hover { background: #a64122; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Editorial Pitch Docket",
+    "overview": "FundMe's visual system pairs the tactile warmth of archival parchment paper with the crisp, hairline-ruled precision of an investment committee docket. Surfaces alternate softly between warm cream paper, recessed sand, and muted clay rather than relying on heavy drop shadows or neon SaaS gradients, giving early-stage founders an environment that reads like an authoritative memo rather than a marketing template.\n\nEvery element earns its presence through operational proof. Crisp Geist Sans headings and tabular-nums readiness scores ground quantitative evidence, while a single italic Instrument Serif phrase breaks the typographic rhythm at the exact moment a founder recognizes their pitch problem—in the hero thesis and the architectural closing statement. Official accelerator and grant vector marks frame the margins and anchor opportunity cards without decorative clutter or pill-kicker noise above headlines.",
+    "keyCharacteristics": [
+      "Warm tonal parchment hierarchy stepping cleanly from pure white interactive cards across five subtle paper tones down to recessed sand.",
+      "Confident Geist Sans geometric display headlines paired with one restrained italic Instrument Serif editorial inflection.",
+      "High-contrast obsidian ink (#171513) for primary copy and active controls, paired with terracotta (#bd4e28) strictly for primary conversion actions.",
+      "Hairline rgba(23, 21, 19, 0.08) borders and internal divide-y rules replacing nested bordered boxes inside dense panels.",
+      "Physics-driven EMIL_SPRINGS micro-interactions coupled with hydration-safe reduced motion (<MotionConfig reducedMotion=\"user\"> and useSafeReducedMotion)."
+    ],
+    "rules": [
+      {
+        "name": "The Terracotta Anchor Rule",
+        "body": "Terracotta (colors.terracotta-primary) belongs strictly to primary conversion actions and focal editorial accents; secondary toggles, active tabs, and structural controls stay obsidian (colors.obsidian-ink) so primary CTAs always command immediate hierarchy.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single-Surface Ink Rule",
+        "body": "Dark obsidian surfaces (colors.obsidian-ink) are reserved for the featured Pro Launch Pack card, the dark slide-rewrite comparator, active segmented tabs, and the mobile bottom bar; the surrounding page remains light parchment paper.",
+        "section": "colors"
+      },
+      {
+        "name": "The One-Turn Serif Rule",
+        "body": "Use italic Instrument Serif strictly for a single contrasting clause inside a display headline (Hero and Footer); never mix serif into body copy, card titles, buttons, or multi-sentence paragraphs.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Kicker Headline Rule",
+        "body": "Section <h2> headings stand clean without stacked pill eyebrows above them; uppercase micro-labels belong strictly inside cards, marquee strip headers, and form metadata.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numerals Rule",
+        "body": "Every readiness score, price figure, currency toggle, timer SLA, and domain rating sets font-variant-numeric: tabular-nums (tabular-nums) to eliminate layout jitter across interactive toggles.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tonal Band Cadence Rule",
+        "body": "Full-bleed sections never stack identical background hexes back-to-back: #f6f1ea (Hero) -> #eee3d6 (Marquee) -> #f1e8dc (Stats) -> #f8f3ec (Roast) -> #fcfaf7 (Funding Pillars) -> #f1e8dc (Winning Vault) -> #fcfaf7 (Submitator) -> #faf5ee (Pricing) -> #f6f1ea (FAQ) -> #eee3d6 (Footer).",
+        "section": "layout"
+      },
+      {
+        "name": "The Hairline Docket Rule",
+        "body": "Inside cards and inspection panels, separate logical blocks (Founder Claim, Partner Roast, Recommended Fix, Deal Killers, Submitted Dockets) with 1px divide-y rgba(23, 21, 19, 0.08) hairlines rather than wrapping each sub-block inside nested bordered cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve the exact alternating warm parchment band sequence (#f6f1ea -> #eee3d6 -> #f1e8dc -> #f8f3ec -> #fcfaf7 -> #f1e8dc -> #fcfaf7 -> #faf5ee -> #f6f1ea -> #eee3d6) separated by 1px borders.",
+      "Do keep section <h2> headings clean and direct without pill eyebrows or numbered 01 / 02 / 03 prefixes above them.",
+      "Do use #bd4e28 (#a64122 hover) for all primary conversion CTAs and #171513 for active tabs, segmented switches, and secondary execution actions.",
+      "Do separate subsections inside cards using divide-y rgba(23, 21, 19, 0.08) hairlines rather than nesting bordered boxes inside bordered cards.",
+      "Do enforce min-h-11 (44px), tabular-nums on all numeric scores/prices/metrics, and <MotionConfig reducedMotion=\"user\"> + useSafeReducedMotion() (never stripping initial/animate props conditionally).",
+      "Do render official program icons through ProgramMark and BrandLockup with geometric SVG fallbacks instead of placeholder initials or emoji."
+    ],
+    "donts": [
+      "Don't introduce legacy signal-orange #ff6b3d on new buttons or badges, and don't add decorative pill kickers, flame-emoji vanity tickers, or fabricated customer quotes/raise metrics.",
+      "Don't apply italic Instrument Serif to body text, card titles, form labels, or multiple lines per headline lockup.",
+      "Don't use one-sided vertical accent bars (border-l-2), Unicode glyphs (✓, ✕) in place of drawn SVG icons, or hard offset shadows (4px 4px 0).",
+      "Don't animate layout-reflowing properties (width, height, margin, padding); restrict motion to transform, opacity, and strokeDashoffset via EMIL_SPRINGS."
+    ]
+  }
+}

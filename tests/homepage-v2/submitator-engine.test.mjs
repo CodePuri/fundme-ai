@@ -18,7 +18,7 @@ test("Submitator engine component renders turnkey filing and 100% money-back gua
   assert.ok(fs.existsSync(compPath), "Engine component file must exist");
   const content = fs.readFileSync(compPath, "utf-8");
   assert.ok(content.includes("100% Money-Back Guarantee"), "Must feature money-back guarantee");
-  assert.ok(content.includes("Turnkey Directory & Accelerator Submissions"), "Must feature turnkey title");
+  assert.match(content, /Turnkey Directory (&amp;|&|\{"&"\}) Accelerator Submissions/, "Must feature turnkey title");
   assert.ok(content.includes("Verified Submission Docket"), "Must feature verified proof docket");
   assert.ok(content.includes("toast"), "Must use Sonner toast feedback");
   assert.ok(!content.includes("autonomous capital"), "Zero AI slop buzzwords");

@@ -63,15 +63,11 @@ export function SlideRewriteComparator({
       {/* Top Header & Slide Tabs */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[#ff6b3d] mb-2">
-            <Sparkles className="h-3 w-3" />
-            <span>Interactive Slide Rewrite Visualizer</span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            See the exact difference between a pass and a check.
+          <h3 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+            Before &amp; After: From silent pass to partner meeting.
           </h3>
-          <p className="text-xs sm:text-sm text-[#fcfaf7]/[0.6] mt-1">
-            Compare real seed pitch slides before and after our concierge narrative refactor.
+          <p className="text-xs sm:text-sm text-[#fcfaf7]/[0.7] mt-1">
+            Inspect how weak seed deck language converts into quantified narrative proof.
           </p>
         </div>
 
@@ -98,7 +94,7 @@ export function SlideRewriteComparator({
                     <motion.span
                       layoutId="comparatorViewModeIndicator"
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-lg bg-[#ff6b3d] shadow-sm"
+                      className="absolute inset-0 rounded-lg bg-[#bd4e28] shadow-sm"
                       transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.pillSnap}
                     />
                   )}
@@ -126,12 +122,12 @@ export function SlideRewriteComparator({
                   : "bg-white/[0.02] border-white/[0.06] text-[#fcfaf7]/[0.6] hover:bg-white/[0.05] hover:text-white"
               }`}
             >
-              <span className="text-[10px] text-[#ff6b3d] font-mono">{slide.slideNumber}</span>
+              <span className="text-[10px] text-[#e57249] font-mono">{slide.slideNumber}</span>
               <span>{slide.tabLabel}</span>
               {isActive && (
                 <motion.div
                   layoutId="activeSlideIndicator"
-                  className="absolute bottom-0 inset-x-3 h-0.5 bg-[#ff6b3d] rounded-full"
+                  className="absolute bottom-0 inset-x-3 h-0.5 bg-[#e57249] rounded-full"
                   transition={shouldReduceMotion ? { duration: 0 } : EMIL_SPRINGS.pillSnap}
                 />
               )}
@@ -165,10 +161,10 @@ export function SlideRewriteComparator({
                       <span className="text-red-400/60 font-normal">({currentSlide.before.sublabel})</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-sm font-black text-red-400 font-mono">
+                      <span className="text-sm font-black text-red-400 tabular-nums">
                         {currentSlide.before.score}/100
                       </span>
-                      <span className="block text-[9px] uppercase tracking-wider text-red-400/80 font-bold">
+                      <span className="block text-[9px] uppercase tracking-wider text-red-300 font-bold">
                         {currentSlide.before.scoreLabel}
                       </span>
                     </div>
@@ -211,9 +207,9 @@ export function SlideRewriteComparator({
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-red-500/15 flex items-center justify-between text-[11px] text-red-400/80 font-semibold">
+                <div className="mt-6 pt-4 border-t border-red-500/15 flex items-center justify-between text-[11px] text-red-300 font-semibold">
                   <span>VC Partner Verdict: Passed without meeting</span>
-                  <span className="font-mono">Ghosted in inbox</span>
+                  <span className="tabular-nums">Ghosted in inbox</span>
                 </div>
               </div>
             )}
@@ -224,16 +220,16 @@ export function SlideRewriteComparator({
                 {/* Top Badge Strip */}
                 <div>
                   <div className="flex items-center justify-between gap-3 mb-4">
-                    <div className="inline-flex items-center gap-1.5 rounded-md bg-[#107e3e]/15 px-2.5 py-1 text-[11px] font-bold text-[#107e3e] border border-[#107e3e]/30">
+                    <div className="inline-flex items-center gap-1.5 rounded-md bg-[#107e3e]/15 px-2.5 py-1 text-[11px] font-bold text-[#34d399] border border-[#107e3e]/30">
                       <TrendingUp className="h-3.5 w-3.5" />
                       <span>{currentSlide.after.label}</span>
-                      <span className="text-[#107e3e]/80 font-normal">({currentSlide.after.sublabel})</span>
+                      <span className="text-[#6ee7b7]/80 font-normal">({currentSlide.after.sublabel})</span>
                     </div>
                     <div className="text-right">
-                      <span className="text-sm font-black text-[#107e3e] font-mono">
+                      <span className="text-sm font-black text-[#34d399] tabular-nums">
                         {currentSlide.after.score}/100
                       </span>
-                      <span className="block text-[9px] uppercase tracking-wider text-[#107e3e] font-bold">
+                      <span className="block text-[9px] uppercase tracking-wider text-[#6ee7b7] font-bold">
                         {currentSlide.after.scoreLabel}
                       </span>
                     </div>
@@ -241,7 +237,7 @@ export function SlideRewriteComparator({
 
                   {/* Headline with high-conviction green glow */}
                   <div className="p-4 rounded-xl bg-black/40 border border-[#107e3e]/20 mb-4">
-                    <span className="text-[10px] uppercase font-bold text-[#107e3e] tracking-wider block mb-1">
+                    <span className="text-[10px] uppercase font-bold text-[#34d399] tracking-wider block mb-1">
                       Doctor&apos;s Rewritten Slide Headline
                     </span>
                     <h4 className="text-base sm:text-lg font-bold text-white leading-snug">
@@ -254,7 +250,7 @@ export function SlideRewriteComparator({
 
                   {/* Green Conviction Callout List */}
                   <div className="space-y-2 mt-4">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#107e3e] block mb-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#34d399] block mb-2">
                       Partner Conviction Green Flags:
                     </span>
                     {currentSlide.after.callouts.map((callout, idx) => (
@@ -262,7 +258,7 @@ export function SlideRewriteComparator({
                         key={idx}
                         className="rounded-lg bg-[#107e3e]/[0.08] border border-[#107e3e]/20 p-2.5 flex items-start gap-2.5"
                       >
-                        <CheckCircle2 className="h-4 w-4 text-[#107e3e] shrink-0 mt-0.5" />
+                        <CheckCircle2 className="h-4 w-4 text-[#34d399] shrink-0 mt-0.5" />
                         <div>
                           <span className="text-xs font-bold text-emerald-300 block">
                             {callout.text}
@@ -276,9 +272,9 @@ export function SlideRewriteComparator({
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-[#107e3e]/20 flex items-center justify-between text-[11px] text-[#107e3e] font-semibold">
+                <div className="mt-6 pt-4 border-t border-[#107e3e]/20 flex items-center justify-between text-[11px] text-[#34d399] font-semibold">
                   <span>VC Partner Verdict: Fast-Track to Partner Meeting</span>
-                  <span className="font-mono">Term Sheet Ready</span>
+                  <span className="tabular-nums">Term Sheet Ready</span>
                 </div>
               </div>
             )}
@@ -288,15 +284,15 @@ export function SlideRewriteComparator({
 
       {/* Bottom CTA Bar */}
       <div className="mt-8 pt-6 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="flex items-center gap-2 text-xs text-[#fcfaf7]/[0.7]">
-          <ShieldCheck className="h-4 w-4 text-[#107e3e]" />
-          <span>Includes bilateral mutual NDA and Zero Data Retention guarantee</span>
+        <div className="flex items-center gap-2 text-xs text-[#fcfaf7]/[0.8]">
+          <ShieldCheck className="h-4 w-4 text-[#34d399]" />
+          <span>Private workspace with zero public AI model training</span>
         </div>
 
         <button
           type="button"
           onClick={onClaimFreeFiling}
-          className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#ff6b3d] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+          className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#bd4e28] px-5 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform] cursor-pointer"
         >
           <span>Get My Deck Re-Written Free</span>
           <ArrowRight className="h-4 w-4" />

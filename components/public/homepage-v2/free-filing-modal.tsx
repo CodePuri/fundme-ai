@@ -127,7 +127,7 @@ export function FreeFilingModal({
   const [sector, setSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [pitchDeckFile, setPitchDeckFile] = useState<File | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string>("");
-  const [targetFocus] = useState(initialTarget ?? "pre-seed");
+  const targetFocus = initialTarget?.trim() || "pre-seed";
   const [formError, setFormError] = useState<string | null>(null);
   const [roastResult, setRoastResult] = useState<StagedRoast | null>(() => readStoredRoast());
   const [status, setStatus] = useState<"form" | "roasting" | "result">(() => (readStoredRoast() ? "result" : "form"));
@@ -443,14 +443,15 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
             {/* Header */}
             <div className="flex items-center justify-between border-b border-[#171513]/[0.08] px-6 py-4 bg-white shrink-0">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-[#ff6b3d]">
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#bd4e28]/10 text-[#bd4e28]">
                   <Flame className="h-4 w-4" />
                 </span>
                 <div>
                   <h3 className="text-sm font-bold text-[#171513]">
                     Free Pitch Deck Roast
+                    {targetFocus !== "pre-seed" ? ` · ${targetFocus}` : ""}
                   </h3>
-                  <p className="text-[11px] text-[#8a8276]">
+                  <p className="text-[11px] text-[#5f584f]">
                     Real Slide-by-Slide Scrutiny • 100% Free • Zero Credit Card Required
                   </p>
                 </div>
@@ -460,7 +461,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                 type="button"
                 aria-label="Close modal"
                 onClick={onClose}
-                className="flex h-11 w-11 items-center justify-center rounded-full text-[#8a8276] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
+                className="flex h-11 w-11 items-center justify-center rounded-full text-[#5f584f] hover:bg-[#171513]/[0.06] hover:text-[#171513] transition-colors cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -473,7 +474,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                   {formError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-[#e84b3c]/30 bg-[#fff7f5] px-3.5 py-2.5 text-xs font-medium text-[#e84b3c]"
+                      className="rounded-xl border border-[#a33b1d]/30 bg-[#faf5ee] px-3.5 py-2.5 text-xs font-medium text-[#a33b1d]"
                     >
                       {formError}
                     </div>
@@ -490,7 +491,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         value={startupName}
                         onChange={(e) => setStartupName(e.target.value)}
                         placeholder="e.g. PayPilot AI"
-                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                       />
                     </div>
 
@@ -501,7 +502,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       <select
                         value={sector}
                         onChange={(e) => setSector(e.target.value as SectorArchetype["id"])}
-                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                        className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                       >
                         {SECTOR_ARCHETYPES.map((arch) => (
                           <option key={arch.id} value={arch.id}>
@@ -517,7 +518,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                     <label className="block text-xs font-bold text-[#171513] mb-1.5">
                       Pitch Deck PDF (Optional, up to 10 MB)
                     </label>
-                    <label className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#171513]/[0.2] bg-white px-4 py-4 text-center cursor-pointer hover:border-[#ff6b3d] hover:bg-[#fffaf7] transition-colors">
+                    <label className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[#171513]/[0.2] bg-white px-4 py-4 text-center cursor-pointer hover:border-[#bd4e28] hover:bg-[#faf5ee] transition-colors">
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -529,17 +530,17 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         <div className="flex items-center gap-2 text-xs font-semibold text-[#107e3e]">
                           <FileText className="h-4 w-4 shrink-0" />
                           <span className="truncate max-w-[260px]">{pitchDeckFile.name}</span>
-                          <span className="text-[#8a8276]">
+                          <span className="text-[#5f584f]">
                             ({Math.max(1, Math.round(pitchDeckFile.size / 1024))} KB)
                           </span>
                         </div>
                       ) : (
                         <>
-                          <Upload className="h-5 w-5 text-[#ff6b3d]" />
+                          <Upload className="h-5 w-5 text-[#bd4e28]" />
                           <span className="text-xs font-semibold text-[#171513]">
                             Click to attach PDF pitch deck
                           </span>
-                          <span className="text-[11px] text-[#8a8276]">
+                          <span className="text-[11px] text-[#5f584f]">
                             Extracts every slide text for partner critique • Max 10 MB
                           </span>
                         </>
@@ -556,7 +557,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       value={websiteUrl}
                       onChange={(e) => setWebsiteUrl(e.target.value)}
                       placeholder="e.g. https://paypilot.ai or docsend.com/view/xxx"
-                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                     />
                   </div>
 
@@ -570,7 +571,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="founder@company.com"
-                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                      className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                     />
                   </div>
 
@@ -585,12 +586,12 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                   <div className="pt-2">
                     <button
                       type="submit"
-                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#a64122] active:scale-[0.98] transition-all cursor-pointer"
                     >
                       <Flame className="h-4 w-4" />
                       <span>Generate My Pitch Deck Roast</span>
                     </button>
-                    <p className="mt-2.5 text-center text-[11px] text-[#8a8276]">
+                    <p className="mt-2.5 text-center text-[11px] text-[#5f584f]">
                       100% Free • Zero credit card required • We never train models on your deck
                     </p>
                   </div>
@@ -599,14 +600,14 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
 
               {status === "roasting" && (
                 <div className="py-10 text-center space-y-4">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ff6b3d]/10 text-[#ff6b3d] mx-auto">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#bd4e28]/10 text-[#bd4e28] mx-auto">
                     <Loader2 className="h-7 w-7 animate-spin" />
                   </div>
                   <div>
                     <h4 className="text-base font-extrabold text-[#171513]">
                       Running Slide-by-Slide Partner Teardown...
                     </h4>
-                    <p className="text-xs text-[#8a8276] mt-1">
+                    <p className="text-xs text-[#5f584f] mt-1">
                       {pitchDeckFile
                         ? `Extracting slides from ${pitchDeckFile.name} and auditing unit evidence.`
                         : "Fetching website signals and scoring against partner investment criteria."}
@@ -620,22 +621,22 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                   <div className="rounded-2xl bg-white border border-[#171513]/[0.08] p-5 shadow-xs">
                     <div className="flex items-start justify-between gap-4 mb-4 pb-3 border-b border-[#171513]/[0.06]">
                       <div>
-                        <span className="text-[10px] font-bold uppercase text-[#8a8276]">
+                        <span className="text-[10px] font-bold uppercase text-[#5f584f]">
                           Roast Docket #{roastResult.id}
                         </span>
                         <h4 className="text-base font-extrabold text-[#171513]">
                           {roastResult.startupName}
                         </h4>
-                        <p className="text-xs font-medium text-[#645d54] mt-0.5">
+                        <p className="text-xs font-medium text-[#5f584f] mt-0.5">
                           {roastResult.verdict}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="text-3xl font-black text-[#ff6b3d]">
+                        <span className="text-3xl font-black text-[#bd4e28] tabular-nums">
                           {roastResult.score}
                         </span>
-                        <span className="text-xs font-bold text-[#8a8276]">/100</span>
-                        <span className="block text-[10px] text-[#8a8276] mt-0.5">
+                        <span className="text-xs font-bold text-[#5f584f] tabular-nums">/100</span>
+                        <span className="block text-[10px] text-[#5f584f] mt-0.5">
                           {roastResult.aiModel}
                         </span>
                       </div>
@@ -651,29 +652,31 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                       <div className="mb-4 rounded-xl bg-[#f5fff7] border border-[#107e3e]/20 px-3 py-2 text-xs text-[#107e3e] font-medium">
                         Parsed {roastResult.parsedDeck.pageCount} slides from {roastResult.parsedDeck.filename}
                         {roastResult.parsedDeck.detectedSections.length > 0 && (
-                          <span className="text-[#645d54]">
+                          <span className="text-[#5f584f]">
                             {" "}• Sections: {roastResult.parsedDeck.detectedSections.join(", ")}
                           </span>
                         )}
                       </div>
                     )}
 
-                    <div className="space-y-2.5">
-                      <span className="text-xs font-bold text-[#171513] block">
+                    <div>
+                      <span className="text-xs font-bold text-[#171513] block mb-2">
                         Fatal Blind Spots Flagged:
                       </span>
-                      {roastResult.blindspots.slice(0, 4).map((blindspot) => (
-                        <div
-                          key={blindspot.id}
-                          className="flex items-start gap-2 text-xs text-[#171513] bg-[#fff7f5] border border-[#ff6b3d]/20 rounded-xl p-3"
-                        >
-                          <AlertTriangle className="h-4 w-4 text-[#ff6b3d] shrink-0 mt-0.5" />
-                          <div>
-                            <strong className="block text-[#e84b3c]">{blindspot.title}</strong>
-                            <span className="text-[#645d54]">{blindspot.critique}</span>
+                      <div className="divide-y divide-[#171513]/[0.08] border-y border-[#171513]/[0.08]">
+                        {roastResult.blindspots.slice(0, 4).map((blindspot) => (
+                          <div
+                            key={blindspot.id}
+                            className="flex items-start gap-2 text-xs text-[#171513] py-2.5"
+                          >
+                            <AlertTriangle className="h-4 w-4 text-[#bd4e28] shrink-0 mt-0.5" />
+                            <div>
+                              <strong className="block text-[#a33b1d]">{blindspot.title}</strong>
+                              <span className="text-[#5f584f]">{blindspot.critique}</span>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
 
                     {roastResult.slideTeardowns.length > 0 && (
@@ -681,11 +684,11 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                         <span className="text-xs font-bold text-[#171513] block">
                           Slide-by-Slide Teardown ({roastResult.slideTeardowns.length} slides):
                         </span>
-                        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                        <div className="divide-y divide-[#171513]/[0.08] border-y border-[#171513]/[0.08] max-h-48 overflow-y-auto pr-1">
                           {roastResult.slideTeardowns.map((slide) => (
                             <div
                               key={slide.slideIndex}
-                              className="rounded-xl border border-[#171513]/[0.08] bg-[#fcfaf7] p-3 text-xs"
+                              className="py-2.5 text-xs"
                             >
                               <div className="flex items-center justify-between gap-2 mb-1">
                                 <span className="font-bold text-[#171513] truncate">
@@ -696,14 +699,14 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                                     slide.grade === "strong"
                                       ? "bg-[#107e3e]/10 text-[#107e3e]"
                                       : slide.grade === "fatal"
-                                        ? "bg-[#e84b3c]/10 text-[#e84b3c]"
-                                        : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
+                                        ? "bg-[#a33b1d]/10 text-[#a33b1d]"
+                                        : "bg-[#bd4e28]/10 text-[#bd4e28]"
                                   }`}
                                 >
                                   {slide.grade}
                                 </span>
                               </div>
-                              <p className="text-[#645d54] leading-relaxed">{slide.vcCritique}</p>
+                              <p className="text-[#5f584f] leading-relaxed">{slide.vcCritique}</p>
                             </div>
                           ))}
                         </div>
@@ -716,7 +719,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                     <Link
                       href={signUpHref}
                       onClick={onClose}
-                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all"
+                      className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#a64122] transition-all"
                     >
                       <span>Claim Full Report &amp; See Matched Investors/Grants/Perks</span>
                       <ArrowRight className="h-4 w-4" />
@@ -743,7 +746,7 @@ Generated on ${roastResult.timestamp} via tryfundme.in`;
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs font-bold text-[#8a8276] hover:text-[#171513] transition-all cursor-pointer"
+                      className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-xs font-bold text-[#5f584f] hover:text-[#171513] transition-all cursor-pointer"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       <span>Reset</span>

@@ -183,41 +183,37 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
   };
 
   return (
-    <section id="directory-engine" className="py-20 sm:py-28 bg-white border-t border-[#171513]/[0.06]">
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-6">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#171513]/[0.08] bg-[#fcfaf7] px-3.5 py-1 text-xs font-bold text-[#171513] shadow-2xs mb-4">
-            <Send className="h-3.5 w-3.5 text-[#ff6b3d]" />
-            <span>Turnkey Distribution Engine</span>
-          </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513] leading-tight">
-            Turnkey Directory & Accelerator Submissions.
+    <section id="directory-engine" className="py-16 sm:py-24 bg-[#fcfaf7] border-b border-[#e7ddd0]">
+      <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
+        {/* Clean Editorial Header */}
+        <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+          <h2 className="text-3xl sm:text-[44px] font-bold tracking-[-0.035em] text-[#171513] leading-[1.08] text-balance">
+            Turnkey Directory {"&"} Accelerator Submissions.
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#5e5750] leading-relaxed">
-            Fill out your startup profile once. Our submission concierge validates, formats, and files your startup across verified startup directories, accelerator portals, and grants—delivering verifiable docket proof within 48 hours.
+          <p className="mt-4 text-base sm:text-[17px] text-[#5f584f] leading-[1.65]">
+            Fill out your startup profile once. Our submission concierge validates, formats, and files your startup across verified startup directories, accelerator portals, and grants within 48 hours.
           </p>
         </div>
 
-        {/* 100% Money-Back Guarantee Banner */}
-        <div className="mb-12 p-6 sm:p-8 rounded-3xl bg-[#fffaf5] border border-[#ff6b3d]/30 shadow-xs flex flex-col md:flex-row items-center justify-between gap-6">
+        {/* 100% Money-Back Guarantee Strip */}
+        <div className="mb-10 p-5 sm:p-7 rounded-2xl bg-[#faf5ee] border border-[#171513]/[0.09] flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-[#ff6b3d] text-white shrink-0">
-              <ShieldAlert className="h-6 w-6" />
+            <div className="p-2.5 rounded-xl bg-[#bd4e28] text-white shrink-0">
+              <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg sm:text-xl font-extrabold text-[#171513]">
+              <h3 className="text-base sm:text-lg font-bold text-[#171513]">
                 100% Money-Back Guarantee
               </h3>
               <p className="mt-1 text-xs sm:text-sm text-[#5e5750] leading-relaxed max-w-2xl">
-                If our concierge does not submit your startup to every agreed target with verifiable proof dockets and tracking links within 48 hours, 100% of your payment is flagged for immediate refund with no questions asked.
+                If our concierge does not submit your startup to every agreed target with verifiable proof dockets and tracking links within 48 hours, 100% of your payment is flagged for immediate refund.
               </p>
             </div>
           </div>
           {isLoaded && isSignedIn ? (
             <Link
               href={checkoutUrl}
-              className="w-full md:w-auto min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-6 py-3.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all shrink-0"
+              className="w-full md:w-auto min-h-11 inline-flex items-center justify-center gap-2 rounded-full bg-[#bd4e28] px-6 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform] shrink-0"
             >
               <span>{currency === "inr" ? "Unlock 15 Credits (₹3,000)" : "Unlock 15 Credits ($35)"}</span>
               <ArrowRight className="h-4 w-4" />
@@ -226,7 +222,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
             <button
               type="button"
               onClick={onClaimFreeFiling}
-              className="w-full md:w-auto min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-6 py-3.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer shrink-0"
+              className="w-full md:w-auto min-h-11 inline-flex items-center justify-center gap-2 rounded-full bg-[#bd4e28] px-6 py-3 text-xs sm:text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform] cursor-pointer shrink-0"
             >
               <span>{currency === "inr" ? "Start Free or ₹3,000 Pack" : "Start Free or $35 Pack"}</span>
               <ArrowRight className="h-4 w-4" />
@@ -239,7 +235,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
           {/* Left Column: Verified Directory Network */}
           <div className="lg:col-span-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#746b61]">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#5f584f]">
                 Verified Directory Targets ({selectedSlugs.length} selected)
               </span>
               <div className="flex items-center gap-2">
@@ -253,7 +249,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="min-h-11 px-3 py-1.5 rounded-xl border border-[#ff6b3d]/30 bg-[#fffaf5] text-xs font-bold text-[#b1421f] hover:bg-[#ff6b3d]/10 transition-colors cursor-pointer"
+                  className="min-h-11 px-3 py-1.5 rounded-xl border border-[#bd4e28]/35 bg-[#faf5ee] text-xs font-bold text-[#a33b1d] hover:bg-[#bd4e28]/10 transition-colors cursor-pointer"
                 >
                   Select All ({DIRECTORY_PLATFORMS.length})
                 </button>
@@ -272,7 +268,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     onClick={() => togglePlatform(platform)}
                     className={`min-h-11 w-full p-4 rounded-2xl border transition-all cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#bd4e28] ${
                       isSelected
-                        ? "bg-[#fcfaf7] border-[#ff6b3d] shadow-xs ring-1 ring-[#ff6b3d]"
+                        ? "bg-white border-[#bd4e28] shadow-xs ring-1 ring-[#bd4e28]"
                         : isInspected
                           ? "bg-white border-[#171513]/30"
                           : "bg-white border-[#171513]/[0.08] hover:border-[#171513]/[0.2]"
@@ -280,15 +276,15 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                   >
                     <div className="flex items-center justify-between gap-2 mb-1.5">
                       <span className="font-extrabold text-sm text-[#171513] flex items-center gap-1.5">
-                        {isSelected && <Check className="h-3.5 w-3.5 text-[#ff6b3d] shrink-0" />}
+                        {isSelected && <Check className="h-3.5 w-3.5 text-[#bd4e28] shrink-0" />}
                         <span>{platform.name}</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#107e3e]/10 text-[#107e3e]">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-[#107e3e]/10 text-[#107e3e] tabular-nums">
                         DR {platform.domainRating}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#746b61] mb-2">{platform.category}</div>
-                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5e5750]">
+                    <div className="text-[11px] text-[#5f584f] mb-2">{platform.category}</div>
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-[#5f584f] tabular-nums">
                       <span>{platform.monthlyVisitors} visits</span>
                       <span className="text-[#171513]">{platform.backlinkType}</span>
                     </div>
@@ -298,20 +294,20 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
             </div>
 
             {/* Manual vs FundMe Comparison Metric */}
-            <div className="p-4 rounded-2xl bg-[#fcfaf7] border border-[#171513]/[0.08] flex items-center justify-between text-xs">
+            <div className="py-3.5 border-y border-[#171513]/[0.08] flex items-center justify-between gap-4 text-xs">
               <div>
-                <span className="text-[#746b61] block">Manual Founder Effort:</span>
+                <span className="text-[#5f584f] block">Manual Founder Effort:</span>
                 <span className="font-extrabold text-[#a33b1d] line-through">42 Hours of Form Typing</span>
               </div>
               <div className="text-right">
-                <span className="text-[#746b61] block">FundMe Concierge Effort:</span>
+                <span className="text-[#5f584f] block">FundMe Concierge Effort:</span>
                 <span className="font-extrabold text-[#107e3e]">3 Minutes Single Intake</span>
               </div>
             </div>
           </div>
 
           {/* Right Column: Verified Submission Docket & Real Batch Execution */}
-          <div className="lg:col-span-6 bg-[#fcfaf7] rounded-3xl border border-[#171513]/[0.08] p-6 sm:p-8 shadow-xs text-left">
+          <div className="lg:col-span-6 bg-white rounded-3xl border border-[#171513]/[0.09] p-6 sm:p-8 shadow-xs text-left">
             <div className="flex items-center justify-between gap-4 border-b border-[#171513]/[0.08] pb-4 mb-5">
               <div className="flex items-center gap-2.5">
                 <FileCheck2 className="h-5 w-5 text-[#107e3e]" />
@@ -319,34 +315,34 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                   <h4 className="text-base sm:text-lg font-extrabold text-[#171513]">
                     Verified Submission Docket
                   </h4>
-                  <p className="text-xs text-[#5e5750]">
+                  <p className="text-xs text-[#5f584f] tabular-nums">
                     {activePlatform.name} · DR {activePlatform.domainRating} · {activePlatform.turnaroundTime}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#171513]/[0.06] text-[#171513]">
-                <Clock className="h-3 w-3 text-[#ff6b3d]" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#171513]/[0.06] text-[#171513] tabular-nums">
+                <Clock className="h-3 w-3 text-[#bd4e28]" />
                 <span>48h SLA</span>
               </span>
             </div>
 
             {/* Active Target Spec Summary */}
-            <div className="mb-5 rounded-2xl border border-[#171513]/[0.08] bg-white p-3.5 text-xs space-y-1.5">
+            <div className="mb-5 pb-4 border-b border-[#171513]/[0.08] text-xs space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5e5750]">Inspected Portal:</span>
+                <span className="text-[#5f584f]">Inspected Portal:</span>
                 <a
                   href={activePlatform.submissionUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-[#171513] hover:text-[#ff6b3d] underline underline-offset-2"
+                  className="inline-flex items-center gap-1 font-bold text-[#171513] hover:text-[#bd4e28] underline underline-offset-2"
                 >
                   <span>{activePlatform.name}</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[#5e5750]">Selected Batch Targets:</span>
-                <strong className="text-[#171513]">{selectedSlugs.length} verified portal{selectedSlugs.length === 1 ? "" : "s"}</strong>
+                <span className="text-[#5f584f]">Selected Batch Targets:</span>
+                <strong className="text-[#171513] tabular-nums">{selectedSlugs.length} verified portal{selectedSlugs.length === 1 ? "" : "s"}</strong>
               </div>
             </div>
 
@@ -354,13 +350,13 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
               {formError && (
                 <div
                   role="alert"
-                  className="rounded-2xl border border-[#e84b3c]/30 bg-[#fff7f5] p-3 text-xs font-medium text-[#a33b1d]"
+                  className="rounded-2xl border border-[#a33b1d]/30 bg-[#faf5ee] p-3 text-xs font-medium text-[#a33b1d]"
                 >
                   <p>{formError}</p>
                   {insufficientCreditsUrl && (
                     <Link
                       href={insufficientCreditsUrl}
-                      className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#ff6b3d] px-4 py-2 text-xs font-bold text-white hover:bg-[#e85b2e] transition-colors"
+                      className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[#bd4e28] px-4 py-2 text-xs font-bold text-white hover:bg-[#a64122] transition-colors"
                     >
                       <span>Unlock 15 Submission Credits</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -380,7 +376,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
                     placeholder="e.g. PayPilot AI"
-                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -393,7 +389,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     value={websiteUrl}
                     onChange={(e) => setWebsiteUrl(e.target.value)}
                     placeholder="https://paypilot.ai"
-                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                   />
                 </div>
               </div>
@@ -404,7 +400,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     <label htmlFor="sub-tagline" className="text-xs font-bold text-[#171513]">
                       Product Tagline
                     </label>
-                    <span className={`text-[11px] font-mono ${tagline.trim().length > 60 ? "text-[#a33b1d] font-bold" : "text-[#746b61]"}`}>
+                    <span className={`text-[11px] tabular-nums ${tagline.trim().length > 60 ? "text-[#a33b1d] font-bold" : "text-[#5f584f]"}`}>
                       {tagline.trim().length}/60
                     </span>
                   </div>
@@ -415,7 +411,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     value={tagline}
                     onChange={(e) => setTagline(e.target.value)}
                     placeholder="Automated GST & invoice ops"
-                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -426,7 +422,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     id="sub-category"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                    className="w-full min-h-11 rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                   >
                     <option value="B2B SaaS & AI">B2B SaaS &amp; AI</option>
                     <option value="AI Agents & Dev Infra">AI Agents &amp; Dev Infra</option>
@@ -447,16 +443,16 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe your wedge, customer workflow, and traction in 1–2 sentences."
-                  className="w-full rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#ff6b3d] focus:outline-none"
+                  className="w-full rounded-xl border border-[#171513]/[0.15] bg-white px-3.5 py-2.5 text-base sm:text-sm text-[#171513] focus:border-[#bd4e28] focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 min-h-11 cursor-pointer text-xs text-[#5e5750]">
+              <label className="flex items-center gap-2.5 min-h-11 cursor-pointer text-xs text-[#5f584f]">
                 <input
                   type="checkbox"
                   checked={tailorWithAi}
                   onChange={(e) => setTailorWithAi(e.target.checked)}
-                  className="h-4 w-4 accent-[#ff6b3d]"
+                  className="h-4 w-4 accent-[#bd4e28]"
                 />
                 <span>Tailor each portal&apos;s pitch blurb from these facts before queueing</span>
               </label>
@@ -471,11 +467,11 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                     }}
                     className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171513] px-5 py-3.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-black active:scale-[0.98] transition-all"
                   >
-                    <Sparkles className="h-4 w-4 text-[#ff6b3d]" />
+                    <Sparkles className="h-4 w-4 text-[#e57249]" />
                     <span>Sign Up to Queue {selectedSlugs.length} Verified Docket{selectedSlugs.length === 1 ? "" : "s"}</span>
                     <ArrowRight className="h-4 w-4" />
                   </Link>
-                  <p className="text-[11px] text-center text-[#746b61]">
+                  <p className="text-[11px] text-center text-[#5f584f]">
                     1st verified submission is free · Generates live <span className="font-mono">/proof/[docketId]</span> receipts
                   </p>
                 </div>
@@ -485,7 +481,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                   disabled={isSubmitting}
                   className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#171513] px-5 py-3.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-black active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
                 >
-                  <Sparkles className="h-4 w-4 text-[#ff6b3d]" />
+                  <Sparkles className="h-4 w-4 text-[#e57249]" />
                   <span>
                     {isSubmitting
                       ? `Queueing ${selectedSlugs.length} Dockets...`
@@ -496,7 +492,7 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
             </form>
 
             {createdBatch && (
-              <div className="mt-5 p-4 rounded-2xl bg-white border border-[#107e3e]/30 shadow-2xs space-y-3">
+              <div className="mt-5 pt-4 border-t border-[#107e3e]/30 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-bold text-[#107e3e]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -504,24 +500,24 @@ export function SubmitatorEngine({ currency = "inr", onClaimFreeFiling }: Submit
                   </div>
                   <Link
                     href="/app/tracker"
-                    className="text-xs font-bold text-[#ff6b3d] hover:text-[#e85b2e] underline"
+                    className="text-xs font-bold text-[#bd4e28] hover:text-[#a64122] underline"
                   >
                     Open Tracker →
                   </Link>
                 </div>
-                <ul className="space-y-2">
+                <ul className="divide-y divide-[#171513]/[0.08] border-y border-[#171513]/[0.08]">
                   {createdBatch.dockets.map((docket) => (
                     <li
                       key={docket.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#171513]/[0.08] bg-[#fcfaf7] px-3 py-2 text-xs"
+                      className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
                     >
                       <div>
                         <span className="font-bold text-[#171513]">{docket.targetName}</span>
-                        <span className="ml-2 font-mono text-[11px] font-bold text-[#ff6b3d]">{docket.docketCode}</span>
+                        <span className="ml-2 font-mono text-[11px] font-bold text-[#bd4e28]">{docket.docketCode}</span>
                       </div>
                       <Link
                         href={docket.proofUrl}
-                        className="inline-flex min-h-11 items-center gap-1 font-bold text-[#171513] hover:text-[#ff6b3d] underline"
+                        className="inline-flex min-h-11 items-center gap-1 font-bold text-[#171513] hover:text-[#bd4e28] underline"
                       >
                         <span>Verify Proof</span>
                         <ExternalLink className="h-3 w-3" />

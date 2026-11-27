@@ -19,9 +19,14 @@ import { useSafeReducedMotion } from "@/lib/hooks/use-safe-reduced-motion";
 import { EMIL_SPRINGS, triggerConfettiBurst } from "./motion-primitives";
 import { SECTOR_ARCHETYPES, type SectorArchetype } from "./deck-roaster-archetypes";
 
+import { SlideRewriteComparator } from "./slide-rewrite-comparator";
+
 interface DeckRoasterWidgetProps {
   onClaimFreeFiling?: () => void;
   prefilledInput?: string;
+  prefilledFile?: File | null;
+  prefilledNonce?: number;
+  liveCatalogCount?: number;
 }
 
 type LiveSlideTeardown = {
@@ -62,8 +67,12 @@ function looksLikeWebsiteOrLink(raw: string): boolean {
 export function DeckRoasterWidget({
   onClaimFreeFiling,
   prefilledInput,
+  prefilledFile,
+  prefilledNonce = 0,
+  liveCatalogCount = 51,
 }: DeckRoasterWidgetProps) {
   const shouldReduceMotion = useSafeReducedMotion();
+  const [workbenchTab, setWorkbenchTab] = useState<"roast" | "diff">("roast");
   const [selectedSector, setSelectedSector] = useState<SectorArchetype["id"]>("b2b-saas");
   const [activeSlideId, setActiveSlideId] = useState<string>("problem");
   const [fixedSlides, setFixedSlides] = useState<Record<string, boolean>>({});
@@ -75,30 +84,54 @@ export function DeckRoasterWidget({
   const lastAttemptKeyRef = useRef<string>("");
 
   const trimmedPrefill = (prefilledInput || "").trim();
-  const activeAttemptKey = trimmedPrefill ? `${trimmedPrefill}::${retryNonce}` : "";
+  const displayTargetLabel = prefilledFile ? prefilledFile.name : trimmedPrefill;
+  const activeAttemptKey = displayTargetLabel
+    ? `${displayTargetLabel}::${prefilledNonce}::${retryNonce}`
+    : "";
   const isScanning = Boolean(activeAttemptKey && scannedKey !== activeAttemptKey);
 
   useEffect(() => {
     const trimmed = (prefilledInput || "").trim();
-    if (!trimmed) return;
-    const attemptKey = `${trimmed}::${retryNonce}`;
+    const targetName = prefilledFile ? prefilledFile.name : trimmed;
+    if (!targetName) return;
+
+    const attemptKey = `${targetName}::${prefilledNonce}::${retryNonce}`;
     if (lastAttemptKeyRef.current === attemptKey) return;
     lastAttemptKeyRef.current = attemptKey;
 
     let cancelled = false;
 
-    const payload = looksLikeWebsiteOrLink(trimmed)
-      ? { websiteUrl: trimmed, sector: selectedSector }
-      : { startupSummary: trimmed, sector: selectedSector };
+    let roastRequest: Promise<Response>;
+    if (prefilledFile) {
+      const formData = new FormData();
+      formData.append("pitchDeck", prefilledFile);
+      formData.append("sector", selectedSector);
+      if (trimmed) {
+        if (looksLikeWebsiteOrLink(trimmed)) {
+          formData.append("websiteUrl", trimmed);
+        } else {
+          formData.append("startupSummary", trimmed);
+        }
+      }
+      roastRequest = fetch("/api/roast", {
+        method: "POST",
+        body: formData,
+      });
+    } else {
+      const payload = looksLikeWebsiteOrLink(trimmed)
+        ? { websiteUrl: trimmed, sector: selectedSector }
+        : { startupSummary: trimmed, sector: selectedSector };
+      roastRequest = fetch("/api/roast", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    }
 
-    const roastPromise = fetch("/api/roast", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    }).then(async (res) => {
+    const roastPromise = roastRequest.then(async (res) => {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.ok) {
-        const message = data?.error || "Could not analyze that startup link.";
+        const message = data?.error || "Could not analyze that startup pitch.";
         const err = new Error(message) as Error & { requiresVerification?: boolean };
         err.requiresVerification = res.status === 400 && /verification/i.test(message);
         throw err;
@@ -108,7 +141,9 @@ export function DeckRoasterWidget({
 
     toast.promise(roastPromise, {
       id: "inline-deck-roast",
-      loading: "Auditing website and pitch narrative...",
+      loading: prefilledFile
+        ? `Extracting slides from ${prefilledFile.name}...`
+        : "Auditing website and pitch narrative...",
       success: (data) => `Roast ready: ${data.readinessScore}/100 (${data.verdict})`,
       error: (err) => (err instanceof Error ? err.message : "Could not analyze that startup link."),
     });
@@ -116,10 +151,11 @@ export function DeckRoasterWidget({
     roastPromise
       .then((data) => {
         if (cancelled) return;
+        setWorkbenchTab("roast");
         setLiveError(null);
         setLiveRoast({
-          target: data.target || trimmed,
-          startupName: data.startupName || trimmed,
+          target: data.target || targetName,
+          startupName: data.startupName || targetName,
           persisted: data.persisted !== false,
           persistenceWarning: data.persistenceWarning || null,
           claimToken: data.claimToken ?? null,
@@ -150,7 +186,7 @@ export function DeckRoasterWidget({
     return () => {
       cancelled = true;
     };
-  }, [prefilledInput, retryNonce, selectedSector, onClaimFreeFiling]);
+  }, [prefilledInput, prefilledFile, prefilledNonce, retryNonce, selectedSector, onClaimFreeFiling]);
 
   const currentArchetype =
     SECTOR_ARCHETYPES.find((a) => a.id === selectedSector) ?? SECTOR_ARCHETYPES[0];
@@ -205,48 +241,70 @@ export function DeckRoasterWidget({
   const activeLiveSlide = liveRoast?.slideTeardowns[activeLiveSlideIndex] ?? null;
 
   return (
-    <section id="roast" className="py-20 sm:py-28 bg-[#fcfaf7] border-t border-[#171513]/[0.06]">
-      <div className="mx-auto max-w-[1240px] px-4 sm:px-6">
-        {/* Section Heading */}
-        <div className="mx-auto max-w-3xl text-center mb-10 sm:mb-14">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#ff6b3d]/20 bg-[#ff6b3d]/[0.08] px-3.5 py-1 text-xs font-bold text-[#ff6b3d] mb-4">
-            <Flame className="h-3.5 w-3.5" />
-            <span>{liveRoast ? "Live Partner Teardown" : "Interactive Teardown Benchmark"}</span>
-          </div>
-          <h2 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[#171513] leading-tight">
-            See what VCs think in the first 60 seconds.
+    <section id="roast" className="py-16 sm:py-24 bg-[#f8f3ec] border-b border-[#e7ddd0]">
+      <div className="mx-auto max-w-[1180px] px-4 sm:px-6">
+        {/* Clean Editorial Heading */}
+        <div className="mx-auto max-w-2xl text-center mb-10 sm:mb-12">
+          <h2 className="text-3xl sm:text-[44px] font-bold tracking-[-0.035em] text-[#171513] leading-[1.08] text-balance">
+            See what VCs catch in the first 60 seconds.
           </h2>
-          <p className="mt-4 text-base sm:text-lg text-[#645d54] leading-relaxed">
-            Every day, good startups get rejected because their deck triggers fatal investor red flags. Click through the 5 critical slides below or upload your PDF deck for a live slide-by-slide teardown.
+          <p className="mt-4 text-base sm:text-[17px] text-[#5f584f] leading-[1.65]">
+            Switch sector benchmarks or attach your PDF deck above to expose red flags, review partner scoring, and compare weak vs. term-sheet slide rewrites.
           </p>
+
+          {/* Compact Workbench Mode Switch */}
+          <div className="mt-6 inline-flex items-center rounded-xl bg-white p-1 border border-[#171513]/[0.09] shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setWorkbenchTab("roast")}
+              className={`min-h-10 rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                workbenchTab === "roast"
+                  ? "bg-[#171513] text-white"
+                  : "text-[#5f584f] hover:text-[#171513]"
+              }`}
+            >
+              Interactive Slide Teardown
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkbenchTab("diff")}
+              className={`min-h-10 rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                workbenchTab === "diff"
+                  ? "bg-[#171513] text-white"
+                  : "text-[#5f584f] hover:text-[#171513]"
+              }`}
+            >
+              Before &amp; After Slide Diff
+            </button>
+          </div>
         </div>
 
         {/* Prefilled input banner if founder submitted from hero */}
-        {trimmedPrefill && (
-          <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#ff6b3d]/30 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        {displayTargetLabel && (
+          <div className="mb-8 mx-auto max-w-2xl rounded-2xl bg-white border border-[#bd4e28]/30 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ff6b3d]/10 text-[#ff6b3d] shrink-0">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#bd4e28]/10 text-[#bd4e28] shrink-0">
                 <FileText className="h-5 w-5" />
               </span>
               <div className="min-w-0">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-[#8a8276] block">
+                <span className="text-[10px] uppercase font-bold tracking-wider text-[#645d54] block">
                   Active Analysis Target
                 </span>
                 <span className="text-xs sm:text-sm font-mono font-bold text-[#171513] truncate block">
-                  {trimmedPrefill}
+                  {displayTargetLabel}
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {isScanning ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3 py-1 text-xs font-bold text-[#ff6b3d]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#bd4e28]/10 px-3 py-1 text-xs font-bold text-[#bd4e28]">
                   <Sparkles className="h-3.5 w-3.5 animate-spin" />
                   <span>Analyzing...</span>
                 </span>
               ) : liveError ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e84b3c]/10 px-3 py-1 text-xs font-bold text-[#e84b3c]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#a33b1d]/10 px-3 py-1 text-xs font-bold text-[#a33b1d]">
                   <AlertTriangle className="h-3.5 w-3.5" />
-                  <span>{liveError.requiresVerification ? "Verification Required" : "Could Not Read URL"}</span>
+                  <span>{liveError.requiresVerification ? "Verification Required" : "Could Not Read Target"}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#107e3e]/10 px-3 py-1 text-xs font-bold text-[#107e3e]">
@@ -258,13 +316,16 @@ export function DeckRoasterWidget({
           </div>
         )}
 
-        {/* Main Grid */}
+        {workbenchTab === "diff" ? (
+          <SlideRewriteComparator onClaimFreeFiling={onClaimFreeFiling} />
+        ) : (
+        /* Main Grid */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column (8 cols) */}
           <div className="lg:col-span-8 space-y-6">
             {/* Sector Archetype Segmented Control */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2 rounded-2xl bg-white border border-[#171513]/[0.08] shadow-2xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a8276] px-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#5f584f] px-2">
                 Sector Teardown Archetype:
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
@@ -278,7 +339,7 @@ export function DeckRoasterWidget({
                       className={`relative min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                         isSelected
                           ? "bg-[#171513] text-white shadow-xs"
-                          : "text-[#645d54] hover:text-[#171513] hover:bg-[#171513]/[0.04]"
+                          : "text-[#5f584f] hover:text-[#171513] hover:bg-[#171513]/[0.04]"
                       }`}
                     >
                       {arch.shortLabel}
@@ -291,10 +352,10 @@ export function DeckRoasterWidget({
             {liveError ? (
               <div
                 role="alert"
-                className="rounded-3xl bg-white border border-[#e84b3c]/30 p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)] space-y-5"
+                className="rounded-3xl bg-white border border-[#a33b1d]/30 p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)] space-y-5"
               >
                 <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e84b3c]/10 text-[#e84b3c] shrink-0">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#a33b1d]/10 text-[#a33b1d] shrink-0">
                     <AlertTriangle className="h-5 w-5" />
                   </span>
                   <div>
@@ -303,7 +364,7 @@ export function DeckRoasterWidget({
                         ? "Complete Bot Verification to Roast Live URLs"
                         : "Could Not Extract Content From That Link"}
                     </h3>
-                    <p className="mt-1 text-sm text-[#645d54] leading-relaxed">
+                    <p className="mt-1 text-sm text-[#5f584f] leading-relaxed">
                       {liveError.message}
                     </p>
                   </div>
@@ -313,7 +374,7 @@ export function DeckRoasterWidget({
                   <button
                     type="button"
                     onClick={onClaimFreeFiling}
-                    className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] transition-all cursor-pointer"
+                    className="min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3 text-sm font-bold text-white shadow-xs hover:bg-[#a64122] transition-all cursor-pointer"
                   >
                     <Upload className="h-4 w-4" />
                     <span>Upload PDF Pitch Deck</span>
@@ -329,7 +390,7 @@ export function DeckRoasterWidget({
                   <button
                     type="button"
                     onClick={() => setLiveError(null)}
-                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-semibold text-[#645d54] hover:text-[#171513] transition-colors cursor-pointer"
+                    className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 py-3 text-xs font-semibold text-[#5f584f] hover:text-[#171513] transition-colors cursor-pointer"
                   >
                     <span>View Benchmark Examples</span>
                   </button>
@@ -338,7 +399,7 @@ export function DeckRoasterWidget({
             ) : liveRoast && activeLiveSlide ? (
               <>
                 {/* Live Slide Tabs */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                <div className="flex flex-wrap items-center gap-2 pb-1">
                   {liveRoast.slideTeardowns.map((slide, idx) => {
                     const isActive = idx === activeLiveSlideIndex;
                     return (
@@ -349,7 +410,7 @@ export function DeckRoasterWidget({
                         className={`relative min-h-11 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shrink-0 cursor-pointer ${
                           isActive
                             ? "bg-[#171513] text-white shadow-sm"
-                            : "bg-white text-[#645d54] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
+                            : "bg-white text-[#5f584f] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
                         }`}
                       >
                         <span>Slide {slide.slideIndex}: {slide.title}</span>
@@ -358,8 +419,8 @@ export function DeckRoasterWidget({
                             slide.grade === "strong"
                               ? "bg-[#107e3e]"
                               : slide.grade === "fatal"
-                                ? "bg-[#e84b3c]"
-                                : "bg-[#ff6b3d]"
+                                ? "bg-[#a33b1d]"
+                                : "bg-[#bd4e28]"
                           }`}
                         />
                       </button>
@@ -371,14 +432,14 @@ export function DeckRoasterWidget({
                 <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)]">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#171513]/[0.08]">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-xs font-bold text-[#ff6b3d]">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#bd4e28]/10 text-xs font-bold text-[#bd4e28] tabular-nums">
                         #{activeLiveSlide.slideIndex}
                       </span>
                       <div>
                         <h3 className="text-base sm:text-lg font-bold text-[#171513]">
                           {activeLiveSlide.title}
                         </h3>
-                        <p className="text-xs text-[#8a8276] font-medium">
+                        <p className="text-xs text-[#5f584f] font-medium">
                           {liveRoast.startupName} • Model: {liveRoast.aiModel}
                         </p>
                       </div>
@@ -390,8 +451,8 @@ export function DeckRoasterWidget({
                           activeLiveSlide.grade === "strong"
                             ? "bg-[#107e3e]/10 text-[#107e3e]"
                             : activeLiveSlide.grade === "fatal"
-                              ? "bg-[#e84b3c]/10 text-[#e84b3c]"
-                              : "bg-[#ff6b3d]/10 text-[#ff6b3d]"
+                              ? "bg-[#a33b1d]/10 text-[#a33b1d]"
+                              : "bg-[#bd4e28]/10 text-[#bd4e28]"
                         }`}
                       >
                         {activeLiveSlide.grade}
@@ -399,16 +460,16 @@ export function DeckRoasterWidget({
                       <button
                         type="button"
                         onClick={() => setLiveRoast(null)}
-                        className="text-xs font-semibold text-[#645d54] hover:text-[#171513] underline cursor-pointer"
+                        className="text-xs font-semibold text-[#5f584f] hover:text-[#171513] underline cursor-pointer"
                       >
                         Reset
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-6 space-y-5">
-                    <div className="rounded-2xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-5">
-                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#ff6b3d] mb-2 uppercase tracking-wider">
+                  <div className="mt-6 divide-y divide-[#171513]/[0.08] border-t border-[#171513]/[0.08]">
+                    <div className="py-5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#bd4e28] mb-2 uppercase tracking-wider">
                         <Flame className="h-4 w-4" />
                         <span>Partner Critique</span>
                       </div>
@@ -417,7 +478,7 @@ export function DeckRoasterWidget({
                       </p>
                     </div>
 
-                    <div className="rounded-2xl bg-[#f5fff7] border border-[#107e3e]/20 p-5">
+                    <div className="pt-5">
                       <div className="flex items-center gap-2 text-xs font-extrabold text-[#107e3e] mb-2 uppercase tracking-wider">
                         <CheckCircle2 className="h-4 w-4" />
                         <span>Recommended Fix</span>
@@ -432,7 +493,7 @@ export function DeckRoasterWidget({
             ) : (
               <>
                 {/* Slide Navigation Tabs */}
-                <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                <div className="flex flex-wrap items-center gap-2 pb-1">
                   {activeSlides.map((slide) => {
                     const isActive = slide.id === activeSlideId;
                     const isFixed = !!fixedSlides[slide.id];
@@ -444,14 +505,14 @@ export function DeckRoasterWidget({
                         className={`relative min-h-11 flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all shrink-0 cursor-pointer ${
                           isActive
                             ? "bg-[#171513] text-white shadow-sm"
-                            : "bg-white text-[#645d54] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
+                            : "bg-white text-[#5f584f] border border-[#171513]/[0.08] hover:border-[#171513]/[0.2] hover:text-[#171513]"
                         }`}
                       >
                         <span>Slide {slide.slideNumber}: {slide.title}</span>
                         {isFixed ? (
                           <CheckCircle2 className="h-3.5 w-3.5 text-[#107e3e]" />
                         ) : (
-                          <span className="h-2 w-2 rounded-full bg-[#ff6b3d]" />
+                          <span className="h-2 w-2 rounded-full bg-[#bd4e28]" />
                         )}
                       </button>
                     );
@@ -462,21 +523,21 @@ export function DeckRoasterWidget({
                 <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-8 shadow-[0_16px_40px_rgba(18,15,11,0.06)]">
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-6 border-b border-[#171513]/[0.08]">
                     <div className="flex items-center gap-2.5">
-                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#ff6b3d]/10 text-xs font-bold text-[#ff6b3d]">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#bd4e28]/10 text-xs font-bold text-[#bd4e28] tabular-nums">
                         #{activeSlide.slideNumber}
                       </span>
                       <div>
                         <h3 className="text-base sm:text-lg font-bold text-[#171513]">
                           {activeSlide.title}
                         </h3>
-                        <p className="text-xs text-[#8a8276] font-medium">
+                        <p className="text-xs text-[#5f584f] font-medium">
                           Category: {activeSlide.category} • {currentArchetype.name}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#e84b3c]/10 px-2.5 py-1 text-[11px] font-bold text-[#e84b3c]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#a33b1d]/10 px-2.5 py-1 text-[11px] font-bold text-[#a33b1d] tabular-nums">
                         <AlertTriangle className="h-3 w-3" />
                         {activeSlide.redFlagCount} Red Flags
                       </span>
@@ -484,27 +545,27 @@ export function DeckRoasterWidget({
                   </div>
 
                   {isScanning && (
-                    <div className="mt-4 rounded-xl bg-[#ff6b3d]/10 border border-[#ff6b3d]/20 p-3 text-center">
-                      <span className="text-xs font-bold text-[#ff6b3d] flex items-center justify-center gap-2">
+                    <div className="mt-4 rounded-xl bg-[#bd4e28]/10 border border-[#bd4e28]/20 p-3 text-center">
+                      <span className="text-xs font-bold text-[#bd4e28] flex items-center justify-center gap-2">
                         <Sparkles className="h-3.5 w-3.5 animate-spin" />
                         Analyzing pitch narrative against partner evaluation rubric...
                       </span>
                     </div>
                   )}
 
-                  <div className="mt-6 space-y-6">
-                    <div className="rounded-2xl bg-[#fcfaf7] border border-[#171513]/[0.06] p-5">
-                      <div className="flex items-center justify-between text-xs font-bold text-[#8a8276] mb-2 uppercase tracking-wider">
+                  <div className="mt-6 divide-y divide-[#171513]/[0.08] border-t border-[#171513]/[0.08]">
+                    <div className="py-5">
+                      <div className="flex items-center justify-between text-xs font-bold text-[#5f584f] mb-2 uppercase tracking-wider">
                         <span>What You Wrote in the Deck</span>
-                        <span className="text-[#e84b3c]">Wishful Thinking</span>
+                        <span className="text-[#a33b1d]">Needs Quantification</span>
                       </div>
                       <p className="text-sm sm:text-base font-semibold text-[#171513] italic">
                         &ldquo;{activeSlide.founderClaim}&rdquo;
                       </p>
                     </div>
 
-                    <div className="rounded-2xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-5">
-                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#ff6b3d] mb-2 uppercase tracking-wider">
+                    <div className="py-5">
+                      <div className="flex items-center gap-2 text-xs font-extrabold text-[#bd4e28] mb-2 uppercase tracking-wider">
                         <Flame className="h-4 w-4" />
                         <span>What VCs Say Behind Closed Doors</span>
                       </div>
@@ -513,20 +574,20 @@ export function DeckRoasterWidget({
                       </p>
                     </div>
 
-                    <div className="rounded-2xl bg-[#f5fff7] border border-[#107e3e]/20 p-5">
+                    <div className="pt-5">
                       <div className="flex items-center justify-between text-xs font-extrabold text-[#107e3e] mb-2 uppercase tracking-wider">
                         <span className="flex items-center gap-1.5">
                           <CheckCircle2 className="h-4 w-4" />
                           The Fix That Gets Term Sheets
                         </span>
-                        <span>+{activeSlide.scoreBonus}% Score</span>
+                        <span className="tabular-nums">+{activeSlide.scoreBonus}% Score</span>
                       </div>
                       <p className="text-sm sm:text-base text-[#171513] leading-relaxed font-medium">
                         {activeSlide.highConvictionFix}
                       </p>
 
-                      <div className="mt-4 pt-3 border-t border-[#107e3e]/15 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs text-[#645d54]">
+                      <div className="mt-4 pt-3 border-t border-[#171513]/[0.06] flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-[#5f584f]">
                           {fixedSlides[activeSlide.id]
                             ? "Fix currently applied in simulation"
                             : "Test how this fix elevates your score"}
@@ -534,10 +595,10 @@ export function DeckRoasterWidget({
                         <button
                           type="button"
                           onClick={() => toggleFix(activeSlide.id)}
-                          className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                          className={`min-h-11 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
                             fixedSlides[activeSlide.id]
-                              ? "bg-[#107e3e] text-white shadow-xs"
-                              : "bg-white text-[#107e3e] border border-[#107e3e]/30 hover:bg-[#107e3e]/10"
+                              ? "bg-[#107e3e] text-white"
+                              : "bg-[#faf5ee] text-[#107e3e] border border-[#107e3e]/30 hover:bg-[#107e3e]/10"
                           }`}
                         >
                           {fixedSlides[activeSlide.id] ? (
@@ -563,9 +624,6 @@ export function DeckRoasterWidget({
           {/* Right Column (4 cols): Dynamic Partner Readiness Dial & Direct Action */}
           <div className="lg:col-span-4 space-y-6">
             <div className="rounded-3xl bg-white border border-[#171513]/[0.09] p-6 sm:p-7 shadow-[0_16px_40px_rgba(18,15,11,0.06)] text-center">
-              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8a8276] block mb-2">
-                {liveRoast ? "Live Partner Score" : liveError ? "Submission Blocked" : "Benchmark Partner Score"}
-              </span>
               <h4 className="text-xl font-extrabold text-[#171513]">
                 {liveRoast
                   ? liveRoast.verdict
@@ -591,12 +649,12 @@ export function DeckRoasterWidget({
                     r="40"
                     stroke={
                       liveError
-                        ? "#e84b3c"
+                        ? "#a33b1d"
                         : currentScore >= 80
                           ? "#107e3e"
                           : currentScore >= 65
-                            ? "#ff9900"
-                            : "#ff6b3d"
+                            ? "#d97706"
+                            : "#bd4e28"
                     }
                     strokeWidth="8"
                     strokeDasharray={251.2}
@@ -610,10 +668,10 @@ export function DeckRoasterWidget({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-4xl font-extrabold tracking-tight text-[#171513]">
+                  <span className="text-4xl font-extrabold tracking-tight text-[#171513] tabular-nums">
                     {liveError ? "--" : currentScore}
                   </span>
-                  <span className="text-[11px] font-bold uppercase text-[#8a8276]">
+                  <span className="text-[11px] font-bold uppercase text-[#5f584f]">
                     / 100 pts
                   </span>
                 </div>
@@ -622,12 +680,12 @@ export function DeckRoasterWidget({
               {/* Status Badge */}
               <div className="mb-6">
                 {liveError ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#e84b3c]/10 px-3.5 py-1 text-xs font-bold text-[#e84b3c]">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#a33b1d]/10 px-3.5 py-1 text-xs font-bold text-[#a33b1d]">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span>{liveError.requiresVerification ? "Bot Check Required" : "Unreadable URL"}</span>
                   </div>
                 ) : liveRoast ? (
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3.5 py-1 text-xs font-bold text-[#ff6b3d]">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#bd4e28]/10 px-3.5 py-1 text-xs font-bold text-[#bd4e28]">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span>{liveRoast.fatalBlindSpots.length} Gaps Identified</span>
                   </div>
@@ -637,7 +695,7 @@ export function DeckRoasterWidget({
                     <span>Partner Meeting Ready</span>
                   </div>
                 ) : (
-                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#ff6b3d]/10 px-3.5 py-1 text-xs font-bold text-[#ff6b3d]">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#bd4e28]/10 px-3.5 py-1 text-xs font-bold text-[#bd4e28]">
                     <AlertTriangle className="h-3.5 w-3.5" />
                     <span>{remainingBlindspots} Critical Blindspots Remain</span>
                   </div>
@@ -645,26 +703,26 @@ export function DeckRoasterWidget({
               </div>
 
               {liveRoast ? (
-                <div className="space-y-3 text-left mb-6">
+                <div className="divide-y divide-[#171513]/[0.08] border-y border-[#171513]/[0.08] text-left mb-6">
                   {liveRoast.fatalBlindSpots.slice(0, 3).map((spot) => (
                     <div
                       key={spot.id}
-                      className="rounded-xl bg-[#fff7f5] border border-[#ff6b3d]/20 p-3 text-xs text-[#171513]"
+                      className="py-3 text-xs text-[#171513]"
                     >
-                      <strong className="block text-[#e84b3c] mb-0.5">{spot.title}</strong>
-                      <span className="text-[#645d54]">{spot.critique}</span>
+                      <strong className="block text-[#a33b1d] mb-0.5">{spot.title}</strong>
+                      <span className="text-[#5f584f]">{spot.critique}</span>
                     </div>
                   ))}
                   {!liveRoast.persisted && liveRoast.persistenceWarning && (
-                    <p className="text-[11px] text-[#8a8276]">{liveRoast.persistenceWarning}</p>
+                    <p className="py-2 text-[11px] text-[#5f584f]">{liveRoast.persistenceWarning}</p>
                   )}
                 </div>
               ) : liveError ? (
-                <p className="text-xs text-[#645d54] leading-relaxed mb-6">
+                <p className="text-xs text-[#5f584f] leading-relaxed mb-6">
                   {liveError.message}
                 </p>
               ) : (
-                <p className="text-xs text-[#645d54] leading-relaxed mb-6">
+                <p className="text-xs text-[#5f584f] leading-relaxed mb-6">
                   {currentScore >= 80
                     ? "Your narrative meets the institutional bar. Investors pass the memo to investment committee."
                     : "Decks scoring under 75 get passed on within 2 minutes. Fix the red flags to unlock partner intros."}
@@ -676,7 +734,7 @@ export function DeckRoasterWidget({
                 <div className="space-y-2.5">
                   <Link
                     href={liveRoast.claimUrl || "/sign-up?redirect_url=%2Fapp%2Fpreview"}
-                    className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all"
+                    className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform]"
                   >
                     <span>Claim Full Report &amp; Matches</span>
                     <ArrowRight className="h-4 w-4" />
@@ -694,17 +752,46 @@ export function DeckRoasterWidget({
                 <button
                   type="button"
                   onClick={onClaimFreeFiling}
-                  className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#ff6b3d] px-5 py-3.5 text-sm font-bold text-white shadow-xs hover:bg-[#e85b2e] active:scale-[0.98] transition-all cursor-pointer"
+                  className="w-full min-h-11 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#bd4e28] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#a64122] active:scale-[0.97] transition-[background-color,transform] cursor-pointer"
                 >
                   <span>Upload PDF &amp; Grill Entire Deck</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               )}
 
-              <span className="block mt-3 text-[11px] text-[#8a8276]">
-                100% Free • No credit card required • NDA protected
+              <span className="block mt-3 text-[11px] text-[#5f584f]">
+                100% Free · No credit card required · Zero public AI training
               </span>
             </div>
+          </div>
+        </div>
+        )}
+
+        {/* Concise 3-stage editorial flow (no numbered prefixes) */}
+        <div className="mt-14 pt-10 border-t border-[#171513]/[0.08] grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div>
+            <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[#171513]">
+              Expose red flags before partner meetings
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#5f584f]">
+              Catch hand-waving TAM claims, unclear monetization, and unverified metrics in 60 seconds.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[#171513]">
+              Turn weak slides into unit proof
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#5f584f]">
+              Convert generic positioning into crisp bottom-up beachhead numbers and verifiable buyer urgency.
+            </p>
+          </div>
+          <div>
+            <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-[#171513]">
+              File into matched grants &amp; portals
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#5f584f]">
+              Submit across {liveCatalogCount > 0 ? liveCatalogCount : 51} audited accelerators, grants, and VCs under a 48-hour docket SLA.
+            </p>
           </div>
         </div>
       </div>

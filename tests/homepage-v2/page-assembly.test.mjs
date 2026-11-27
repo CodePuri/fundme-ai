@@ -6,20 +6,23 @@ import test from "node:test";
 
 const root = new URL("../../", import.meta.url);
 
-test("homepage-v2 contains all required motion sections and legal links", async () => {
-  const [content, pageContent] = await Promise.all([
+test("homepage-v2 contains restored original architecture bands and legal links", async () => {
+  const [content, heroContent, pageContent] = await Promise.all([
     readFile(new URL("components/public/homepage-v2/homepage-v2.tsx", root), "utf8"),
+    readFile(new URL("components/public/homepage-v2/hero-section.tsx", root), "utf8"),
     readFile(new URL("app/v2/page.tsx", root), "utf8"),
   ]);
 
-  assert.ok(content.includes("InteractiveHeroSimulator"));
   assert.ok(content.includes("HeroSection"));
-  assert.ok(content.includes("DirectoryMatrixPicker"));
-  assert.ok(content.includes("VentureSyndicateMatcher"));
-  assert.ok(content.includes("VerifiedProofShowcase"));
-  assert.ok(content.includes("IpSecurityCard"));
-  assert.ok(content.includes("ValueComparisonScoreboard"));
+  assert.ok(content.includes("DeckRoasterWidget"));
+  assert.ok(content.includes("FundingPillarsMatcher"));
+  assert.ok(content.includes("WinningApplicationsVault"));
+  assert.ok(content.includes("SubmitatorEngine"));
   assert.ok(content.includes("PricingPackCard"));
+  assert.ok(content.includes("One startup."));
+  assert.ok(heroContent.includes("HeroFloatingCards"));
+  assert.ok(heroContent.includes("logo-rail-strip"), "Must restore original warm marquee rail");
+  assert.ok(heroContent.includes("--font-instrument"), "Must restore Instrument Serif editorial display contrast");
   assert.ok(content.includes('href="/terms"'));
   assert.ok(content.includes('href="/privacy"'));
   assert.ok(content.includes('href="/refunds"'));
@@ -28,7 +31,7 @@ test("homepage-v2 contains all required motion sections and legal links", async 
   assert.ok(pageContent.includes("HomepageV2"));
 });
 
-test("homepage-v2 integrates FreeFilingModal and global conversion hooks", async () => {
+test("homepage-v2 integrates FreeFilingModal, InvestorMatchModal, and global conversion hooks", async () => {
   const modalPath = new URL("components/public/homepage-v2/free-filing-modal.tsx", root);
   assert.ok(fs.existsSync(modalPath), "FreeFilingModal component must exist");
 
@@ -36,9 +39,9 @@ test("homepage-v2 integrates FreeFilingModal and global conversion hooks", async
   const homeContent = fs.readFileSync(homeFile, "utf8");
 
   assert.match(homeContent, /FreeFilingModal/, "Root homepage must import and render FreeFilingModal");
+  assert.match(homeContent, /InvestorMatchModal/, "Root homepage must wire InvestorMatchModal for capital fit checks");
   assert.match(homeContent, /isFreeFilingOpen/, "Root homepage must control free filing modal state");
   assert.match(homeContent, /currency/, "Root homepage must manage global currency state");
-  assert.match(homeContent, /Live Concierge Activity|packet filed/i, "Root homepage must feature live activity ticker");
 });
 
 test("FreeFilingModal provides zero-friction inputs, simulation, and docket confirmation", async () => {

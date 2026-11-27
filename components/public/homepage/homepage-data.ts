@@ -82,7 +82,7 @@ export const ecosystemPrograms: readonly EcosystemProgram[] = [
     id: "microsoft",
     name: "Microsoft for Startups",
     slug: "microsoft-for-startups",
-    label: "Cloud credits & leverage",
+    label: "Cloud credits & support",
   },
   {
     id: "nvidia",
