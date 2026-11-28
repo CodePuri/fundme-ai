@@ -16,7 +16,7 @@ test("hero section attacks pitch deck ghosting pain point and offers deck roast"
   const heroFile = path.resolve("components/public/homepage-v2/hero-section.tsx");
   assert.ok(fs.existsSync(heroFile), "hero-section.tsx must exist");
   const heroContent = fs.readFileSync(heroFile, "utf8");
-  assert.match(heroContent, /nobody opened it|ghosted/i, "Must highlight deck ghosting pain point");
+  assert.match(heroContent, /stop pitching blind/i, "Must open with crisp immediate positioning headline");
   assert.match(heroContent, /grilled before/i, "Must highlight get grilled before VCs value proposition");
   assert.match(heroContent, /HeroFloatingCards/, "Must include HeroFloatingCards");
   assert.doesNotMatch(heroContent, /15 guaranteed investor filings/i, "Must remove 15 guaranteed filings claim");

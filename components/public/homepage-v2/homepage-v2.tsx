@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import { UserButton, useUser } from "@clerk/nextjs";
 import {
   ShieldCheck,
@@ -15,7 +14,6 @@ import { toast } from "sonner";
 import { BrandLockup } from "@/components/ui/brand-lockup";
 import { initPostHog, trackPostHogEvent } from "@/lib/analytics/posthog";
 import type { OfficialOpportunity } from "@/lib/opportunities/inventory";
-import { EMIL_SPRINGS } from "./motion-primitives";
 import { HeroSection } from "./hero-section";
 import { HeroFloatingCards } from "./hero-floating-cards";
 import { DeckRoasterWidget } from "./deck-roaster-widget";
@@ -93,7 +91,7 @@ export function HomepageV2({ initialCatalog = [] }: HomepageV2Props) {
     { href: "#roast", label: "The Roast" },
     { href: "#funding-pillars", label: "Grants & Funds" },
     { href: "#winning-vault", label: "Winning Vault" },
-    { href: "#pricing", label: `Pricing (${currency === "inr" ? "₹3,000" : "$35"})` },
+    { href: "#pricing", label: "Pricing" },
   ];
 
   const handleSelectOpportunity = (opp: { id: string; name: string; slug?: string }) => {
@@ -136,43 +134,6 @@ export function HomepageV2({ initialCatalog = [] }: HomepageV2Props) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Currency Selector Pill */}
-            <div className="relative hidden sm:inline-flex items-center rounded-xl bg-white p-0.5 border border-[#171513]/[0.1] shadow-2xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrency("inr");
-                  toast("Currency set to Indian Rupee (₹ INR)", { id: "header-currency-toggle" });
-                }}
-                className={`relative z-10 min-h-9 px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                  currency === "inr" ? "text-white" : "text-[#5f584f] hover:text-[#171513]"
-                }`}
-              >
-                ₹ INR
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCurrency("usd");
-                  toast("Currency set to US Dollars ($ USD)", { id: "header-currency-toggle" });
-                }}
-                className={`relative z-10 min-h-9 px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                  currency === "usd" ? "text-white" : "text-[#5f584f] hover:text-[#171513]"
-                }`}
-              >
-                $ USD
-              </button>
-              <motion.div
-                layout
-                className="absolute top-0.5 bottom-0.5 rounded-lg bg-[#171513] shadow-xs"
-                style={{
-                  left: currency === "inr" ? "2px" : "calc(50% + 1px)",
-                  width: "calc(50% - 3px)",
-                }}
-                transition={EMIL_SPRINGS.pillSnap}
-              />
-            </div>
-
             {/* Auth State Controls */}
             <div className="hidden sm:flex items-center gap-2">
               {!clerkLoaded ? (
@@ -202,8 +163,7 @@ export function HomepageV2({ initialCatalog = [] }: HomepageV2Props) {
               onClick={() => openFreeFiling()}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#bd4e28] hover:bg-[#a64122] active:scale-[0.97] px-4 py-2 text-xs font-semibold text-white transition-[background-color,transform] cursor-pointer shrink-0"
             >
-              <span className="hidden sm:inline">Roast My Deck Free</span>
-              <span className="sm:hidden">Roast Deck</span>
+              <span>Roast My Deck</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
 
@@ -301,7 +261,6 @@ export function HomepageV2({ initialCatalog = [] }: HomepageV2Props) {
           <HeroSection
             currency={currency}
             liveCatalogCount={liveCatalogCount}
-            onClaimFreeFiling={() => openFreeFiling()}
             onStartInlineRoast={(input, file) => {
               setInitialDeckInput(input);
               setInitialDeckFile(file ?? null);

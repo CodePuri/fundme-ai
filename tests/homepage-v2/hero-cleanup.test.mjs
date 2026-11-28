@@ -23,7 +23,7 @@ test("Homepage v2 navbar contains exactly 4 clean navigation links", () => {
 test("Hero section has single prominent input and zero AI slop", () => {
   const heroPath = resolvePath("components/public/homepage-v2/hero-section.tsx");
   const content = fs.readFileSync(heroPath, "utf-8");
-  assert.ok(content.includes("You spent weeks polishing your deck"), "Hero must attack the pain point");
+  assert.ok(content.includes("Stop pitching blind."), "Hero must lead with a concise scannable headline");
   assert.ok(content.includes("Get Grilled Free"), "Primary CTA button must be clear");
   assert.ok(!content.includes("autonomous capital"), "Zero banned AI slop buzzwords");
   assert.ok(!content.includes("bespoke"), "Zero banned AI slop buzzwords");

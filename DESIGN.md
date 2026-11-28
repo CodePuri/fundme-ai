@@ -26,15 +26,15 @@ colors:
 typography:
   display:
     fontFamily: "Geist Sans, Inter, sans-serif"
-    fontSize: "clamp(2.15rem, 4.1vw, 3.35rem)"
+    fontSize: "clamp(2.4rem, 5.2vw, 4.1rem)"
     fontWeight: 700
-    lineHeight: 1.04
-    letterSpacing: "-0.04em"
+    lineHeight: 0.98
+    letterSpacing: "-0.045em"
   display-serif:
     fontFamily: "Instrument Serif, Georgia, serif"
-    fontSize: "clamp(2.05rem, 3.9vw, 3.15rem)"
+    fontSize: "clamp(2.15rem, 4.5vw, 3.65rem)"
     fontWeight: 400
-    lineHeight: 1.08
+    lineHeight: 1.06
     letterSpacing: "-0.02em"
   headline:
     fontFamily: "Geist Sans, Inter, sans-serif"
@@ -215,12 +215,12 @@ The palette is built on tactile light-mode parchment neutrals anchored by obsidi
 
 ## Layout
 
-Homepage composition uses a full-bleed alternating warm-band stack wrapped in a `<main>` parchment shell (`rounded-b-[28px] sm:rounded-b-[40px]`) that sits visually over the recessed sand `<footer>` (`z-10` lift). Containers scale gracefully by role: `1340px` (`max-w-[1340px]`) for the hero canvas so 6 peripheral floating accelerator badges sit outside the centered `880px` copy column at `xl` (`>=1280px`), `1240px` for the sticky `64px` header and marquee strip, `1180px` for interactive workbench sections (`Roast`, `Funding Pillars`, `Winning Vault`, `Submitator`, `Stats Strip`, `Footer`), `1024px` (`max-w-5xl`) for 2-tier pricing, and `768px` (`max-w-3xl`) for FAQ accordions.
+Homepage composition uses a full-bleed alternating warm-band stack wrapped in a `<main>` parchment shell (`rounded-b-[28px] sm:rounded-b-[40px]`) that sits visually over the recessed sand `<footer>` (`z-10` lift). Containers scale gracefully by role: `1340px` (`max-w-[1340px]`) for the hero canvas so 4 wide peripheral floating accelerator badges sit outside the centered `780px` copy column at `xl` (`>=1280px`), `1240px` for the sticky `64px` header and marquee strip, `1180px` for interactive workbench sections (`Roast`, `Funding Pillars`, `Winning Vault`, `Submitator`, `Stats Strip`, `Footer`), `1024px` (`max-w-5xl`) for 2-tier pricing, and `768px` (`max-w-3xl`) for FAQ accordions.
 
 Responsive breakpoints follow Tailwind defaults (`sm: 640px`, `md: 768px`, `lg: 1024px`, `xl: 1280px`):
 - **Mobile (`< 640px`):** `HeroFloatingCards` hide cleanly, hero composer stacks input + PDF trigger over full-width submit CTA, `SlideRewriteComparator` auto-defaults from `side-by-side` to `after` (`Partner-Ready`), and a sticky dark bottom conversion bar (`z-40`) anchors `15 Filings for ₹3,000` with `44px` minimum tap targets (`min-h-11`).
 - **Tablet (`768px–1279px`):** `HeroFloatingCards` transition to compact `48px` square emblem badges at `lg` (`1024px–1279px`), pricing/opportunity cards form `2`-column grids (`md:grid-cols-2`), and desktop header navigation activates at `md` (`768px`).
-- **Desktop (`>= 1280px`):** Full 6-card titled `HeroFloatingCards` frame the hero margins, the stats strip opens into a `4`-column horizontal grid with right hairline dividers, and workbenches split `8/4` (`Roast`), `5/7` (`Winning Vault`), and `6/6` (`Submitator`).
+- **Desktop (`>= 1280px`):** Four compact titled `HeroFloatingCards` frame the wide hero margins (`Y Combinator`, `Google for Startups`, `Techstars`, `AWS Activate`), the stats strip opens into a `4`-column horizontal grid with right hairline dividers, and workbenches split `8/4` (`Roast`), `5/7` (`Winning Vault`), and `6/6` (`Submitator`).
 
 Section vertical rhythm maintains `64px` (`py-16`) on mobile and `96px` (`sm:py-24`) on desktop, with `40px`–`48px` (`mb-10 sm:mb-12`) breathing room below centered headers.
 
@@ -274,11 +274,11 @@ Every interactive control enforces a `44px` minimum touch target (`min-h-11`), c
 - **Error / Disabled:** Validation errors display a `rounded-2xl` `#faf5ee` alert box bordered at `rgba(163, 59, 29, 0.3)` with `#a33b1d` text; disabled buttons clamp to `50%` opacity.
 
 ### Navigation
-- **Style:** Sticky `64px` (`h-16`) `#f6f1ea/95` bar with `backdrop-blur-md` and `1px` `#e7ddd0` bottom hairline; `BrandLockup` (`sm` `116px` width) left, `13.5px` `font-semibold` `#5f584f` links center (`hover:text-[#171513]`), currency switcher + Clerk auth + terracotta CTA right.
+- **Style:** Sticky `64px` (`h-16`) `#f6f1ea/95` bar with `backdrop-blur-md` and `1px` `#e7ddd0` bottom hairline; `BrandLockup` (`sm` `116px` width) left, four `13.5px` `font-semibold` `#5f584f` links center (`hover:text-[#171513]`), Clerk auth (`Sign In` or `Dashboard`) + single terracotta CTA (`Roast My Deck`) right.
 - **Mobile Treatment:** Collapses at `<768px` (`md:hidden`) to a `44x44px` menu toggle opening a `#f6f1ea` border-top drawer with `44px` row targets, currency toggle, and Clerk dashboard/sign-in actions, complemented by the fixed `sm:hidden` `#171513/95` bottom CTA bar.
 
 ### Signature Components
-- **`HeroFloatingCards` & `ProgramMark`:** Six tilted floating cards (`xl` titled `18px`-radius pills, `lg` compact `48px` square emblems) rendering curated brand SVGs (`lib/startup-program-brands.ts`) or inline geometric SVG emblems (`Antler`, `AWS`, `Microsoft`, `NVIDIA`, shield/check variants) inside squircles.
+- **`HeroFloatingCards` & `ProgramMark`:** Four wide peripheral tilted cards (`xl` compact titled `rounded-2xl` badges without subtitle clutter, `lg` compact `48px` square emblems) rendering curated brand SVGs (`lib/startup-program-brands.ts`) or inline geometric SVG emblems (`AWS`, `Antler`, `Microsoft`, `NVIDIA`, shield/check variants) inside squircles.
 - **`DeckRoasterWidget` & Radial Gauge:** Sector archetype switcher + slide selector tabs + single hairline-divided teardown card paired with an animated `160x160px` SVG readiness ring (`strokeDasharray: 251.2`, `EMIL_SPRINGS.gaugeSpring`) and dark `#171513` `SlideRewriteComparator` (`Before / Side-by-Side / After` diff).
 - **`SubmitatorEngine`:** Left selectable directory card grid (`DR` badges, `aria-pressed` terracotta ring selection) paired with a right `Verified Submission Docket` intake form generating live `/proof/[docketId]` rows.
 

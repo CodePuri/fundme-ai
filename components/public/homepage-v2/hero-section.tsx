@@ -10,7 +10,6 @@ import { HeroFloatingCards } from "./hero-floating-cards";
 interface HeroSectionProps {
   currency?: "inr" | "usd";
   liveCatalogCount?: number;
-  onClaimFreeFiling?: () => void;
   onStartInlineRoast?: (initialInput: string, file?: File | null) => void;
 }
 
@@ -19,7 +18,6 @@ const MAX_HERO_PDF_BYTES = 10 * 1024 * 1024;
 export function HeroSection({
   currency = "inr",
   liveCatalogCount = 43,
-  onClaimFreeFiling,
   onStartInlineRoast,
 }: HeroSectionProps) {
   const [deckInput, setDeckInput] = useState("");
@@ -100,39 +98,37 @@ export function HeroSection({
 
   return (
     <>
-      <section className="relative overflow-hidden bg-[#f6f1ea] pt-12 pb-16 sm:pt-20 sm:pb-24">
+      <section className="relative overflow-hidden bg-[#f6f1ea] pt-14 pb-16 sm:pt-24 sm:pb-28">
         {/* Subtle parchment warm wash at crown */}
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_75%_50%_at_50%_-10%,rgba(189,78,40,0.09),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_75%_50%_at_50%_-10%,rgba(189,78,40,0.07),transparent_70%)]"
           aria-hidden="true"
         />
 
         <div className="relative mx-auto max-w-[1340px] px-4 sm:px-6 xl:px-10">
-          {/* Original peripheral floating accelerator marks */}
+          {/* Quiet peripheral accelerator framing */}
           <HeroFloatingCards />
 
-          {/* Centered editorial column */}
-          <div className="relative z-20 mx-auto flex max-w-[880px] flex-col items-center text-center">
-            <h1 className="w-full text-balance">
-              <span className="block text-[clamp(2.15rem,4.1vw,3.35rem)] font-bold leading-[1.04] tracking-[-0.04em] text-[#171513]">
-                You spent weeks polishing your deck.
+          {/* Airy, scannable center stack */}
+          <div className="relative z-20 mx-auto flex sm:min-h-[540px] max-w-[780px] flex-col items-center justify-center text-center">
+            <h1 className="w-full">
+              <span className="block text-[clamp(2.4rem,5.2vw,4.1rem)] font-bold leading-[0.98] tracking-[-0.045em] text-[#171513]">
+                Stop pitching blind.
               </span>
               <span
-                className="mt-1 sm:mt-2 block text-[clamp(2.05rem,3.9vw,3.15rem)] leading-[1.08] tracking-[-0.02em] text-[#bd4e28] italic font-normal"
+                className="mt-2 sm:mt-2.5 block text-[clamp(2.15rem,4.5vw,3.65rem)] leading-[1.06] tracking-[-0.02em] text-[#171513] italic font-normal"
                 style={{ fontFamily: "var(--font-instrument)" }}
               >
-                Nobody opened it—or they ghosted after slide 3.
+                Get grilled before VCs pass.
               </span>
             </h1>
 
-            <p className="mx-auto mt-5 sm:mt-6 max-w-[560px] text-[16px] sm:text-[17px] leading-[1.65] text-[#5f584f]">
-              Investors decide in 2.4 minutes before saying no. Get grilled before VCs grill
-              you—catch blind spots, see slide rewrites, match verified grants &amp; funds, and file
-              with verifiable proof.
+            <p className="mx-auto mt-5 max-w-[520px] text-[14px] sm:text-[15px] leading-[1.55] text-[#5f584f]">
+              Drop your deck or URL to fix red flags and match active investors.
             </p>
 
-            {/* Sleek single-composer inline pill bar supporting URL/summary OR direct PDF attachment */}
-            <form onSubmit={handleQuickRoast} className="mt-8 w-full max-w-[640px]">
+            {/* Clean single-composer pill bar supporting URL/summary or PDF upload */}
+            <form onSubmit={handleQuickRoast} className="mt-7 sm:mt-8 w-full max-w-[560px]">
               <input
                 ref={pdfInputRef}
                 type="file"
@@ -142,7 +138,7 @@ export function HeroSection({
                 aria-label="Attach pitch deck PDF up to 10 MB"
               />
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl sm:rounded-full border border-[#171513]/[0.11] bg-white p-1.5 shadow-[0_14px_40px_rgba(18,15,11,0.08)] focus-within:border-[#bd4e28]/45 focus-within:ring-4 focus-within:ring-[#bd4e28]/[0.08] transition-[border-color,box-shadow] duration-150">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-2xl sm:rounded-full border border-[#171513]/[0.11] bg-white p-1.5 shadow-[0_10px_32px_rgba(18,15,11,0.06)] focus-within:border-[#bd4e28]/45 focus-within:ring-4 focus-within:ring-[#bd4e28]/[0.08] transition-[border-color,box-shadow] duration-150">
                 <div className="flex flex-1 min-w-0 items-center gap-2 pl-3 pr-1 min-h-11">
                   <FileText className="h-4 w-4 shrink-0 text-[#645d54]" aria-hidden="true" />
                   {attachedPdf ? (
@@ -191,28 +187,9 @@ export function HeroSection({
               </div>
             </form>
 
-            {/* Concise, grounded trust & concierge link below bar */}
-            <div className="mt-4 flex flex-col sm:flex-row flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-[#5f584f]">
-              <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
-                <span>Free 1st deck roast</span>
-                <span aria-hidden="true">·</span>
-                <span>No credit card</span>
-                <span aria-hidden="true">·</span>
-                <span>Zero public AI training</span>
-              </div>
-              {onClaimFreeFiling && (
-                <>
-                  <span className="hidden sm:inline" aria-hidden="true">·</span>
-                  <button
-                    type="button"
-                    onClick={onClaimFreeFiling}
-                    className="font-semibold text-[#171513] underline underline-offset-4 hover:text-[#bd4e28] transition-colors cursor-pointer"
-                  >
-                    Claim 1st concierge filing free
-                  </button>
-                </>
-              )}
-            </div>
+            <p className="mt-3.5 text-[12px] text-[#645d54]">
+              Free 1st deck roast · No credit card required
+            </p>
           </div>
         </div>
       </section>
