@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -15,7 +15,7 @@ import { ProgramLogo } from "@/components/ui/program-logo";
 import { StatusBadge, fitTone, statusTone } from "@/components/ui/status-badge";
 import { createApplicationQuestions } from "@/lib/demo-data";
 import { buildOpportunityFromStartupProgram, buildStartupProgramWorkspaceContext } from "@/lib/startup-program-workflow";
-import { getStartupProgramByWorkflowSlug } from "@/lib/startup-programs";
+import { getStartupProgramByWorkflowSlug, startupPrograms, type StartupProgram } from "@/lib/startup-programs";
 
 function scoreColor(score: number) {
   if (score >= 80) {
@@ -34,7 +34,36 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ slug: 
     state.opportunities.find((item) => item.slug === slug) ??
     state.manualTrackerPrograms.find((item) => item.slug === slug) ??
     null;
-  const startupProgram = getStartupProgramByWorkflowSlug(slug);
+
+  const [startupProgram, setStartupProgram] = useState<StartupProgram | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const local = getStartupProgramByWorkflowSlug(slug);
+    if (local) {
+      setStartupProgram(local);
+      setLoading(false);
+      return;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch("/api/programs");
+        const data = await res.json();
+        if (startupPrograms.length === 0) {
+          startupPrograms.push(...data);
+        }
+        const found = data.find((p: any) => p.workflow_slug === slug) ?? null;
+        setStartupProgram(found);
+      } catch (err) {
+        console.error("Failed to load program:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [slug]);
+
   const program = trackedProgram ?? (startupProgram ? buildOpportunityFromStartupProgram(startupProgram) : null);
 
   useEffect(() => {
@@ -70,6 +99,16 @@ export default function ProgramDetailPage({ params }: { params: Promise<{ slug: 
     questions.length > 0
       ? questions.filter((question) => question.ready).length
       : program?.questionsCompleted ?? 0;
+
+  if (loading) {
+    return (
+      <PageShell>
+        <div className="flex min-h-[400px] items-center justify-center text-sm text-[var(--text-muted)]">
+          Loading program details...
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!program) {
     notFound();

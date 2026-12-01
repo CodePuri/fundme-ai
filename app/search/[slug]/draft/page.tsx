@@ -1,6 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-
-import { getStartupProgramBySlug } from "@/lib/startup-programs";
+import { supabase } from "@/lib/supabase";
 
 export default async function SearchDraftCompatibilityRoute({
   params,
@@ -8,7 +7,12 @@ export default async function SearchDraftCompatibilityRoute({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const program = getStartupProgramBySlug(slug);
+  
+  const { data: program } = await supabase
+    .from("startup_programs")
+    .select("workflow_slug")
+    .eq("slug", slug)
+    .maybeSingle();
 
   if (!program) {
     notFound();

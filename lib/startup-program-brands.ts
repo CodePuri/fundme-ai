@@ -44,6 +44,13 @@ const curatedBrands: Record<string, StartupProgramBrand> = {
     background: "#FFFFFF",
     padding: "8px",
   },
+  "google-for-startups": {
+    assetPath: "/startup-program-brands/google-for-startups-accelerator.svg",
+    fallbackText: "G",
+    fallbackColor: "#4285F4",
+    background: "#FFFFFF",
+    padding: "8px",
+  },
   masschallenge: {
     assetPath: "/startup-program-brands/masschallenge.svg",
     fallbackText: "MC",

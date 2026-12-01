@@ -218,7 +218,7 @@ export default function TrackerPage() {
         <p className="mt-4 text-[14px] text-[var(--text-muted)]">Every application, every deadline, every status in one place.</p>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-7">
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
         {kpis.map((item) => (
           <Panel className="px-4 py-4" key={item.label}>
             <PanelBody className="mt-0">

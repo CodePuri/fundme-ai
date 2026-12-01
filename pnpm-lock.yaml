@@ -45,12 +45,6 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.1.5
         version: 4.2.2
-      '@types/estree':
-        specifier: ^1.0.8
-        version: 1.0.8
-      '@types/json-schema':
-        specifier: ^7.0.15
-        version: 7.0.15
       '@types/node':
         specifier: ^24.6.0
         version: 24.12.2

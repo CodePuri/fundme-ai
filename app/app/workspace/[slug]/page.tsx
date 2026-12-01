@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useMemo } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import { notFound } from "next/navigation";
 
 import { ApplicationWorkspaceView } from "@/components/application/application-workspace-view";
@@ -8,7 +8,7 @@ import { useDemo } from "@/components/app/demo-provider";
 import { StartupProgramLogo } from "@/components/startup-programs/startup-program-logo";
 import { createApplicationQuestions } from "@/lib/demo-data";
 import { buildOpportunityFromStartupProgram, buildStartupProgramWorkspaceContext } from "@/lib/startup-program-workflow";
-import { getStartupProgramByWorkflowSlug } from "@/lib/startup-programs";
+import { getStartupProgramByWorkflowSlug, startupPrograms, type StartupProgram } from "@/lib/startup-programs";
 
 export default function WorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const {
@@ -24,7 +24,36 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
     state.opportunities.find((item) => item.slug === slug) ??
     state.manualTrackerPrograms.find((item) => item.slug === slug) ??
     null;
-  const startupProgram = getStartupProgramByWorkflowSlug(slug);
+
+  const [startupProgram, setStartupProgram] = useState<StartupProgram | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const local = getStartupProgramByWorkflowSlug(slug);
+    if (local) {
+      setStartupProgram(local);
+      setLoading(false);
+      return;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch("/api/programs");
+        const data = await res.json();
+        if (startupPrograms.length === 0) {
+          startupPrograms.push(...data);
+        }
+        const found = data.find((p: any) => p.workflow_slug === slug) ?? null;
+        setStartupProgram(found);
+      } catch (err) {
+        console.error("Failed to load program:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [slug]);
+
   const program = trackedProgram ?? (startupProgram ? buildOpportunityFromStartupProgram(startupProgram) : null);
 
   useEffect(() => {
@@ -59,6 +88,14 @@ export default function WorkspacePage({ params }: { params: Promise<{ slug: stri
       state.founderProfile,
     );
   }, [startupProgram, state.founderProfile, state.startupProfile]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center text-sm text-[var(--text-muted)] bg-[var(--bg)]">
+        Loading application workspace...
+      </div>
+    );
+  }
 
   if (!program) {
     notFound();

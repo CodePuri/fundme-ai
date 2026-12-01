@@ -3,7 +3,7 @@
 import { startTransition, useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, LazyMotion, domAnimation, AnimatePresence, useReducedMotion, useScroll, useTransform, useMotionValueEvent } from "framer-motion";
 import { ArrowRight, Mic, CheckCircle2, LoaderCircle, PenIcon, User, Sparkles, FileText } from "lucide-react";
 
 import { BrandLockup } from "@/components/ui/brand-lockup";
@@ -18,6 +18,8 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FileUploadArea } from "@/components/ui/file-upload";
+import { useSpeechRecognition } from "./use-speech-recognition";
+import { useOnboardingForm } from "./use-onboarding-form";
 import { mapOnboardingToAssessment } from "@/components/assessment/onboarding-bridge";
 import { PhoneInputField, PhoneData } from "@/components/ui/phone-input";
 import { isValidPhoneNumber } from "react-phone-number-input";
@@ -45,101 +47,24 @@ export default function OnboardingPage() {
   const router = useRouter();
   const { isLoaded: isClerkLoaded, isSignedIn } = useUser();
   const { completeOnboarding } = useDemo();
-  const [hasHydrated, setHasHydrated] = useState(false);
+  const { 
+    name, setName, role, setRole, companyName, setCompanyName,
+    email, setEmail, linkedIn, setLinkedIn, websiteUrl, setWebsiteUrl,
+    xUrl, setXUrl, notes, setNotes, voiceTranscript, setVoiceTranscript,
+    phone, setPhone, phoneData, setPhoneData,
+    hasImported, setHasImported, files, setFiles, fileMeta, setFileMeta,
+    hasHydrated, firstName, letterCount, placeholderText,
+    isStep1Valid, isEmailValid, isWebsiteValid, isLinkedInValid, isXValid, isPhoneValid
+  } = useOnboardingForm();
+  
+  const { listening, voiceState, voiceErrorText, handleListen, stopRecognition } = useSpeechRecognition({ notes, setNotes, setVoiceTranscript });
+  
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-
-  // Form Fields
-  const [name, setName] = useState("");
-  const [role, setRole] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [email, setEmail] = useState("");
-  const [linkedIn, setLinkedIn] = useState("");
-  const [websiteUrl, setWebsiteUrl] = useState("");
-  const [xUrl, setXUrl] = useState("");
-  const [notes, setNotes] = useState("");
-  const [files, setFiles] = useState<string[]>([]);
-  const [fileMeta, setFileMeta] = useState<{name: string; size: number; type: string}[]>([]);
-  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
-  const [phone, setPhone] = useState("");
-  const [phoneData, setPhoneData] = useState<PhoneData | null>(null);
   
-  // Voice feature state
-  const [listening, setListening] = useState(false);
-  const [voiceState, setVoiceState] = useState<"idle" | "listening" | "processing" | "captured">("idle");
-  const [voiceErrorText, setVoiceErrorText] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
-  const recognitionTimeoutRef = useRef<number | null>(null);
-  const baseNotesRef = useRef<string>("");
-  const isManualStopRef = useRef<boolean>(false); // Track absolute termination intent
-  const notesRef = useRef<string>(notes);
-
-  useEffect(() => {
-    notesRef.current = notes;
-  }, [notes]);
-
-  const [hasImported, setHasImported] = useState(false);
   const [submissionId, setSubmissionId] = useState<string | null>(null);
   const [elapsed, setElapsed] = useState(0);
-
-  // Derived first name with robust regex sanitization
-  const derivedFirstName = useMemo(() => {
-    if (!name.trim()) return "";
-    const cleaned = name.trim().replace(/[^a-zA-Z\s]/g, "");
-    const first = cleaned.split(/\s+/)[0];
-    if (!first || first.length < 2 || first.toLowerCase() === "validation" || first.toLowerCase() === "tester") {
-      return "";
-    }
-    return first;
-  }, [name]);
-
-  // Letter count validator (35 to 500 letters)
-  const letterCount = useMemo(() => {
-    return notes ? notes.length : 0;
-  }, [notes]);
-
-  // Step 1 Validation checks
-  const isEmailValid = useMemo(() => {
-    if (!email.trim()) return false;
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  }, [email]);
-
-  const isWebsiteValid = useMemo(() => {
-    if (!websiteUrl.trim()) return true;
-    return /^([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}/.test(websiteUrl.trim().replace(/^https?:\/\//, ''));
-  }, [websiteUrl]);
-
-  const isLinkedInValid = useMemo(() => {
-    if (!linkedIn.trim()) return true;
-    return linkedIn.toLowerCase().includes("linkedin.com");
-  }, [linkedIn]);
-
-  const isXValid = useMemo(() => {
-    if (!xUrl.trim()) return true;
-    const lower = xUrl.toLowerCase();
-    return lower.includes("x.com") || lower.includes("twitter.com");
-  }, [xUrl]);
-
-  const isPhoneValid = useMemo(() => {
-    if (!phone) return false;
-    return isValidPhoneNumber(phone);
-  }, [phone]);
-
-  const isStep1Valid = useMemo(() => {
-    return (
-      name.trim().length > 0 &&
-      role.trim().length > 0 &&
-      companyName.trim().length > 0 &&
-      isEmailValid &&
-      isWebsiteValid &&
-      isLinkedInValid &&
-      isXValid &&
-      isPhoneValid
-    );
-  }, [name, role, companyName, isEmailValid, isWebsiteValid, isLinkedInValid, isXValid, isPhoneValid]);
-
-  const placeholderText = "Describe your idea naturally.\nWhat problem are you solving?\nWho is it for?\nWhy you?\nWhy now?";
 
   // Redirect already-submitted users straight to /thank-you
   useEffect(() => {
@@ -156,75 +81,7 @@ export default function OnboardingPage() {
     }
     checkSubmission();
   }, [isClerkLoaded, isSignedIn, router]);
-
-  // Client-side local storage rehydration
-  useEffect(() => {
-    const savedStep = window.localStorage.getItem(ONBOARDING_STEP_KEY);
-    const savedDraft = window.localStorage.getItem(ONBOARDING_DRAFT_KEY);
-    
-    let nextName = "";
-    let nextRole = "";
-    let nextCompanyName = "";
-    let nextEmail = "";
-    let nextLinkedIn = "";
-    let nextWebsiteUrl = "";
-    let nextXUrl = "";
-    let nextNotes = "";
-    let nextFiles: string[] = [];
-    let nextStep = 0;
-    let nextImported = false;
-    let nextPhone = "";
-    let nextPhoneData: PhoneData | null = null;
-
-    if (savedStep && parseInt(savedStep) >= 1 && parseInt(savedStep) <= 4) {
-      nextStep = Number(savedStep);
-    }
-
-    if (savedDraft) {
-      try {
-        const parsed = JSON.parse(savedDraft) as OnboardingDraft;
-        if (parsed.name) nextName = parsed.name;
-        if (parsed.role) nextRole = parsed.role;
-        if (parsed.companyName) nextCompanyName = parsed.companyName;
-        if (parsed.email) nextEmail = parsed.email;
-        if (parsed.linkedIn) nextLinkedIn = parsed.linkedIn;
-        if (parsed.websiteUrl) nextWebsiteUrl = parsed.websiteUrl;
-        if (parsed.xUrl) nextXUrl = parsed.xUrl;
-        if (parsed.notes) nextNotes = parsed.notes;
-        if (parsed.files) nextFiles = parsed.files;
-        if (parsed.imported) nextImported = parsed.imported;
-        if (parsed.phone) nextPhone = parsed.phone;
-        if (parsed.phoneData) nextPhoneData = parsed.phoneData;
-
-        if (parsed.email && nextStep === 0) {
-          nextStep = 1;
-        }
-      } catch {
-        window.localStorage.removeItem(ONBOARDING_DRAFT_KEY);
-      }
-    }
-
-    startTransition(() => {
-      if (nextStep < 5) setStep(nextStep);
-      else setStep(4);
-      
-      setName(nextName);
-      setRole(nextRole);
-      setCompanyName(nextCompanyName);
-      setEmail(nextEmail);
-      setLinkedIn(nextLinkedIn);
-      setWebsiteUrl(nextWebsiteUrl);
-      setXUrl(nextXUrl);
-      setNotes(nextNotes);
-      setFiles(nextFiles);
-      setHasImported(nextImported);
-      setPhone(nextPhone);
-      setPhoneData(nextPhoneData);
-      setHasHydrated(true);
-    });
-  }, []);
-
-  // Sync draft state back to cache
+  // Sync draft state back to cache for just the step, the rest is in useOnboardingForm
   useEffect(() => {
     if (!hasHydrated) return;
     if (step >= 1 && step <= 3) {
@@ -233,38 +90,6 @@ export default function OnboardingPage() {
       window.localStorage.removeItem(ONBOARDING_STEP_KEY);
     }
   }, [hasHydrated, step]);
-
-  useEffect(() => {
-    if (!hasHydrated) return;
-    window.localStorage.setItem(
-      ONBOARDING_DRAFT_KEY,
-      JSON.stringify({
-        name,
-        role,
-        companyName,
-        email,
-        linkedIn,
-        websiteUrl,
-        xUrl,
-        notes,
-        files,
-        imported: hasImported,
-        phone,
-        phoneData
-      })
-    );
-  }, [hasHydrated, name, role, companyName, email, linkedIn, websiteUrl, xUrl, notes, files, hasImported, phone, phoneData]);
-
-  // Loading assessment dynamic messages array
-  const loadingStepsArray = useMemo(() => {
-    return [
-      "Securing your founder profile",
-      "Reading your startup context",
-      "Understanding your startup context",
-      "Checking missing funding signals",
-      "Preparing your early funding assessment"
-    ];
-  }, []);
 
   // Step 5 inline processing timers
   useEffect(() => {
@@ -300,131 +125,6 @@ export default function OnboardingPage() {
     }
   }, [step, elapsed, router, submissionId]);
 
-  // Forceful session teardown ensuring absolute termination intent
-  const terminateSession = (status: "idle" | "captured" = "idle") => {
-    isManualStopRef.current = true;
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.onend = null;
-        recognitionRef.current.onerror = null;
-        recognitionRef.current.stop();
-      } catch {}
-    }
-    if (recognitionTimeoutRef.current) {
-      window.clearTimeout(recognitionTimeoutRef.current);
-      recognitionTimeoutRef.current = null;
-    }
-    setListening(false);
-    setVoiceState(status);
-  };
-
-  const stopRecognition = () => {
-    const hasContent = notesRef.current.trim().split(/\s+/).filter(Boolean).length > 0;
-    terminateSession(hasContent ? "captured" : "idle");
-  };
-
-  const handleListen = () => {
-    setVoiceErrorText(null);
-
-    if (listening) {
-      terminateSession("captured");
-      return;
-    }
-
-    if (typeof window === "undefined") return;
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setVoiceErrorText("Voice input is unavailable in this browser. Please type your idea instead.");
-      return;
-    }
-
-    isManualStopRef.current = false;
-
-    try {
-      const recognition = new SpeechRecognition();
-      recognitionRef.current = recognition;
-      recognition.continuous = true;
-      recognition.interimResults = true;
-      recognition.lang = "en-US";
-
-      baseNotesRef.current = notes ? notes.trim() : "";
-
-      recognition.onstart = () => {
-        setListening(true);
-        setVoiceState("listening");
-        
-        // Ensure hard ceiling of exactly 2 minutes
-        if (!recognitionTimeoutRef.current) {
-          recognitionTimeoutRef.current = window.setTimeout(() => {
-            const hasContent = notesRef.current.trim().split(/\s+/).filter(Boolean).length > 0;
-            terminateSession(hasContent ? "captured" : "idle");
-          }, 120000);
-        }
-      };
-
-      recognition.onresult = (event: any) => {
-        let finalStr = "";
-        let interimStr = "";
-        for (let i = 0; i < event.results.length; i++) {
-          if (event.results[i].isFinal) {
-            finalStr += event.results[i][0].transcript;
-          } else {
-            interimStr += event.results[i][0].transcript;
-          }
-        }
-        
-        const base = baseNotesRef.current;
-        const sep = base && !base.endsWith(" ") && !base.endsWith("\n") ? " " : "";
-        const nextCombined = base + sep + finalStr + (interimStr ? " " + interimStr : "");
-        setNotes(nextCombined);
-
-        if (finalStr.trim()) {
-          setVoiceTranscript((prev) => (prev ? prev + " " + finalStr.trim() : finalStr.trim()));
-        }
-      };
-
-      recognition.onerror = (event: any) => {
-        if (event.error === "no-speech") {
-          // Soft native audio drop; rely on onend to auto-restart smoothly without setting state to captured
-          return;
-        }
-        console.error("Speech recognition error", event.error);
-        terminateSession("idle");
-        setVoiceErrorText("We couldn’t capture your voice clearly. Please try again or type your idea instead.");
-      };
-
-      recognition.onend = () => {
-        if (isManualStopRef.current) return;
-
-        // If not manually halted and timeout hasn't elapsed, auto-restart the listener loop seamlessly
-        if (recognitionTimeoutRef.current) {
-          try {
-            baseNotesRef.current = notesRef.current ? notesRef.current.trim() : "";
-            recognition.start();
-          } catch {
-            terminateSession("idle");
-          }
-        } else {
-          const hasContent = notesRef.current.trim().split(/\s+/).filter(Boolean).length > 0;
-          terminateSession(hasContent ? "captured" : "idle");
-        }
-      };
-
-      recognition.start();
-    } catch (e) {
-      console.error(e);
-      setVoiceErrorText("Voice input is unavailable in this browser. Please type your idea instead.");
-      terminateSession("idle");
-    }
-  };
-
-  // Cleanup native listeners on component dismount
-  useEffect(() => {
-    return () => {
-      terminateSession("idle");
-    };
-  }, []);
-
   async function finishOnboarding() {
     const resolvedName = name || "Priya Sharma";
     const resolvedRole = role || "Founder";
@@ -438,7 +138,7 @@ export default function OnboardingPage() {
       companyName: resolvedCompany,
       linkedIn: resolvedLinkedIn,
       notes: resolvedNotes,
-      files,
+      files: files.map(f => f.name), // demo uses string array
     });
 
     setIsSubmitting(true);
@@ -488,7 +188,8 @@ export default function OnboardingPage() {
   }
 
   return (
-    <main className="flex h-screen w-full overflow-hidden bg-white" data-theme="app">
+    <LazyMotion features={domAnimation}>
+      <main className="flex h-screen w-full overflow-hidden bg-white" data-theme="app">
       {/* Left Panel: Branding & Progress */}
       <div className="hidden lg:flex w-[440px] flex-col justify-between p-12 onboarding-gradient border-r border-black/[0.03]">
         <div className="flex flex-col gap-16">
@@ -546,7 +247,7 @@ export default function OnboardingPage() {
           <div className="w-full max-w-[680px] mx-auto">
             <AnimatePresence mode="wait">
             {step === 0 && (
-              <motion.div
+              <m.div
                 key="step0"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -608,11 +309,11 @@ export default function OnboardingPage() {
                     We&rsquo;ll never sell your data.
                   </div>
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {step === 1 && (
-              <motion.div
+              <m.div
                 key="step1"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -712,11 +413,11 @@ export default function OnboardingPage() {
                     Continue <ArrowRight className="size-4 ml-2" />
                   </Button>
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {step === 2 && (
-              <motion.div
+              <m.div
                 key="step2"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -725,7 +426,7 @@ export default function OnboardingPage() {
               >
                 <div className="mb-1 sm:mb-2">
                   <h1 className="text-[26px] sm:text-[42px] font-semibold tracking-[-0.04em] leading-[1.1] text-black">
-                    {derivedFirstName ? `Tell us what you’re building, ${derivedFirstName}.` : "Tell us what you’re building."}
+                    {firstName ? `Tell us what you’re building, ${firstName}.` : "Tell us what you’re building."}
                   </h1>
                   <p className="text-[13px] sm:text-[18px] text-black/50 mt-1 sm:mt-4 max-w-[520px] leading-snug">
                     Describe your idea naturally using voice input or type directly below. You can edit the transcribed notes freely.
@@ -759,7 +460,7 @@ export default function OnboardingPage() {
                           {Array.from({ length: 10 }).map((_, index) => {
                              const h = 6 + Math.random() * 20;
                              return (
-                              <motion.span
+                              <m.span
                                 key={index}
                                 className="w-[2px] rounded-full bg-white"
                                 animate={{ height: [`${h}px`, `${h * 1.4}px`, `${h}px`] }}
@@ -855,11 +556,11 @@ export default function OnboardingPage() {
                      Continue <ArrowRight className="size-4 ml-2" />
                    </Button>
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {step === 3 && (
-              <motion.div
+              <m.div
                 key="step3"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -876,16 +577,16 @@ export default function OnboardingPage() {
                 </div>
 
                 <div className="mt-1 sm:mt-4 bg-black/[0.01] rounded-[20px] sm:rounded-[32px] p-1.5 sm:p-2 border border-black/5">
-                   <FileUploadArea 
-                     files={files} 
-                     onChange={setFiles} 
-                     onFilesAdded={(newFiles) => {
-                       setFileMeta(prev => [
-                         ...prev, 
-                         ...newFiles.map(f => ({ name: f.name, size: f.size, type: f.type || "application/octet-stream" }))
-                       ]);
-                     }}
-                   />
+                    <FileUploadArea 
+                      files={files as any} 
+                      onChange={setFiles as any} 
+                      onFilesAdded={(newFiles: File[]) => {
+                        setFileMeta(prev => [
+                          ...prev, 
+                          ...newFiles.map((f: File) => ({ name: f.name, size: f.size, type: f.type || "application/octet-stream" }))
+                        ]);
+                      }}
+                    />
                 </div>
 
                 <div className="flex justify-between items-center mt-6 sm:mt-12 pt-4 sm:pt-8 border-t border-black/5">
@@ -900,11 +601,11 @@ export default function OnboardingPage() {
                      {files.length > 0 ? "Review Everything" : "Skip for now"} <ArrowRight className="size-4 ml-2" />
                    </Button>
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {step === 4 && (
-              <motion.div
+              <m.div
                 key="step4"
                 initial={{ opacity: 0, x: 20 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -993,40 +694,46 @@ export default function OnboardingPage() {
                      {isSubmitting ? "Submitting..." : "Submit for assessment"}
                    </Button>
                 </div>
-              </motion.div>
+              </m.div>
             )}
 
             {step === 5 && (
-              <motion.div
+              <m.div
                 key="step5"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 className="flex flex-col items-center justify-center py-12 sm:py-20 px-2"
               >
                 <div className="text-center mb-10 sm:mb-16">
-                    <motion.div
+                    <m.div
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#fff5f0] border border-[#ff6b3d]/10 text-[#ff6b3d] text-[11px] sm:text-[12px] font-bold uppercase tracking-wider mb-4 sm:mb-6"
                     >
                       <LoaderCircle className="size-3 animate-spin" /> Preparing
-                    </motion.div>
-                    <motion.h1 
+                    </m.div>
+                    <m.h1 
                       initial={{ opacity: 0, y: 15 }} 
                       animate={{ opacity: 1, y: 0 }} 
                       className="text-[24px] sm:text-[40px] font-semibold tracking-[-0.04em] leading-tight text-black max-w-[500px] mx-auto"
                     >
                       Fundme is preparing the early-access assessment.
-                    </motion.h1>
+                    </m.h1>
                 </div>
 
-                <div className="w-full max-w-[440px] flex flex-col gap-2.5 sm:gap-3">
-                   {loadingStepsArray.map((text, i) => {
+                  <div className="w-full max-w-[440px] flex flex-col gap-2.5 sm:gap-3">
+                     {[
+                       "Securing your founder profile",
+                       "Reading your startup context",
+                       "Understanding your startup context",
+                       "Checking missing funding signals",
+                       "Preparing your early funding assessment"
+                     ].map((text: string, i: number) => {
                       const activeIndex = Math.min(4, Math.floor(elapsed / 1000));
                       const done = i < activeIndex || elapsed >= 5000;
                       const active = i === activeIndex && elapsed < 5000;
                       return (
-                         <motion.div 
+                         <m.div 
                            initial={{ opacity: 0, scale: 0.96 }}
                            animate={{ opacity: 1, scale: 1 }}
                            transition={{ delay: i * 0.08 }}
@@ -1051,16 +758,17 @@ export default function OnboardingPage() {
                              </div>
                            )}
                            <span className="text-[13px] sm:text-[15px] font-semibold tracking-tight truncate block">{text}</span>
-                         </motion.div>
+                         </m.div>
                        )
                    })}
                  </div>
-              </motion.div>
+              </m.div>
             )}
             </AnimatePresence>
           </div>
         </div>
       </div>
     </main>
+    </LazyMotion>
   );
 }

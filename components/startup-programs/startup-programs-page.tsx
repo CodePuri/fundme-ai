@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useDemo } from "@/components/app/demo-provider";
@@ -10,6 +10,7 @@ import {
   buildStartupProgramSearchHref,
   defaultStartupProgramFilters,
   filterStartupPrograms,
+  startupPrograms,
   type StartupProgram,
   type StartupProgramFilters,
 } from "@/lib/startup-programs";
@@ -50,12 +51,33 @@ export function StartupProgramsPage({
   const searchParams = useSearchParams();
   const { state } = useDemo();
 
+  const [programsList, setProgramsList] = useState<StartupProgram[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const res = await fetch("/api/programs");
+        const data = await res.json();
+        setProgramsList(data);
+        if (startupPrograms.length === 0) {
+          startupPrograms.push(...data);
+        }
+      } catch (err) {
+        console.error("Failed to load programs:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, []);
+
   const filters = useMemo(
     () => buildStartupProgramFiltersFromParams(new URLSearchParams(searchParams.toString())),
     [searchParams],
   );
   const basePath = mode === "public" ? "/search" : "/explore";
-  const results = useMemo(() => filterStartupPrograms(filters), [filters]);
+  const results = useMemo(() => filterStartupPrograms(filters, programsList), [filters, programsList]);
   const activeFiltersCount = useMemo(
     () =>
       Object.entries(filters).reduce((count, [key, value]) => {
@@ -65,16 +87,20 @@ export function StartupProgramsPage({
     [filters],
   );
 
-  function openAuthFor(program: StartupProgram, action: "apply" | "draft") {
-    const destination =
-      action === "apply"
-        ? `/app/programs/${program.workflow_slug}`
-        : `/app/workspace/${program.workflow_slug}`;
+  function buildSuccessUrl(program: StartupProgram) {
+    const params = new URLSearchParams();
+    params.set("program", program.name);
+    params.set("slug", program.slug);
+    return `/apply-success?${params.toString()}`;
+  }
+
+  function openAuthFor(program: StartupProgram) {
+    const destination = buildSuccessUrl(program);
     const entryHref = buildAuthEntryHref({
       entryPath: "/search",
       entryParams: new URLSearchParams(searchParams.toString()),
       intent: {
-        action,
+        action: "apply",
         destination,
         filters,
         programSlug: program.slug,
@@ -86,15 +112,11 @@ export function StartupProgramsPage({
 
   function handlePublicAction(program: StartupProgram, action: "apply" | "draft") {
     if (state.isAuthenticated) {
-      router.push(
-        action === "apply"
-          ? `/app/programs/${program.workflow_slug}`
-          : `/app/workspace/${program.workflow_slug}`,
-      );
+      router.push(buildSuccessUrl(program));
       return;
     }
 
-    openAuthFor(program, action);
+    openAuthFor(program);
   }
 
   return (
@@ -191,7 +213,14 @@ export function StartupProgramsPage({
           <div className="text-right">Actions</div>
         </div>
 
-        {results.length === 0 ? (
+        {loading ? (
+          <div className={cn(
+            "px-4 py-16 text-center text-[14px]",
+            mode === "public" ? "text-[#6d665e]" : "text-[var(--text-muted)]"
+          )}>
+            Loading startup programs...
+          </div>
+        ) : results.length === 0 ? (
           <div className="px-4 py-16 text-center">
             <div
               className={cn(

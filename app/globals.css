@@ -338,22 +338,8 @@ textarea {
   animation-play-state: paused !important;
 }
 
-@keyframes logo-rail {
-  from { transform: translateX(0); }
-  to { transform: translateX(-100%); }
-}
 
-.logo-rail-strip {
-  display: flex;
-  width: max-content;
-  animation: logo-rail 60s linear infinite;
-}
 
-.logo-rail-strip--duplicate {
-  position: absolute;
-  top: 0;
-  left: 100%;
-}
 
 @media (prefers-reduced-motion: reduce) {
   html {
